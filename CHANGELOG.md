@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 - **The eyestruct pin moves to 1.4.0.** The arm-gated visual-memory row in `test.yml` and the stamped adopter battery install `eyestruct@1.4.0` (was `1.1.0`), and `MANIFEST.md` names the same pin. 1.4.0 is additive, so the browserless `eyestruct gate` reads the committed ledger unchanged; `tests/template.test.cjs` holds both workflows to the exact pin.
 
+- **Agent time is a house rule.** `AGENTS.md` carries the maintainer policy near the top: stop when done, stop when stuck, spend budget on understanding, leave the trail. It is prose policy, not a battery check (railyard#125).
+
 ### 2026-11-14 - the landing page becomes a real pitch (and the npm token stops borrowing the baseurl)
 
 The landing was a hero-only placeholder - "replace the copy" was literal, and nothing on the site said who the shell is for or why a family would adopt it. It is now a full marketing lander: hero, thesis band, four audience cards, a why-it-is-needed table, the five CLI verbs, a four-step on-ramp, six adoption reasons, and an ecosystem band - the same shape the family's richer landers carry (gamestruct's, transcribed). The dogfood keeps this copy; the template keeps its NEUTRAL placeholder, exactly as the brand art does.

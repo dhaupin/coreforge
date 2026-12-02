@@ -600,3 +600,8 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - **What moved.** The arm-gated `eyestruct gate` row in `.github/workflows/test.yml` and `templates/adopter/.github/workflows/test.yml` installs `eyestruct@1.4.0` (was `1.1.0`); `MANIFEST.md` names the same pin, and `tests/template.test.cjs` asserts both workflows.
 - **Why it is safe.** 1.4.0 is additive; the gate stays browserless and read-only, and the row is still arm-gated on `labs/.eyes/manifest.yml`.
 - **Gates.** `npm test` and `npm run check` green.
+
+### 2026-12-02 - session: Agent time adopted
+
+- `AGENTS.md` carries the Agent time policy (railyard#125) near the top, before Layout. Prose policy, not a battery check.
+- Gates: `npm run check` green.
