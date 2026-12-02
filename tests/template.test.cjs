@@ -116,11 +116,11 @@ test('the stamped battery carries the arm-gated eyestruct leg (issue #35)', () =
   // slot is wired - arm-gated on labs/.eyes/manifest.yml so an unseeded site
   // stays parked instead of fake-red. The dogfood battery carries the same row.
   const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(adopter, /eyestruct@1\.1\.0/, 'the adopter battery must pin eyestruct exactly')
+  assert.match(adopter, /eyestruct@1\.4\.0/, 'the adopter battery must pin eyestruct exactly')
   assert.match(adopter, /hashFiles\('labs\/\.eyes\/manifest\.yml'\)/, 'the eyestruct leg must arm-gate on the manifest')
   assert.match(adopter, /eyestruct\.js gate/, 'the adopter battery must run the eyestruct gate')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(own, /eyestruct@1\.1\.0/, 'the dogfood battery must carry the eyestruct row too')
+  assert.match(own, /eyestruct@1\.4\.0/, 'the dogfood battery must carry the eyestruct row too')
   assert.match(own, /hashFiles\('labs\/\.eyes\/manifest\.yml'\)/, 'the dogfood eyestruct row must arm-gate on the manifest')
 })
 

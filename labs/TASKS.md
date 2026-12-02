@@ -594,3 +594,9 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - **Latent bug found + fixed.** The parity pass tokenized `site.npm` into `package__DOCS_BASEURL__`, coupling the published package name to the docs baseurl (invisible because both are `/coreforge` in the dogfood). A `__NPM_URL__` token + an `npm` answer decouple them; `tests/cli.test.cjs` proves it and bites when reverted.
 - **Receipts.** 137/137 tests, `check` green (census, sync, template, pins, language), `lint:docs` green, web build 3/3 prerender, audit clean. The lander was rendered and read back in a browser to confirm every section.
 - **Still owed.** Push the branch + open the PR (holding for the owner's go-ahead).
+
+### 2026-12-02 - session: the eyestruct pin moves to 1.4.0
+
+- **What moved.** The arm-gated `eyestruct gate` row in `.github/workflows/test.yml` and `templates/adopter/.github/workflows/test.yml` installs `eyestruct@1.4.0` (was `1.1.0`); `MANIFEST.md` names the same pin, and `tests/template.test.cjs` asserts both workflows.
+- **Why it is safe.** 1.4.0 is additive; the gate stays browserless and read-only, and the row is still arm-gated on `labs/.eyes/manifest.yml`.
+- **Gates.** `npm test` and `npm run check` green.
