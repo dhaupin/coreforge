@@ -106,6 +106,14 @@ test('brand census IGNORES identity names inside comments (prose about the brand
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+test('brand census IGNORES identity names inside Liquid comment blocks', () => {
+  const dir = tempTree()
+  fs.writeFileSync(path.join(dir, 'web', 'index.html'), '{% comment %}coreforge receipt note{% endcomment %}\n<title>neutral</title>\n')
+  const r = run(tempGate(dir, 'check-brand-census.mjs'), [], dir)
+  assert.equal(r.code, 0, r.out)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
 test('brand census FAILS on a brand name in a FILENAME (invisible to a content scan)', () => {
   const dir = tempTree()
   // A brand name in a PATH is the literal a rebrand misses - the art master

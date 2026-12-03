@@ -28,6 +28,7 @@ refuses an identity literal that lives anywhere but the one file.
 | `coreforge build [dir]` | install the web deps if needed, then run the engine build (prestruct prerender plus the 404 repair). |
 | `coreforge check [dir]` | run the gates over the tree. This is the verb CI calls. |
 | `coreforge doctor [dir]` | the truth battery: config, placeholder residue, derived freshness, then the gates. Exit 0 is PASS only when nothing failed. |
+| `coreforge update [dir]` | move the shell to the installed coreforge without clobbering the site. `--check` reports and exits 1 when behind; `--dry-run` prints; `--adopt` baselines a pre-receipt site. |
 
 The release verbs (called by the stamped `publish.yml`):
 
@@ -93,6 +94,16 @@ itself, reached through the installed package, so a gate fix arrives with
 - a failing gate.
 
 Generated green is never shipped. An unfilled slot is a failure, not a warning.
+
+## Updated: `coreforge update`
+
+A stamped site is a snapshot. `coreforge update [dir]` moves it to the installed coreforge without taking the site's own work with it.
+
+The ownership contract is explicit. Every file is **shell-owned** (the web components, the docs layout, the CLI docs, the workflows, the packs shell files), **site-owned** (the identity, the pages, the docs content, the art, the repo docs, `package.json`), or **generated** (the docs config, the webmanifest, the lockfiles, the build output). The update may replace a shell-owned file only when the site has not modified it since the stamp; a modified shell file is never touched, and the new version lands in `.coreforge/updates/` with the file named in the report. Site-owned files are never overwritten; the JSON manifests get a managed-key merge (missing scripts, engines, and devDependencies, plus the coreforge/prestruct pins). `coreforge sync` regenerates the generated surfaces after the move.
+
+The base is `.coreforge/stamp.json`, written by `create`: the coreforge version and a sha256 of every stamped file after the identity fill. The receipt is committed. If a site was stamped before the receipt existed, `coreforge update --adopt` records a baseline at the installed version without changing a file; later updates work from there.
+
+`coreforge update --check` is the fleet probe: it does the same walk, writes nothing, and exits 1 when there is an update, a conflict, a new shell file, or a changed site-owned template. `--template <templates-root>` and `--version <v>` point the update at a downloaded coreforge (a fleet rolling many versions, or the test battery). The doctor prints a one-line notice when the installed coreforge is newer than the receipt, and it names unresolved files in `.coreforge/updates/`.
 
 ## What the tool owns, and what you own
 

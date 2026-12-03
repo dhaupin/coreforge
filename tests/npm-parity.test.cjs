@@ -40,6 +40,8 @@ test('the docs layout footer renders the npm link', () => {
 
 test('the web nav advertises the package on npm', () => {
   const nav = read('site.config.js')
-  assert.match(nav, /\{ label: 'npm', href: 'https:\/\/www\.npmjs\.com\/package\//,
+  assert.match(nav, /const npmUrl = 'https:\/\/www\.npmjs\.com\/package\//,
+    'the npm URL must be authored once')
+  assert.match(nav, /\{ label: 'npm', href: npmUrl, group: 'out' \}/,
     'the site nav must carry an npm entry')
 })

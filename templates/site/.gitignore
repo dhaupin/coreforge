@@ -24,3 +24,6 @@ docs/.jekyll-metadata
 docs/pagefind/
 docs/pagefind*
 docs/Gemfile.lock
+
+# __NAME__ update conflict drop (review, merge, delete)
+.__COREFORGE_DIR__/updates/

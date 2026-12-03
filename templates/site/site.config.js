@@ -20,21 +20,23 @@
  * identity (ssr.config.js, webmanifest) come from ONE block below, so
  * the landing and the docs cannot disagree about who they are.
  */
+const npmUrl = '__NPM_URL__'
+
 export default {
   // --- identity -----------------------------------------------------------
   name: '__NAME__',
   wordmark: __WORDMARK__,
-  badge: 'beta',
-  tagline: 'One repo, every site: one brand file, zero drift.',
+  badge: '__BADGE__',
+  tagline: '__TAGLINE__',
   description:
-    'The shell the struct family ships sites from: a landing rig, a docs rig, and the CI/release plumbing, all driven from one brand file.',
+    '__DESCRIPTION__',
   url: '__SITE_URL__',
   repo: '__REPO_URL__',
-  npm: '__NPM_URL__',
+  npm: npmUrl,
   author: '__AUTHOR__',
   license: 'MIT',
   keywords:
-    '__NAME__, boilerplate, shell, docs, jekyll, landing-page, prerender, react, vite, github-pages, cloudflare-pages',
+    '__KEYWORDS__',
 
   // AI-crawler policy: prestruct writes dist/robots.txt from this block.
   robots: { aeo: { aiBots: 'allow' } },
@@ -71,7 +73,7 @@ export default {
   // renders the text link).
   nav: [
     { label: 'Home', to: '/', end: true, group: 'site' },
-    { label: 'npm', href: '__NPM_URL__', group: 'out' },
+    ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: '__REPO_URL__', group: 'out' },
   ],
   // Footer-only extras (legal + provenance). Keep legal labels smaller than
@@ -91,9 +93,9 @@ export default {
       priority: '1.0',
       changefreq: 'monthly',
       meta: {
-        title: '__NAME__ - the shell the struct family ships sites from',
+        title: '__HOME_TITLE__',
         description:
-          'One repo, every site: the landing rig, the docs rig, and the CI/release plumbing the struct family keeps re-porting, all driven from one brand file.',
+          '__HOME_DESCRIPTION__',
       },
     },
     {

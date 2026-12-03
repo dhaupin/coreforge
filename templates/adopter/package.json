@@ -1,19 +1,26 @@
 {
   "name": "__NAME__",
   "private": true,
-  "version": "0.9.0",
+  "version": "__SITE_VERSION__",
   "type": "module",
-  "description": "__NAME__ - a struct-family site stamped by coreforge (landing + docs rig + CI plumbing)",
+  "description": "__NAME__ - a site built on the struct-family shell (landing + docs + CI)",
   "scripts": {
+    "test": "npm run check",
     "check": "coreforge check",
     "sync": "coreforge sync",
     "sync:check": "coreforge sync --check",
     "build": "npm run build --prefix web",
     "docs": "cd docs && bundle exec jekyll build",
     "lint:packs": "coreforge lint-packs",
-    "prepublishOnly": "npm run check && npm run sync:check"
+    "update": "coreforge update",
+    "update:check": "coreforge update --check",
+    "prepublishOnly": "npm test && npm run sync:check",
+    "doctor": "coreforge doctor"
+  },
+  "engines": {
+    "node": ">=20.19"
   },
   "devDependencies": {
-    "coreforge": "^__COREFORGE_VERSION__"
+    "coreforge": "__COREFORGE_VERSION__"
   }
 }

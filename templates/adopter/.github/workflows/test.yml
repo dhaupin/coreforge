@@ -50,13 +50,14 @@ jobs:
           node-version: '22'
 
       - name: Install
-        run: npm install --no-audit --no-fund
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
 
       # The gates over YOUR tree: brand census, docs frontmatter/links/style/
       # fiction/liquid, theme parity, language. `coreforge check` resolves your
       # site root by walking up to site.config.js.
-      - name: Gates (coreforge check)
-        run: npx --no-install coreforge check
+      - name: Battery (npm test)
+        run: npm test
 
       # The derived surfaces must be current: docs/_config.yml,
       # docs/freestruct.config.yml, web/ssr.config.js, robots.txt,
@@ -80,7 +81,7 @@ jobs:
       # run is wrong", never a pass), so the arm gate is the config's existence.
       - name: Install crashtest (pinned, parked until the config lands)
         if: ${{ hashFiles('crashtest.config.js') != '' }}
-        run: npm install --no-save --no-audit --no-fund crashtest@1.1.0
+        run: npm install --no-save --no-audit --no-fund crashtest@1.4.0
 
       - name: Crashtest the site
         if: ${{ hashFiles('crashtest.config.js') != '' }}
@@ -100,13 +101,14 @@ jobs:
         run: node node_modules/eyestruct/bin/eyestruct.js gate
 
       - name: Install web deps
-        run: npm install --prefix web --no-audit --no-fund
+        run: |
+          if [ -f web/package-lock.json ]; then npm ci --prefix web --no-audit --no-fund; else npm install --prefix web --no-audit --no-fund; fi
 
       - name: Web build (prestruct prerender)
         run: npm run build --prefix web
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@7f797815d8adceb1c412e7abefdd1ab4abc47a5f # v1.335.0
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
         with:
           ruby-version: '3.4'
           bundler-cache: true

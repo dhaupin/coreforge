@@ -151,8 +151,9 @@ test('create decouples the npm package URL from the docs baseurl', () => {
     assert.equal(res.status, 0, res.stderr);
     const cfg = require('node:fs').readFileSync(join(dir, 'site.config.js'), 'utf8');
     assert.doesNotMatch(cfg, /__[A-Z][A-Z_]*__/, 'no token may survive the stamp');
-    assert.match(cfg, /npm: 'https:\/\/www\.npmjs\.com\/package\/@scope\/acme'/,
+    assert.match(cfg, /const npmUrl = 'https:\/\/www\.npmjs\.com\/package\/@scope\/acme'/,
       'the npm url must be the package name, not the docs baseurl');
+    assert.match(cfg, /npm: npmUrl,/, 'the identity must read the one npmUrl constant');
     assert.doesNotMatch(cfg, /package\/widgets/, 'the npm url must not borrow the docs baseurl');
   } finally {
     rmSync(dir, { recursive: true, force: true });

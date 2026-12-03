@@ -18,11 +18,13 @@
 // site half travels by `create` (templates/site + templates/adopter). The
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
+import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
+import { readStamp, writeStamp } from '../lib/stamp.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(SELF, '..')
@@ -39,6 +41,8 @@ Usage:
   coreforge sync [dir]       regenerate the derived surfaces from site.config.js
                              (--check refuses drift instead of writing)
   coreforge build [dir]      validate config, vite build, repair + verify 404
+  coreforge update [dir]     move the shell to the installed coreforge without
+                             clobbering the site (--check, --dry-run, --adopt)
   coreforge check [dir]      the gates over the tree (this is the verb CI calls)
   coreforge doctor [dir]     the truth battery: config, placeholder residue,
                              derived freshness, then check. Exit 0 is PASS only
@@ -59,11 +63,21 @@ create answers (flags or <dir>/site.json):
     "docsHost": "https://docs.creadev.org", "docsBaseurl": "/acme",
     "org": "https://github.com/acme", "author": "acme",
     "makerLabel": "acme", "orgName": "acme",
-    "wordmarkAccent": "ac", "wordmarkRest": "me" }
+    "wordmarkAccent": "ac", "wordmarkRest": "me",
+    "tagline": "Acme ships things.", "description": "Acme is a site built on the shell.",
+    "version": "0.1.0" }
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
-const positional = rest.filter((a) => !a.startsWith('--'))
+const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
+  '--tagline', '--description', '--keywords', '--badge', '--version',
+  '--docsHost', '--docsUrl', '--docsBaseurl', '--makerLabel', '--orgName',
+  '--wordmarkAccent', '--wordmarkRest', '--root', '--template'])
+const positional = []
+for (let i = 0; i < rest.length; i++) {
+  if (VALUE_FLAGS.has(rest[i])) { i++; continue }
+  if (!rest[i].startsWith('--')) positional.push(rest[i])
+}
 const dir = resolve(positional[0] || '.')
 const gate = (rel) => join(PKG_ROOT, 'lib', rel)
 // A passthrough verb forwards the raw args to a lib script, run from <cwd>
@@ -128,18 +142,22 @@ function readAnswers(root) {
     else if (a === '--org') flags.org = rest[++i]
     else if (a === '--author') flags.author = rest[++i]
     else if (a === '--npm') flags.npm = rest[++i]
+    else if (a === '--tagline') flags.tagline = rest[++i]
+    else if (a === '--description') flags.description = rest[++i]
+    else if (a === '--keywords') flags.keywords = rest[++i]
+    else if (a === '--badge') flags.badge = rest[++i]
+    else if (a === '--version') flags.version = rest[++i]
+    else if (a === '--docsHost') flags.docsHost = rest[++i]
+    else if (a === '--docsUrl') flags.docsUrl = rest[++i]
+    else if (a === '--docsBaseurl') flags.docsBaseurl = rest[++i]
+    else if (a === '--makerLabel') flags.makerLabel = rest[++i]
+    else if (a === '--orgName') flags.orgName = rest[++i]
+    else if (a === '--wordmarkAccent') flags.wordmarkAccent = rest[++i]
+    else if (a === '--wordmarkRest') flags.wordmarkRest = rest[++i]
   }
   const answersFile = join(root, 'site.json')
   if (existsSync(answersFile)) return { ...JSON.parse(readFileSync(answersFile, 'utf8')), ...flags }
   return flags
-}
-
-function walkTemplate(rootDir, rel, acc) {
-  for (const e of readdirSync(rootDir, { withFileTypes: true })) {
-    const r = rel ? `${rel}/${e.name}` : e.name
-    if (e.isDirectory()) walkTemplate(join(rootDir, e.name), r, acc)
-    else acc.push(r)
-  }
 }
 
 function create(root) {
@@ -154,27 +172,11 @@ function create(root) {
     console.error('  (the interactive prompt lands in a later pass; the answers file is the scriptable contract today)')
     return 1
   }
-  const host = answers.docsHost || 'https://docs.creadev.org'
-  const baseurl = answers.docsBaseurl || `/${answers.name}`
-  const site = {
-    name: answers.name,
-    url: answers.url,
-    repo: answers.repo,
-    org: answers.org || `https://github.com/${(String(answers.repo).split('/')[3] || answers.name)}`,
-    author: answers.author || answers.name,
-    docsHost: host,
-    docsBaseurl: baseurl,
-    docsUrl: answers.docsUrl || `${host}${baseurl}`,
-    makerLabel: answers.makerLabel || answers.name,
-    orgName: answers.orgName || answers.name,
-    wordmarkAccent: answers.wordmarkAccent || answers.name.slice(0, 4),
-    wordmarkRest: answers.wordmarkRest || answers.name.slice(4),
-    npm: answers.npm || `https://www.npmjs.com/package/${answers.name}`,
-  }
+  const site = siteFromAnswers(answers, pkg.version)
 
-  // Validate the identity the answers produce BEFORE writing anything: a bad
-  // docs.host (missing scheme) would bake a scheme-less URL into the derived
-  // surfaces and only fail at docs deploy. Refuse the answers, leave no tree.
+  // Validate the identity BEFORE writing anything: a bad docs.host (missing
+  // scheme) would bake a scheme-less URL into the derived surfaces and only
+  // fail at docs deploy. Refuse the answers, leave no tree.
   const identityErrors = validateIdentity({
     url: site.url,
     docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
@@ -185,43 +187,19 @@ function create(root) {
     return 1
   }
 
-  const TOKENS = [
-    ['__NPM_URL__', site.npm],
-    ['__DOCS_URL__', site.docsUrl],
-    ['__SITE_URL__', site.url],
-    ['__REPO_URL__', site.repo],
-    ['__DOCS_HOST__', site.docsHost],
-    ['__ORG_URL__', site.org],
-    ['__MAKER_LABEL__', site.makerLabel],
-    ['__ORG_NAME__', site.orgName],
-    ['__DOCS_BASEURL__', site.docsBaseurl],
-    ['__WORDMARK__', `{ accent: '${site.wordmarkAccent}', rest: '${site.wordmarkRest}' }`],
-    ['__NAME__', site.name],
-    ['__AUTHOR__', site.author],
-    ['__LANE_REPO__', 'dhaupin/freestruct'],
-    ['__COREFORGE_VERSION__', pkg.version],
-  ]
-  const fill = (text) => {
-    let out = text
-    for (const [tok, val] of TOKENS) out = out.split(tok).join(val)
-    return out
-  }
-
-  // The adopter's own CI lanes: the site template excludes them (they are
-  // coupled to the coreforge package), so `create` stamps the adopter-safe
-  // pair wired to the installed tool.
-  const rels = []
-  walkTemplate(TEMPLATE, '', rels)
-  walkTemplate(ADOPTER, '', rels)
+  const rels = templateFiles(TEMPLATE, ADOPTER)
   const created = []
   const skipped = []
+  const stampFiles = {}
   for (const rel of rels) {
-    const src = existsSync(join(TEMPLATE, rel)) ? join(TEMPLATE, rel) : join(ADOPTER, rel)
+    const src = templateSource(rel, TEMPLATE, ADOPTER)
     const dest = join(root, rel)
     if (existsSync(dest)) { skipped.push(rel); continue }
     mkdirSync(dirname(dest), { recursive: true })
-    if (/\.(png|jpe?g|ico|woff2?|ttf|otf|gif|webp|avif|pdf)$/i.test(rel)) copyFileSync(src, dest)
-    else writeFileSync(dest, fill(readFileSync(src, 'utf8')))
+    const raw = readFileSync(src)
+    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), site))
+    writeFileSync(dest, out)
+    stampFiles[rel] = sha256(out)
     created.push(rel)
   }
 
@@ -229,7 +207,7 @@ function create(root) {
   // a form) would ship a broken site. Refuse at cause, named.
   const residue = []
   for (const rel of created) {
-    if (/\.(png|jpe?g|ico|woff2?|ttf|otf|gif|webp|avif|pdf)$/i.test(rel)) continue
+    if (isBinary(rel)) continue
     const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
     if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
   }
@@ -241,6 +219,14 @@ function create(root) {
     return 1
   }
 
+  // The receipt is the update base. A partial create (existing files skipped)
+  // has no single base, so it does not write one; `update --adopt` can.
+  if (skipped.length === 0) {
+    writeStamp(root, { coreforge: pkg.version, files: stampFiles })
+  } else {
+    console.log('create: existing files were skipped, so no stamp receipt was written - run `coreforge update --adopt` to baseline')
+  }
+
   // Generate the derived surfaces now, so a fresh stamp is doctor-clean rather
   // than failing on the stale-derived check. `sync` is idempotent and derives
   // only from site.config.js, so this is safe even when create skipped files.
@@ -249,7 +235,7 @@ function create(root) {
     console.error('create: FAIL (sync of the derived surfaces failed - see above)')
     return 1
   }
-  console.log('create: next - npm install, then `coreforge doctor`')
+  console.log('create: next - npm install, then `coreforge doctor`; later, `coreforge update --check`')
   return 0
 }
 
@@ -278,6 +264,22 @@ function doctor(root) {
   if (failed) findings.push(`${failed} gate(s) failed`)
 
   for (const msg of findings) console.log(`FAIL ${msg}`)
+  const stamp = readStamp(root)
+  if (!stamp) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
+  else if (stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
+  const updatesDir = join(root, '.coreforge', 'updates')
+  if (existsSync(updatesDir)) {
+    const ups = []
+    const walkUpdates = (d) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const p = join(d, e.name)
+        if (e.isDirectory()) walkUpdates(p)
+        else ups.push(relative(root, p))
+      }
+    }
+    walkUpdates(updatesDir)
+    if (ups.length) console.log(`UPDATE: ${ups.length} conflict file(s) in .coreforge/updates - merge or delete them: ${ups.slice(0, 5).join(', ')}`)
+  }
   console.log(`doctor: ${findings.length} fail(s) - ${findings.length ? 'FAIL' : 'PASS'}`)
   return findings.length ? 1 : 0
 }
@@ -287,6 +289,7 @@ let code = 0
 if (cmd === 'check') code = checkTree(dir) ? 1 : 0
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir)
+else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = create(dir)
 else if (cmd === 'doctor') code = doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
