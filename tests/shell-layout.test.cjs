@@ -27,3 +27,9 @@ test('the wordmark is one flex item and the robots meta opts into large previews
   }
   assert.match(fs.readFileSync('DEPLOY.md', 'utf8'), /\| Root directory \| `web` \|/)
 })
+
+test('prestruct owns robots.txt and the AEO policy comes from site.config.js', () => {
+  assert.match(fs.readFileSync('site.config.js', 'utf8'), /robots:\s*\{\s*aeo:\s*\{\s*aiBots:\s*'allow'\s*\}\s*\}/)
+  assert.match(fs.readFileSync('web/ssr.config.js', 'utf8'), /robots:\s*site\.robots/)
+  assert.equal(fs.existsSync('web/public/robots.txt'), false, 'the shell must not ship a generated robots.txt')
+})
