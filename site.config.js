@@ -42,7 +42,7 @@ export default {
   robots: { aeo: { aiBots: 'allow' } },
 
   // The maker line + org (footer + the docs layout's provenance row).
-  maker: { label: 'Rook @ Creadev.org', url: 'https://creadev.org' },
+  maker: { label: 'Creadev.org', url: 'https://creadev.org' },
   org: { name: 'Creadev.org', url: 'https://creadev.org' },
 
   // --- docs ---------------------------------------------------------------
@@ -86,7 +86,7 @@ export default {
   // --- suite launcher -----------------------------------------------------
   // The apps menu: one list the landing header and the docs header render.
   // It rides beside the menu trigger (the launcher sits LEFT of the burger).
-  // An adopter edits this list; `create` starts it empty.
+  // The template ships the full family suite; an adopter may edit it.
   apps: [
     { id: "vant", name: "Vant", url: "https://vant.creadev.org", blurb: "The agent OS that remembers its own work: a git-backed brain served over MCP, governed like any member." },
     { id: "coreforge", name: "Coreforge", url: "https://coreforge.creadev.org", blurb: "The site rig: one config file, four verbs, two surfaces, zero hand-editing of brand data." },
@@ -103,15 +103,9 @@ export default {
     { id: "stegoframe", name: "Stegoframe", url: "https://stegoframe.creadev.org", blurb: "A steganography frame for carrying payloads inside images." },
     { id: "audithole", name: "Audithole", url: "https://audithole.creadev.org", blurb: "A hole to drop an audit through: inspect what a build actually shipped." },
     { id: "migrare", name: "Migrare", url: "https://migrare.creadev.org", blurb: "A migration tool, parked: the work is on hold and the rebrand is deferred, so it stays a status, not a removal." },
-    { id: "regarded", name: "Regarded", url: "https://github.com/dhaupin/regarded", blurb: "A product on the backburner, living as a repository until the owner revives it." },
-    { id: "creadev-security", name: "Creadev Security", url: "https://www.npmjs.com/package/@creadev.org/security", blurb: "A published security library carved from a product." },
-    { id: "creadev-qos", name: "Creadev QoS", url: "https://www.npmjs.com/package/@creadev.org/qos", blurb: "A published quality-of-service library carved from a product." },
     { id: "packstruct", name: "Packstruct", url: "https://packstruct.creadev.org", blurb: "The shared /packs spec and its zero-dependency lint CLI; one manifest, entry, and lifecycle contract." },
-    { id: "this", name: "This", url: "https://github.com/dhaupin/this", blurb: "A repository-only product, live but not yet a site." },
-    { id: "weisync", name: "Weisync", url: "https://weisync.com", blurb: "A sync product running on its own domain, with a private repository." },
-    { id: "threadforge", name: "Threadforge", url: "https://threadforge.creadev.org", blurb: "A thread shaping tool, in beta, with a private repository." },
-    { id: "vibeflow", name: "Vibe Flow Festival", url: "https://vibeflowfestival.com", blurb: "A festival site, shipped on its own domain." },
     { id: "creadev", name: "Creadev.org", url: "https://creadev.org", blurb: "The shop and the home site: the reference deployment every other member is proven against." },
+    { id: "synmergia", name: "Synmergia", url: "https://synmergia.com", blurb: "The reference deployment: 55 families, 344 edges; the runtime loader, the authoring baseline and the public Codex all read the declaration." },
     { id: "tresridge", name: "Tresridge", url: "https://tresridge.creadev.org", blurb: "The .tres relation standard: one edge grammar, one resolution contract, many hosts. Speaks packstruct v1 as both host and producer." },
     { id: "railyard", name: "Railyard", url: "https://railyard.creadev.org", blurb: "The composer and the real factory: declares the suite, holds the mount registry, dispatches work across it." },
   ],

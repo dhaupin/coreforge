@@ -12,7 +12,7 @@ repo: https://github.com/dhaupin/coreforge
 npm_url: https://www.npmjs.com/package/coreforge
 brand_accent: core
 brand_rest: forge
-maker_label: Rook @ Creadev.org
+maker_label: Creadev.org
 maker_url: https://creadev.org
 org_name: Creadev.org
 org_url: https://creadev.org
@@ -65,33 +65,15 @@ apps:
   - name: Migrare
     url: https://migrare.creadev.org
     blurb: "A migration tool, parked: the work is on hold and the rebrand is deferred, so it stays a status, not a removal."
-  - name: Regarded
-    url: https://github.com/dhaupin/regarded
-    blurb: A product on the backburner, living as a repository until the owner revives it.
-  - name: Creadev Security
-    url: https://www.npmjs.com/package/@creadev.org/security
-    blurb: A published security library carved from a product.
-  - name: Creadev QoS
-    url: https://www.npmjs.com/package/@creadev.org/qos
-    blurb: A published quality-of-service library carved from a product.
   - name: Packstruct
     url: https://packstruct.creadev.org
     blurb: The shared /packs spec and its zero-dependency lint CLI; one manifest, entry, and lifecycle contract.
-  - name: This
-    url: https://github.com/dhaupin/this
-    blurb: A repository-only product, live but not yet a site.
-  - name: Weisync
-    url: https://weisync.com
-    blurb: A sync product running on its own domain, with a private repository.
-  - name: Threadforge
-    url: https://threadforge.creadev.org
-    blurb: A thread shaping tool, in beta, with a private repository.
-  - name: Vibe Flow Festival
-    url: https://vibeflowfestival.com
-    blurb: A festival site, shipped on its own domain.
   - name: Creadev.org
     url: https://creadev.org
     blurb: "The shop and the home site: the reference deployment every other member is proven against."
+  - name: Synmergia
+    url: https://synmergia.com
+    blurb: "The reference deployment: 55 families, 344 edges; the runtime loader, the authoring baseline and the public Codex all read the declaration."
   - name: Tresridge
     url: https://tresridge.creadev.org
     blurb: "The .tres relation standard: one edge grammar, one resolution contract, many hosts. Speaks packstruct v1 as both host and producer."

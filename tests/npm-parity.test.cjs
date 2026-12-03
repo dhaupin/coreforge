@@ -32,10 +32,13 @@ test('sync fans the npm url into the generated docs config', () => {
     'docs/_config.yml is missing npm_url - run `npm run sync`')
 })
 
-test('the docs layout footer renders the npm link', () => {
+test('the docs footer is the copyright + org, and the web nav carries npm', () => {
   const layout = read('docs/_layouts/default.html')
-  assert.match(layout, /href="\{\{ site\.npm_url \}\}"/,
-    'the docs footer must link npm from the generated var, not a literal')
+  assert.doesNotMatch(layout, /npmjs\.com/, 'the docs footer must not hard-code npm')
+  assert.match(layout, /site\.org_name/, 'the docs footer must carry the org')
+  const nav = read('site.config.js')
+  assert.match(nav, /\{ label: 'npm', href: npmUrl, group: 'out' \}/,
+    'the web nav must carry the npm entry')
 })
 
 test('the web nav advertises the package on npm', () => {
