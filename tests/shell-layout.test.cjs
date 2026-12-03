@@ -15,3 +15,15 @@ test('the paint-scheme chooser rides the menu drawer, not the header', () => {
     assert.ok(scheme > sidebar && scheme < s.indexOf('</aside>'))
   }
 })
+
+const htmls = ['web/index.html', 'templates/site/web/index.html'].map((f) => fs.readFileSync(f, 'utf8'))
+
+test('the wordmark is one flex item and the robots meta opts into large previews', () => {
+  for (const s of navs) {
+    assert.match(s, /<span className="brand-word">/)
+  }
+  for (const s of htmls) {
+    assert.match(s, /max-image-preview:large/)
+  }
+  assert.match(fs.readFileSync('DEPLOY.md', 'utf8'), /\| Root directory \| `web` \|/)
+})

@@ -6,6 +6,18 @@ The setup: **static sites** (a landing shell, a docs rig, and room for more) plu
 
 The build command is `prestruct build` (via `npm run build --prefix web`); it compiles/URLs the app graph, prerenders **every route** into `web/dist/<route>/index.html`, and injects the brand meta from `web/ssr.config.js`. Whatever static host serves `dist/` per-path with 404 -> the prerendered `404.html` will run it as-is (Cloudflare Pages is the family default - `web/public/_headers` and `_redirects` ship the CSP and the do-NOT-SPA-fallback wisdom).
 
+### Cloudflare Pages project settings
+
+Set these exactly; Cloudflare is case-sensitive and `Web` is not `web`:
+
+| Setting | Value |
+| --- | --- |
+| Root directory | `web` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+
+A capital `W` fails before the build starts (`Cannot find cwd: /opt/buildhome/repo/Web`). If you prefer a repo-root build, leave the root empty and use `npm run build --prefix web` with `web/dist` as the output; the two configurations are not interchangeable.
+
 Healthy = the build's last line reads `N/N pages rendered` with N equal to your routes, and no `screen/style` bloat errors. That is the same gate the family's CI runs.
 
 **Brand art ships as a neutral placeholder.** The icon (`web/public/icon.svg` + the PNG ladder), the OG card (`web/public/og-image.png`), the docs icon (`docs/icon.svg`), and `web/scripts/brand-mark.json` are placeholders - the shell's own mark is never stamped. Replace them with your own art:
