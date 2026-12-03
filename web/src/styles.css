@@ -162,9 +162,10 @@ html[data-theme="light"] .theme-switch .icon-moon { display: block; }
 }
 .nav-burger:hover { border-color: var(--ink-soft); }
 .nav-burger svg { width: 18px; height: 18px; display: block; }
-.brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font-weight: 700; letter-spacing: 0.02em; }
+.brand { display: flex; align-items: center; gap: 8px; min-width: 0; text-decoration: none; color: var(--ink); font-weight: 700; letter-spacing: 0.02em; }
 .brand-logo { width: 22px; height: 22px; display: block; border-radius: 5px; }
 .brand-accent { color: var(--accent); }
+.brand-word { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-badge { font-size: 10px; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
 .nav-links { display: flex; gap: 16px; margin-right: 6px; }
 .nav-links a { color: var(--ink-soft); text-decoration: none; font-size: 14px; }
@@ -381,7 +382,7 @@ table.attacks td .why { color: var(--ink-soft); font-size: 12.5px; }
      the gaps tighten, and the wordmark may shrink - so the burger, the only
      menu control below 640px, can never land off-screen (the 431px overflow). */
   .brand-badge { display: none; }
-  .brand { min-width: 0; overflow: hidden; white-space: nowrap; }
+  .brand { min-width: 0; }
   .nav-inner { gap: 8px; }
   .nav-right { gap: 4px; }
 }
