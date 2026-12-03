@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-03
+
 ### Added: the shell is white-label and updateable
 
 - The template copy is neutral. The tagline, description, keywords, badge, home meta, and site version are tokens; the docs home, the discussions index, the docs nav, the landing, and the docs caller are hand-kept placeholders. The fake v1.0.0 announcement is gone. The npm nav and the docs npm footer hide when `site.config.js` has no `npm`.
