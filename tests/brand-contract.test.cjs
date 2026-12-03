@@ -70,9 +70,9 @@ test('brand census passes on the live tree', () => {
 test('sync is deterministic: two runs produce identical bytes', () => {
   const dir = tempTree()
   run(tempLib(dir, 'sync.mjs'), [], dir)
-  const first = fs.readFileSync(path.join(dir, 'web', 'public', 'robots.txt'), 'utf8')
+  const first = fs.readFileSync(path.join(dir, 'web', 'public', 'site.webmanifest'), 'utf8')
   run(tempLib(dir, 'sync.mjs'), [], dir)
-  const second = fs.readFileSync(path.join(dir, 'web', 'public', 'robots.txt'), 'utf8')
+  const second = fs.readFileSync(path.join(dir, 'web', 'public', 'site.webmanifest'), 'utf8')
   assert.equal(first, second, 'sync wrote different bytes on the second run')
   fs.rmSync(dir, { recursive: true, force: true })
 })
@@ -80,8 +80,8 @@ test('sync is deterministic: two runs produce identical bytes', () => {
 test('sync:check FAILS when a generated surface has drifted', () => {
   const dir = tempTree()
   run(tempLib(dir, 'sync.mjs'), [], dir)
-  const p = path.join(dir, 'web', 'public', 'robots.txt')
-  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('Sitemap:', 'Sitemap: # hand-edited\nSitemap:'))
+  const p = path.join(dir, 'web', 'public', 'site.webmanifest')
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('"start_url": "/"', '"start_url": "/#hand-edited"'))
   const r = run(tempLib(dir, 'sync.mjs'), ['--check'], dir)
   assert.equal(r.code, 1, 'a hand-edited generated file must fail sync:check')
   assert.match(r.out, /DRIFTED/)
