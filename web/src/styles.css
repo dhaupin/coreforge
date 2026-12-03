@@ -115,6 +115,10 @@ body {
 }
 .nav-inner { display: flex; align-items: center; gap: 22px; height: 56px; }
 .nav-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* The launcher sits to the RIGHT of the menu trigger, always. Explicit order
+   so a markup reshuffle cannot flip the pair. */
+.nav-right .nav-burger { order: 1; }
+.nav-right .apps-menu { order: 2; }
 .nav-icon {
   display: flex; align-items: center; justify-content: center;
   background: none; border: none; border-radius: 6px; color: var(--ink-soft);
@@ -193,6 +197,8 @@ html[data-theme="light"] .theme-switch .icon-moon { display: block; }
 }
 .nav-sidebar-nav a:hover { color: var(--ink); background: var(--raised); }
 .nav-sidebar-nav a.active { color: var(--accent); background: var(--raised); border-left-color: var(--accent); }
+.nav-sidebar-scheme { padding: 0 18px 10px; }
+.nav-sidebar-scheme .scheme-switch { width: 100%; background-color: var(--raised); border-color: var(--line); }
 
 /* --- hero --- */
 .hero { padding: 72px 0 32px; }
