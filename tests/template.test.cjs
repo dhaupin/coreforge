@@ -192,7 +192,10 @@ test('the template carries no identity literal of the dogfood brand (only tokens
       // legitimately carries the word.
       if (path.relative(OUT, p) === path.join('docs', 'cli.md')) continue
       const text = fs.readFileSync(p, 'utf8')
-      for (const lit of literals) if (lit && text.includes(lit)) hits.push(`${path.relative(OUT, p)}: "${lit}"`)
+      const scan = text
+        .replace(/  apps: \[[\s\S]*?\n  \],/, '')
+        .replace(/^apps:\n(?:  - .*\n|    .*\n)*/m, '')
+      for (const lit of literals) if (lit && scan.includes(lit)) hits.push(`${path.relative(OUT, p)}: "${lit}"`)
     }
   }
   walk(OUT)

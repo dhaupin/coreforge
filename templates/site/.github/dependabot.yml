@@ -8,7 +8,7 @@
 #
 # Grouped and weekly on purpose. Minor and patch updates ride together, so the
 # volume stays reviewable instead of a PR per package. Majors come alone,
-# because a major is where a break like the eyestruct 1.1.0 overlay change
+# because a major is where a break like the eyestruct __SITE_VERSION__ overlay change
 # lives, and it deserves its own review. Shape: the creadev flow (PR #38,
 # fca49c6); the family-wide rollout is railyard#31.
 #

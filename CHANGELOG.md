@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+### Added: the family-prep cut
+
+- The template and the dogfood ship the 20-app family suite; the out-of-scope pack members are not in the suite. The template token pass protects the suite from identity tokenization.
+- The web and docs footers carry the copyright + Creadev.org, Terms, Privacy, npm, and the docs/web crosslink; no agent names or shell-site talk.
+- `coreforge create --docs-only` stamps a web-less shell; `sync`, `build`, `check`, and `doctor` understand the mode.
+- The coreforge dogfood carries a `.coreforge/stamp.json` receipt; `update --check` is clean.
+
+### Tests
+
+- 156 pass, including the docs-only and footer parity tests.
+
 ## [1.0.2] - 2026-12-03
 
 ### Added: the suite launcher

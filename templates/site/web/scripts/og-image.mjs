@@ -83,7 +83,7 @@ const svg = `
   <text x="270" y="196" font-family="DejaVu Sans" font-size="72" font-weight="bold" fill="${INK}">${siteName}</text>
   <text x="270" y="246" font-family="DejaVu Sans" font-size="26" fill="${SOFT}">${tagline}</text>
   <text x="120" y="420" font-family="DejaVu Sans" font-size="24" fill="${SOFT}">${siteUrl}</text>
-  <text x="120" y="470" font-family="DejaVu Sans" font-size="20" fill="${SOFT}">__ORG_NAME__</text>
+  <text x="120" y="470" font-family="DejaVu Sans" font-size="20" fill="${SOFT}">__MAKER_LABEL__</text>
 </svg>`
 
 const png = new Resvg(svg, {
