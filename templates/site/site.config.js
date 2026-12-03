@@ -83,6 +83,12 @@ export default {
     { label: 'Privacy', href: '/privacy' },
   ],
 
+  // --- suite launcher -----------------------------------------------------
+  // The apps menu: one list the landing header and the docs header render.
+  // It rides beside the menu trigger (the launcher sits LEFT of the burger).
+  // An adopter edits this list; `create` starts it empty.
+  apps: [],
+
   // --- routes -------------------------------------------------------------
   // One entry per Route in web/src/AppLayout.jsx; drives the sitemap, the
   // prerender list, and the per-page meta. `title`/`description` are the

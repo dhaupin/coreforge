@@ -1,6 +1,6 @@
 ---
 # Jekyll layout for YOUR docs - the site rig shape: fixed header
-# (search trigger > GitHub icon > light/dark switch > hamburger),
+# (search trigger > GitHub icon > light/dark switch > apps launcher > hamburger),
 # slide-out mobile sidebar, and a pagefind modal search (Cmd+K). Search
 # requires the pagefind index the docs workflow builds
 # (.github/workflows/docs-deploy.yml); without it the modal reports the
@@ -81,14 +81,20 @@
         .brand-accent { color: var(--accent); }
         .header-brand .docs-tag { color: var(--ink-soft); font-size: 11px; font-weight: 400; }
         .header-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
-        /* The launcher sits to the RIGHT of the menu trigger, always. */
-        .header-right .hamburger { order: 1; }
-        .header-right .apps-menu { order: 2; }
+        /* The launcher sits immediately LEFT of the menu trigger, always. */
+        .header-right .apps-menu { order: 1; }
+        .header-right .hamburger { order: 2; }
         .header-btn { background: none; border: 1px solid transparent; color: var(--ink);
             padding: 8px; cursor: pointer; border-radius: 6px; transition: background .2s;
             display: flex; align-items: center; justify-content: center; }
         .header-btn:hover { background: var(--raised); }
         .header-btn svg { width: 18px; height: 18px; display: block; }
+        /* The suite launcher (the docs surface): the header's app switcher,
+           immediately left of the menu trigger. The include carries its own
+           pane CSS; these rules only make it read as a header button. */
+        .header-right .apps-menu__toggle { border: none; padding: 8px; color: var(--ink); }
+        .header-right .apps-menu__toggle:hover { background: var(--raised); color: var(--accent); }
+        .header-right .apps-menu__pane { top: calc(100% + 10px); }
         .search-trigger { border: 1px solid var(--line); width: auto; padding: 6px 10px;
             gap: 8px; color: var(--ink-light); font: inherit; font-size: 12.5px; }
         .search-trigger:hover { color: var(--ink); border-color: var(--ink-soft); }
@@ -258,6 +264,7 @@
                 <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                 <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
             </button>
+            {% include apps-menu.html %}
             <button class="header-btn hamburger" onclick="toggleSidebar()" aria-label="Toggle menu">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
             </button>

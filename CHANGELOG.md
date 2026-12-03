@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-03
+
+### Added: the suite launcher
+
+- `site.config.js` gains an `apps` list (`name`, `url`, `blurb`). One list feeds both surfaces: the landing header's nine-dot menu and the docs header's launcher. The launcher sits immediately LEFT of the burger on both, and an empty list renders nothing.
+- The web `AppsMenu` reads `site.apps` (self-contained, token-colored, Escape closes); the docs `_includes/apps-menu.html` loops the same list from the synced `docs/_config.yml`; `sync` fans the list into the docs config.
+- `create` starts the list empty, so a stamped site carries no suite until its owner adds one; the template carries the component and include with an empty list.
+- The 1.0.1 cut (white-label template, `coreforge update` receipt, docs deploy sync gate, census comments) is unchanged.
+
+### Tests
+
+- 155 pass; `tests/apps-menu.test.cjs` proves the one-list contract, the left placement on both surfaces, the empty template, and the stamped empty config.
+
 ## [1.0.1] - 2026-12-03
 
 ### Added: the shell is white-label and updateable
