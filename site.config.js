@@ -31,6 +31,7 @@ export default {
   description:
     'The shell the struct family ships sites from: a landing rig, a docs rig, and the CI/release plumbing, all driven from one brand file.',
   url: 'https://coreforge.creadev.org',
+  docsOnly: false,
   repo: 'https://github.com/dhaupin/coreforge',
   npm: npmUrl,
   author: 'dhaupin',

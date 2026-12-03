@@ -31,6 +31,7 @@ export default {
   description:
     '__DESCRIPTION__',
   url: '__SITE_URL__',
+  docsOnly: __DOCS_ONLY__,
   repo: '__REPO_URL__',
   npm: npmUrl,
   author: '__AUTHOR__',

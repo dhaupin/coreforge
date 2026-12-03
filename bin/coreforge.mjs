@@ -92,6 +92,8 @@ if (cmd === '--version') { console.log(pkg.version); process.exit(0) }
 // Each gate is a child run with --root <dir>; we keep going and report the
 // tally so one run names every failure (CI reads the exit code).
 function checkTree(root) {
+  const siteCfg = join(root, 'site.config.js')
+  const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   const legs = [
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter'],
     ['gates/check-docs-links.cjs', 'docs links'],
@@ -103,8 +105,11 @@ function checkTree(root) {
     ['gates/check-birth-gate.cjs', 'birth-gate'],
     ['gates/check-brand-census.mjs', 'brand census'],
   ]
+  const active = docsOnly
+    ? legs.filter(([rel]) => !['gates/check-theme-parity.cjs', 'gates/check-brand-census.mjs'].includes(rel))
+    : legs
   let failed = 0
-  for (const [rel, name] of legs) {
+  for (const [rel, name] of active) {
     const r = spawnSync(process.execPath, [gate(rel), '--root', root], { stdio: 'inherit' })
     if (r.status !== 0) { console.error(`coreforge check: ${name} FAILED`); failed++ }
   }
@@ -120,6 +125,9 @@ function syncTree(root, check) {
 
 // --- build -----------------------------------------------------------------
 function buildTree(root) {
+  const siteCfg = join(root, 'site.config.js')
+  const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
+  if (docsOnly) { console.log('coreforge build: docs-only shell - no web build'); return 0 }
   if (!existsSync(join(root, 'web', 'package.json'))) {
     console.error(`coreforge build: ${root}/web has no package.json - is this a stamped site?`)
     return 1
@@ -154,6 +162,7 @@ function readAnswers(root) {
     else if (a === '--orgName') flags.orgName = rest[++i]
     else if (a === '--wordmarkAccent') flags.wordmarkAccent = rest[++i]
     else if (a === '--wordmarkRest') flags.wordmarkRest = rest[++i]
+    else if (a === '--docs-only') flags.docsOnly = true
   }
   const answersFile = join(root, 'site.json')
   if (existsSync(answersFile)) return { ...JSON.parse(readFileSync(answersFile, 'utf8')), ...flags }
@@ -187,7 +196,7 @@ function create(root) {
     return 1
   }
 
-  const rels = templateFiles(TEMPLATE, ADOPTER)
+  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/'))
   const created = []
   const skipped = []
   const stampFiles = {}
