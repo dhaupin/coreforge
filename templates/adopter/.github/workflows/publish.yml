@@ -34,9 +34,9 @@ name: publish
 #
 # Adapt `on.push.tags` and the verify step's flags to your shape.
 
+# The tag trigger is OFF by default: a stamped site is private. Uncomment
+# `push: tags: ['v*']` when the package is public and linked to npm.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       mode:

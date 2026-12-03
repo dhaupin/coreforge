@@ -6,6 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the shell is white-label and updateable
+
+- The template copy is neutral. The tagline, description, keywords, badge, home meta, and site version are tokens; the docs home, the discussions index, the docs nav, the landing, and the docs caller are hand-kept placeholders. The fake v1.0.0 announcement is gone. The npm nav and the docs npm footer hide when `site.config.js` has no `npm`.
+- A fresh stamp carries README, CHANGELOG, DEPLOY, LICENSE, AGENTS, and labs/TASKS. The package ships `npm test`, `engines`, an exact `coreforge` pin, and the web package pins prestruct exactly. The adopter battery moves to crashtest 1.4.0 and the current ruby action; the publish ladder is `workflow_dispatch` by default, so a private site cannot tag-trigger an npm cut.
+- `coreforge update [dir]` moves the shell without clobbering the site. `lib/ownership.mjs` is the shell/site/generated contract; `create` writes `.coreforge/stamp.json`; unmodified shell files move, modified ones land in `.coreforge/updates/`, site-owned files are never overwritten, and the package manifests get a managed-key merge. `--check` is the fleet probe (exit 1 when behind), `--dry-run` prints, `--adopt` baselines a pre-receipt site. The doctor prints the version and conflict notices. `tests/update.test.cjs` proves the contract.
+- The docs deploy runs a `sync-check` before the shared lane, so a stale derived surface cannot publish; the brand census ignores Liquid comment blocks.
+
+### Fixed (the 1.0.0 shell polish batch, recorded for the next cut)
+
+- The wordmark is one flex item, the robots meta carries `max-image-preview:large`, and the Cloudflare Pages settings are in `DEPLOY.md`.
+- The config parsers move to js-yaml 5.5.0 with the ESM namespace import.
+- `verify-release --allow <prefix>` exempts only the prefix hit; the suffix and dotfile rules still apply.
+- `adopt-icons` matches the accent mask to `--accent` (with `--accent-tolerance`), refuses an empty or oversize mask, and honours `--mark-out`; the og-image step reads the same mark.
+- prestruct owns `robots.txt`; the AEO policy comes from `site.config.js` and the build writes `dist/robots.txt`.
+
 ### Changed: the paint-scheme chooser moves into the menu drawer
 
 The scheme chooser leaves the header on both the site and the template, and rides the burger menu on web and the sidebar on docs under an "Appearance" heading. The launcher slot is explicitly ordered to the right of the menu trigger, so a markup shuffle cannot flip the pair. `tests/shell-layout.test.cjs` pins the arrangement for the site and the template.

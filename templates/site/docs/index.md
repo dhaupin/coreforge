@@ -2,31 +2,25 @@
 permalink: /
 layout: default
 title: __NAME__ docs
-description: The docs rig the struct family ships sites from - this page proves the shell builds, searches, and highlights with your brand aboard.
+description: The docs for __NAME__. Replace this page with your own.
 nav_order: 1
 ---
 
 # __NAME__ docs
 
-This is the docs head of the __NAME__ shell: one sample page, so the frontmatter gate, the link check, and the Rouge highlighter all have real bytes to chew on. Replace it with your own pages, and keep the four required frontmatter fields (permalink, layout, title, description) on every page you add.
+This is the starter docs home for __NAME__. Replace it with your own first page, and keep the four required frontmatter fields (`permalink`, `layout`, `title`, `description`) on every page you add.
 
-The docs are one of the sites the shell ships. The landing, the docs, and the CI/release plumbing all read one brand file (`site.config.js`), so a rebrand is one edit, not a hunt across three languages. The [CLI](__DOCS_BASEURL__/cli/) page covers the verbs that stamp, sync, and prove a site.
+The site identity lives once in `site.config.js`; the landing and the docs read it directly, and `npm run sync` fans the non-JS surfaces out. The [CLI](__DOCS_BASEURL__/cli/) page covers the verbs that stamp, sync, and update a site.
 
 ## Highlighting works out of the box
 
 ```js
-const hello = 'world'   // strings go green via the shared token block
-if (hello === 'world') { // keywords go accent
-  console.log(`shell says ${hello}`)
+const hello = 'world'
+if (hello === 'world') {
+  console.log(`docs say ${hello}`)
 }
-```
-
-```bash
-# build + deploy the docs rig
-bundle exec jekyll build
-./pagefind --site _site
 ```
 
 ## The sidebar nav
 
-Sidebar sections come from `docs/_data/nav.yml`: a list of groups, each with a `title` and an `items` list of `{title, url}` entries. The shipped starter nav links only pages the shell actually carries (this page and the release-posts index) with exemplar rows commented - replace it with yours as your pages land.
+Sidebar sections come from `docs/_data/nav.yml`: a list of groups, each with a `title` and an `items` list of `{title, url}` entries. The starter nav links only the pages the shell ships; replace it as your pages land.

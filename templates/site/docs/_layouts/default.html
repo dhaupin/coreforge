@@ -300,7 +300,7 @@
         {{ content }}
         <div class="doc-footer">
             {{ site.title }} is <a href="{{ site.repo }}">open source</a> -
-            installs from <a href="{{ site.npm_url }}">npm</a> -
+            {% if site.npm_url %}installs from <a href="{{ site.npm_url }}">npm</a> -{% endif %}
             site <a href="{{ site.site_url }}">{{ site.site_url }}</a> -
             <a href="{{ site.site_url }}/terms">terms</a> -
             <a href="{{ site.site_url }}/privacy">privacy</a> -
