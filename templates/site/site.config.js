@@ -4,7 +4,7 @@
  * This is the one file an adopter edits for identity. Everything else derives
  * from it: the JS surfaces import it directly (no generation, no drift), and
  * `npm run sync` fans the non-JS surfaces out of it (web/ssr.config.js,
- * docs/freestruct.config.yml, docs/_config.yml, web/public/robots.txt,
+ * docs/freestruct.config.yml, docs/_config.yml,
  * web/public/site.webmanifest). The brand census gate refuses an identity
  * literal that lives anywhere else, so "replace every YOUR... value" is
  * mechanical, not a manual hunt across three languages.
@@ -17,7 +17,7 @@
  * from shell to engines, never the reverse (the derivation model, PRD 5.1).
  *
  * The docs identity (docs/_config.yml, freestruct.config.yml) and the landing
- * identity (ssr.config.js, robots, webmanifest) come from ONE block below, so
+ * identity (ssr.config.js, webmanifest) come from ONE block below, so
  * the landing and the docs cannot disagree about who they are.
  */
 export default {
@@ -35,6 +35,9 @@ export default {
   license: 'MIT',
   keywords:
     '__NAME__, boilerplate, shell, docs, jekyll, landing-page, prerender, react, vite, github-pages, cloudflare-pages',
+
+  // AI-crawler policy: prestruct writes dist/robots.txt from this block.
+  robots: { aeo: { aiBots: 'allow' } },
 
   // The maker line + org (footer + the docs layout's provenance row).
   maker: { label: '__MAKER_LABEL__', url: '__ORG_URL__' },

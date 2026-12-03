@@ -20,6 +20,7 @@ export default {
   tagline: site.tagline,
   ogImage: `${site.url}/og-image.png`,
   keywords: site.keywords,
+  robots: site.robots,
   routes: site.routes,
   notFound: site.notFound,
 }
