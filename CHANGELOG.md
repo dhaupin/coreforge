@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-03
+
+### Fixed: the npm tarball is whitebox
+
+- The package `files` field drops the dogfood `site.config.js`, `web/`, `docs/`, `labs/`, `tests/`, and the root `.github/`; the whitebox `templates/` ship instead. The 1.1.0 tarball carried the coreforge dogfood identity.
+- `check:pack` refuses a tarball that carries those dogfood paths; `prepublishOnly` runs it.
+- The 1.1.0 family-prep cut rides unchanged.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added: the family-prep cut
