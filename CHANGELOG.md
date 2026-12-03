@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: the paint-scheme chooser moves into the menu drawer
+
+The scheme chooser leaves the header on both the site and the template, and rides the burger menu on web and the sidebar on docs under an "Appearance" heading. The launcher slot is explicitly ordered to the right of the menu trigger, so a markup shuffle cannot flip the pair. `tests/shell-layout.test.cjs` pins the arrangement for the site and the template.
+
 ### Changed (2026-12-02)
 
 - **The eyestruct pin moves to 1.4.0.** The arm-gated visual-memory row in `test.yml` and the stamped adopter battery install `eyestruct@1.4.0` (was `1.1.0`), and `MANIFEST.md` names the same pin. 1.4.0 is additive, so the browserless `eyestruct gate` reads the committed ledger unchanged; `tests/template.test.cjs` holds both workflows to the exact pin.
