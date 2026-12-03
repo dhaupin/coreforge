@@ -99,7 +99,7 @@ jobs:
       # ladder (0.9.x manual, 1.0.0+ tag-published), and bumps move the
       # MANIFEST.md row in the same commit.
       - name: Install packstruct (pinned)
-        run: npm install --no-save --no-audit --no-fund packstruct@1.1.0
+        run: npm install --no-save --no-audit --no-fund packstruct@1.1.4
 
       - name: packstruct lint packs/ (wrapper verb)
         run: npm run lint:packs
