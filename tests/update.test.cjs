@@ -1,0 +1,183 @@
+'use strict'
+
+// The update model's battery: the ownership contract, the stamp receipt, and
+// the two promises that make an update safe - an unmodified shell file moves,
+// a modified one never does, and a site-owned file is never overwritten.
+// Temp dirs; the CLI is spawned as a subprocess so the exit code is the test.
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
+const {
+  mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync, appendFileSync,
+} = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, dirname, resolve } = require('node:path')
+
+const REPO_ROOT = resolve(dirname(__filename), '..')
+const CLI = join(REPO_ROOT, 'bin', 'coreforge.mjs')
+const TEMPLATES = join(REPO_ROOT, 'templates')
+const PKG_VERSION = require('../package.json').version
+
+const tmp = (prefix) => mkdtempSync(join(tmpdir(), prefix))
+const cli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' })
+
+function stamp(dir, name) {
+  writeFileSync(join(dir, 'site.json'), JSON.stringify({
+    name, url: `https://${name}.example`, repo: `https://github.com/example/${name}`,
+  }))
+  const r = cli(['create', dir])
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+}
+
+function newTemplate() {
+  const d = tmp('coreforge-new-')
+  cpSync(TEMPLATES, join(d, 'templates'), { recursive: true })
+  return { root: d, templates: join(d, 'templates') }
+}
+
+test('ownership classifies the shell, the site, and the generated surfaces', async () => {
+  const { ownership } = await import('../lib/ownership.mjs')
+  assert.equal(ownership('web/src/components/Nav.jsx'), 'shell')
+  assert.equal(ownership('.github/workflows/test.yml'), 'shell')
+  assert.equal(ownership('packs/README.md'), 'shell')
+  assert.equal(ownership('site.config.js'), 'site')
+  assert.equal(ownership('web/src/pages/Home.jsx'), 'site')
+  assert.equal(ownership('README.md'), 'site')
+  assert.equal(ownership('packs/public/my-pack/pack.json'), 'site')
+  assert.equal(ownership('docs/_config.yml'), 'generated')
+  assert.equal(ownership('web/public/site.webmanifest'), 'generated')
+})
+
+test('create writes a white-label stamp, the receipt, and the repo scaffolding', () => {
+  const dir = tmp('coreforge-stamp-')
+  try {
+    stamp(dir, 'zephyrforge')
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+    assert.match(cfg, /badge: ''/)
+    assert.match(cfg, /const npmUrl = ''/)
+    assert.match(cfg, /tagline: 'A struct-family site.'/)
+    assert.doesNotMatch(cfg, /the shell the struct family ships sites from/)
+    assert.match(cfg, /title: 'zephyrforge'/)
+
+    const docsHome = readFileSync(join(dir, 'docs', 'index.md'), 'utf8')
+    assert.match(docsHome, /starter docs home/)
+    assert.ok(!existsSync(join(dir, 'docs', 'discussions', 'announcing-v1.0.0.md')),
+      'a fresh stamp must not ship the shell\'s fake v1.0.0 announcement')
+
+    for (const rel of ['README.md', 'CHANGELOG.md', 'DEPLOY.md', 'LICENSE', 'AGENTS.md', 'labs/TASKS.md']) {
+      assert.ok(existsSync(join(dir, rel)), `the stamp must carry ${rel}`)
+    }
+
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+    assert.equal(pkg.scripts.test, 'npm run check')
+    assert.equal(pkg.scripts.update, 'coreforge update')
+    assert.equal(pkg.version, '0.1.0')
+    assert.equal(pkg.devDependencies.coreforge, PKG_VERSION, 'the coreforge pin is exact')
+    assert.ok(pkg.engines.node, 'the stamp must pin the Node floor')
+
+    const stampJson = JSON.parse(readFileSync(join(dir, '.coreforge', 'stamp.json'), 'utf8'))
+    assert.equal(stampJson.coreforge, PKG_VERSION)
+    assert.ok(stampJson.files['web/src/components/Nav.jsx'])
+    assert.ok(stampJson.files['site.config.js'])
+    assert.ok(!stampJson.files['docs/_config.yml'], 'the generated surfaces are not the receipt\'s base')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('update moves an unmodified shell, conflicts a modified one, and never clobbers the site', () => {
+  const dir = tmp('coreforge-upd-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'quuxforge')
+    const t = nt.templates
+    appendFileSync(join(t, 'site', 'web', 'src', 'components', 'Footer.jsx'), '\n// new footer\n')
+    appendFileSync(join(t, 'site', 'web', 'src', 'components', 'Nav.jsx'), '\n// new nav\n')
+    appendFileSync(join(t, 'adopter', 'README.md'), '\nnew template readme\n')
+    writeFileSync(join(t, 'site', 'web', 'src', 'components', 'Smoke.jsx'), '// smoke\n')
+
+    const cfgPath = join(t, 'site', 'site.config.js')
+    let cfg = readFileSync(cfgPath, 'utf8').trimEnd()
+    assert.ok(cfg.endsWith('}'))
+    cfg = cfg.slice(0, -1) + '  apps: [],\n}\n'
+    writeFileSync(cfgPath, cfg)
+
+    const pkgPath = join(t, 'adopter', 'package.json')
+    const tpkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    tpkg.scripts.smoke = 'echo smoke'
+    writeFileSync(pkgPath, JSON.stringify(tpkg, null, 2) + '\n')
+
+    appendFileSync(join(dir, 'web', 'src', 'components', 'Nav.jsx'), '\n// site local\n')
+    appendFileSync(join(dir, 'README.md'), '\nsite local\n')
+
+    const check = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
+    assert.equal(check.status, 1, check.stdout + check.stderr)
+    assert.match(check.stdout, /conflicts: web\/src\/components\/Nav\.jsx/)
+    assert.ok(!existsSync(join(dir, '.coreforge', 'updates')), '--check must not write')
+
+    const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.match(up.stdout, /updated: .*site\.config\.js, web\/src\/components\/Footer\.jsx/)
+    assert.match(up.stdout, /added: web\/src\/components\/Smoke\.jsx/)
+    assert.match(up.stdout, /conflicts: web\/src\/components\/Nav\.jsx/)
+    assert.match(up.stdout, /siteChanged: README\.md/)
+    assert.match(up.stdout, /merged: package\.json: .*scripts\.smoke/)
+
+    assert.match(readFileSync(join(dir, 'web', 'src', 'components', 'Footer.jsx'), 'utf8'), /new footer/)
+    assert.match(readFileSync(join(dir, 'web', 'src', 'components', 'Nav.jsx'), 'utf8'), /site local/)
+    assert.doesNotMatch(readFileSync(join(dir, 'web', 'src', 'components', 'Nav.jsx'), 'utf8'), /new nav/)
+    assert.match(readFileSync(join(dir, '.coreforge', 'updates', 'web', 'src', 'components', 'Nav.jsx'), 'utf8'), /new nav/)
+    assert.match(readFileSync(join(dir, 'README.md'), 'utf8'), /site local/)
+    assert.doesNotMatch(readFileSync(join(dir, 'README.md'), 'utf8'), /new template readme/)
+    assert.ok(existsSync(join(dir, 'web', 'src', 'components', 'Smoke.jsx')))
+    assert.match(readFileSync(join(dir, 'site.config.js'), 'utf8'), /apps: \[\]/)
+
+    const sitePkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+    assert.equal(sitePkg.scripts.smoke, 'echo smoke')
+    assert.equal(sitePkg.devDependencies.coreforge, '9.9.9')
+    assert.equal(JSON.parse(readFileSync(join(dir, '.coreforge', 'stamp.json'), 'utf8')).coreforge, '9.9.9')
+
+    const after = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
+    assert.equal(after.status, 0, after.stdout + after.stderr)
+    const doc = cli(['doctor', dir])
+    assert.match(doc.stdout, /conflict file\(s\) in \.coreforge\/updates/, doc.stdout)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
+
+test('update --adopt baselines a site stamped before the receipt existed', () => {
+  const dir = tmp('coreforge-adopt-')
+  try {
+    stamp(dir, 'quuxadopt')
+    rmSync(join(dir, '.coreforge'), { recursive: true, force: true })
+    const adopt = cli(['update', dir, '--adopt'])
+    assert.equal(adopt.status, 0, adopt.stdout + adopt.stderr)
+    assert.ok(existsSync(join(dir, '.coreforge', 'stamp.json')))
+    const check = cli(['update', dir, '--check'])
+    assert.equal(check.status, 0, check.stdout + check.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the adopter lanes and docs carry the update contract', () => {
+  const adopter = join(REPO_ROOT, 'templates', 'adopter')
+  const pkg = JSON.parse(readFileSync(join(adopter, 'package.json'), 'utf8'))
+  assert.equal(pkg.scripts.test, 'npm run check')
+  assert.equal(pkg.devDependencies.coreforge, '__COREFORGE_VERSION__', 'the adopter pin is exact (no caret)')
+  assert.ok(pkg.engines.node)
+
+  const battery = readFileSync(join(adopter, '.github', 'workflows', 'test.yml'), 'utf8')
+  assert.match(battery, /crashtest@1\.4\.0/)
+  assert.match(battery, /npm test/)
+
+  const publish = readFileSync(join(adopter, '.github', 'workflows', 'publish.yml'), 'utf8')
+  assert.doesNotMatch(publish, /^  push:/m, 'a private stamp must not tag-trigger the registry cut by default')
+
+  const caller = readFileSync(join(REPO_ROOT, 'templates', 'site', '.github', 'workflows', 'docs-deploy.yml'), 'utf8')
+  assert.match(caller, /sync-check:/)
+  assert.match(caller, /needs: sync-check/)
+})
