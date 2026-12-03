@@ -30,9 +30,11 @@
  *   --art <path>       source raster (required)
  *   --ink <hex>        traced-ink fill            (default #e7eaf1)
  *   --accent <hex>     iris/tick accent           (default #6d8cff)
+ *   --accent-tolerance <n>  RGB distance for the accent mask (default 70)
  *   --tile-bg <hex>    tile background            (default #10131a)
  *   --out <dir>        PNG/SVG output dir         (default web/public)
  *   --docs <dir>       docs icon.svg copy dir     (default docs)
+ *   --mark-out <dir>   brand-mark.json output dir (default web/scripts)
  *
  * Scheme note (issue #20): the accent is baked into the mark at generation
  * time. The ruling is option (a) - a STATIONARY default-mark accent (iris)
@@ -44,6 +46,7 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { accentMatcher } from './accent.mjs'
 
 const require = createRequire(import.meta.url)
 const sharp = require('sharp')
@@ -65,8 +68,10 @@ if (!ART) {
 }
 const INK = flag('--ink') || '#e7eaf1'
 const ACCENT = flag('--accent') || '#6d8cff'
+const ACCENT_TOL = Number(flag('--accent-tolerance') || 70)
 const TILE_BG = flag('--tile-bg') || '#10131a'
 const PUB = path.resolve(flag('--out') || path.join(REPO, 'web', 'public'))
+const MARK = path.resolve(flag('--mark-out') || HERE)
 const DOCS = path.resolve(flag('--docs') || path.join(REPO, 'docs'))
 
 // --- 1. load + classify ----------------------------------------------------
@@ -80,10 +85,10 @@ const at = (x, y) => {
   const i = (y * info.width + x) * info.channels
   return [data[i], data[i + 1], data[i + 2]]
 }
-// Accent classification: the mark's accent pixels are bluer than they are
-// red and bright enough; everything else light is the ink band. Tune these
-// two predicates if your art's accent is a different hue family.
-const isAccent = (r, g, b) => b - r > 50 && b > 140
+// Accent classification: match the requested --accent within a distance
+// threshold, so a warm or green mark traces its own accent instead of
+// whichever pixels happen to be blue. --accent-tolerance widens the band.
+const isAccent = accentMatcher(ACCENT, ACCENT_TOL)
 const isInk = (r, g, b) => r + g + b > 330
 
 const inkMask = Buffer.alloc(WORK * WORK)      // 255 = traced ink
@@ -94,6 +99,16 @@ for (let y = 0; y < WORK; y++) {
     if (isAccent(r, g, b)) accentList.push(x, y)
     else if (isInk(r, g, b)) inkMask[y * WORK + x] = 255
   }
+}
+
+const accentPixels = accentList.length / 2
+if (accentPixels === 0) {
+  console.error(`adopt-icons: --accent ${ACCENT} selected no pixels within ${ACCENT_TOL}; pass --accent-tolerance or check the art`)
+  process.exit(2)
+}
+if (accentPixels > WORK * WORK * 0.25) {
+  console.error(`adopt-icons: --accent ${ACCENT} selected ${accentPixels} of ${WORK * WORK} pixels (>25%); the mask is probably the illustration, not the mark - pass a tighter --accent-tolerance`)
+  process.exit(2)
 }
 
 // --- 2. trace the ink band -------------------------------------------------
@@ -187,7 +202,7 @@ const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 fs.writeFileSync(path.join(PUB, 'icon.svg'), iconSvg)
 fs.writeFileSync(path.join(DOCS, 'icon.svg'), iconSvg)
 
-fs.writeFileSync(path.join(HERE, 'brand-mark.json'), JSON.stringify({
+fs.writeFileSync(path.join(MARK, 'brand-mark.json'), JSON.stringify({
   viewBox: 64,
   paths,
   iris: {
@@ -214,6 +229,7 @@ for (const [name, size] of Object.entries(sizes)) {
 }
 
 console.log('ink bbox:', { minX, maxX, minY, maxY })
+console.log('accent mask:', { colour: ACCENT, tolerance: ACCENT_TOL, pixels: accentPixels })
 console.log('iris:', { cxA: cxA.toFixed(1), cyA: cyA.toFixed(1), ringOuterRadius: ringOuterRadius.toFixed(1), ringThickness: ringThickness.toFixed(1), tickHalfLen: tickHalfLen.toFixed(1), tickHalfWidth: tickHalfWidth.toFixed(1) })
 console.log('paths:', paths.length, '| scale', SCALE.toFixed(5), 'origin', ox.toFixed(1), oy.toFixed(1))
-console.log(`icon set written: ${PUB} (svg + 4 png) + ${DOCS}/icon.svg + ${path.join(HERE, 'brand-mark.json')}`)
+console.log(`icon set written: ${PUB} (svg + 4 png) + ${DOCS}/icon.svg + ${path.join(MARK, 'brand-mark.json')}`)
