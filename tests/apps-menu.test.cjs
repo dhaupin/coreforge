@@ -55,10 +55,10 @@ test('sync fans the same list into the docs config', () => {
   assert.match(cfg, /^apps:\n  - name: /m)
 })
 
-test('the template starts with an empty launcher (no dogfood roster leak)', () => {
+test('the template ships the full family suite (no out-of-scope roster)', () => {
   const tpl = read('templates/site/site.config.js')
-  assert.match(tpl, /apps: \[\]/)
-  assert.doesNotMatch(tpl, /vant\.creadev\.org/)
+  assert.match(tpl, /apps: \[\n    \{ id: "vant"/)
+  assert.doesNotMatch(tpl, /id: "(regarded|creadev-security|creadev-qos|this|weisync|threadforge|vibeflow)"/)
 
   assert.ok(existsSync(join(REPO_ROOT, 'templates/site/web/src/components/AppsMenu.jsx')))
   assert.ok(existsSync(join(REPO_ROOT, 'templates/site/docs/_includes/apps-menu.html')))
@@ -76,9 +76,10 @@ test('create stamps an empty launcher and an empty docs apps list', () => {
     assert.equal(created.status, 0, created.stdout + created.stderr)
 
     const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
-    assert.match(cfg, /apps: \[\]/)
+    assert.match(cfg, /apps: \[\n    \{ id: "vant"/)
     const docs = readFileSync(join(dir, 'docs/_config.yml'), 'utf8')
-    assert.match(docs, /^apps:\s*$/m, 'the stamped docs config must carry an empty apps list')
+    assert.match(docs, /^apps:\n  - name: /m, 'the stamped docs config must carry the family suite')
+    assert.match(docs, /name: Vant/, 'the stamped docs config must carry the family suite')
     assert.ok(existsSync(join(dir, 'docs/_includes/apps-menu.html')))
     assert.ok(existsSync(join(dir, 'web/src/components/AppsMenu.jsx')))
 
