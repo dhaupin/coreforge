@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-04
+
+### Fixed: the placeholder gate ignores PHP magic constants
+
+- `coreforge doctor` no longer flags `__FUNCTION__`, `__FILE__`, `__LINE__`, `__DIR__`, `__CLASS__`, `__METHOD__`, `__NAMESPACE__`, `__TRAIT__`, or `__COMPILER_HALT_OFFSET__` as placeholder residue. A PHP stub that uses the real magic constants is not a generated shell leak.
+
 ## [1.1.2] - 2026-12-04
 
 ### Fixed: the app launcher sits left of the burger
