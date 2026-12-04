@@ -255,7 +255,7 @@ function doctor(root) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
   }
   // Placeholder residue anywhere in the shipped tree (the FORGE-TODO law).
-  const residueRe = /__[A-Z][A-Z_]*__|FORGE-TODO|YOUR-NAME|YOURNAME/
+  const residueRe = /__(?!FUNCTION__|FILE__|LINE__|DIR__|CLASS__|METHOD__|NAMESPACE__|TRAIT__|COMPILER_HALT_OFFSET__)[A-Z][A-Z_]*__|FORGE-TODO|YOUR-NAME|YOURNAME/
   const scan = (d) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       if (e.name === 'node_modules' || e.name === '.git' || e.name === 'dist' || e.name === '_site') continue
