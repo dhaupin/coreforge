@@ -23,6 +23,7 @@ Prose on these pages flows - paragraphs keep their natural length, and nothing i
 
 | post | version | live |
 | --- | --- | --- |
+| [Announcing coreforge v1.1.4](/coreforge/discussions/announcing-v1.1.4/) | 1.1.4 | 2026-12-04 on npm |
 | [Announcing coreforge v1.1.3](/coreforge/discussions/announcing-v1.1.3/) | 1.1.3 | 2026-12-04 on npm |
 | [Announcing coreforge v1.1.2](/coreforge/discussions/announcing-v1.1.2/) | 1.1.2 | 2026-12-04 on npm |
 | [Announcing coreforge v1.1.1](/coreforge/discussions/announcing-v1.1.1/) | 1.1.1 | 2026-12-03 on npm |

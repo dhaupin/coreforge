@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, writeFileSync, existsSync, rmSync } = require('node:fs');
+const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, dirname, resolve } = require('node:path');
 
@@ -205,7 +205,7 @@ test('doctor refuses placeholder residue (the FORGE-TODO law)', () => {
     }));
     assert.equal(cli(['create', dir]).status, 0);
     assert.equal(cli(['sync', dir]).status, 0);
-    writeFileSync(join(dir, 'web', 'src', 'leak.js'), 'export const x = "FORGE-TODO"\n');
+    appendFileSync(join(dir, 'web', 'index.html'), '\n<!-- FORGE-TODO -->\n');
     const doc = cli(['doctor', dir]);
     assert.equal(doc.status, 1);
     assert.match(doc.stdout, /placeholder residue/);

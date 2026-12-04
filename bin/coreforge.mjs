@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
 import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
+import { SURFACES } from '../lib/surfaces.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(SELF, '..')
@@ -256,17 +257,12 @@ function doctor(root) {
   }
   // Placeholder residue anywhere in the shipped tree (the FORGE-TODO law).
   const residueRe = /__(?!FUNCTION__|FILE__|LINE__|DIR__|CLASS__|METHOD__|NAMESPACE__|TRAIT__|COMPILER_HALT_OFFSET__)[A-Z][A-Z_]*__|FORGE-TODO|YOUR-NAME|YOURNAME/
-  const scan = (d) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      if (e.name === 'node_modules' || e.name === '.git' || e.name === 'dist' || e.name === '_site') continue
-      const p = join(d, e.name)
-      if (e.isDirectory()) { scan(p); continue }
-      if (/\.(png|jpe?g|ico|woff2?|ttf|otf|gif|webp|avif|pdf|lock)$/i.test(e.name)) continue
-      const m = readFileSync(p, 'utf8').match(residueRe)
-      if (m) findings.push(`${relative(root, p)}: placeholder residue "${m[0]}" - generated green is never shipped`)
-    }
+  for (const rel of SURFACES) {
+    const p = join(root, rel)
+    if (!existsSync(p)) continue
+    const m = readFileSync(p, 'utf8').match(residueRe)
+    if (m) findings.push(`${rel}: placeholder residue "${m[0]}" - generated green is never shipped`)
   }
-  if (existsSync(root)) scan(root)
   const sc = spawnSync(process.execPath, [gate('sync.mjs'), '--root', root, '--check'], { encoding: 'utf8' })
   if (sc.status !== 0) findings.push('derived surfaces are stale - run `coreforge sync`')
   const failed = checkTree(root)

@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-04
+
+### Fixed: the residue gate scans the shell, not the adopter's prose
+
+- `coreforge doctor` now checks placeholder residue only on the shell's structural surfaces (`lib/surfaces.mjs`). Page body copy (`web/src/pages/*`), docs prose, README, CHANGELOG, and `factory.json` may name `FORGE-TODO` or template tokens without failing the doctor. This unblocks adopters whose subject is the template vocabulary and keeps the law aimed at generated green.
+
 ## [1.1.3] - 2026-12-04
 
 ### Fixed: the placeholder gate ignores PHP magic constants
