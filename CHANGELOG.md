@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-04
+
+### Fixed: the app launcher sits left of the burger
+
+- The header order in the template and the dogfood now puts the suite launcher (the app icons) immediately left of the burger, as the shell comment always described. The CSS order values were inverted.
+- Sites pick the fix up through `coreforge update`; no site-local edit needed.
+
 ## [1.1.1] - 2026-12-03
 
 ### Fixed: the npm tarball is whitebox
