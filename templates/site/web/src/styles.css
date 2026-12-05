@@ -412,3 +412,59 @@ table.attacks td .why { color: var(--ink-soft); font-size: var(--text-7); }
 .dash-plan-chip.is-arming { color: var(--err);  border-color: var(--err); }
 .dash-plan-chip.is-skip   { color: var(--ink-soft); }
 .dash-plan-chip.is-unknown { color: var(--err); border-color: var(--err); }
+
+/* ---- the field system (theme layer R2) -----------------------------------
+   One control shape for every form the shell ships or an adopter writes.
+   A control is never naked browser chrome: it carries a shell class (the
+   field system, or a bespoke class the shell styles) and reads the pack's
+   scale, so a theme retunes it with everything else. `check-forms` refuses a
+   control in a site surface that opts into neither. */
+
+.field { display: grid; gap: var(--space-7); }
+.field__label { font-size: var(--text-8); font-weight: 600; color: var(--ink); }
+.field__help { font-size: var(--text-7); color: var(--ink-soft); }
+.field__error { font-size: var(--text-7); color: var(--err); }
+.field__error:empty { display: none; }
+
+.field__control,
+.control {
+  font: inherit;
+  font-size: var(--text-10);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-3);
+  padding: var(--space-8) var(--space-10);
+  width: 100%;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+.field__control:hover,
+.control:hover { border-color: var(--ink-soft); }
+.field__control:focus-visible,
+.control:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.field__control:disabled,
+.control:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled { opacity: .55; cursor: not-allowed; }
+.field__control[aria-invalid="true"],
+.control[aria-invalid="true"],
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid { border-color: var(--err); }
+
+textarea.field__control,
+textarea.control { min-height: 96px; resize: vertical; }
+
+.field__check { display: flex; gap: var(--space-7); align-items: center; font-size: var(--text-10); }
+.field__check input[type="checkbox"],
+.field__check input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
+
+fieldset.field { border: 1px solid var(--line); border-radius: var(--radius-4); padding: var(--space-12); }
+fieldset.field > legend { padding: 0 var(--space-6); font-weight: 600; font-size: var(--text-8); }
+
+.form-grid { display: grid; gap: var(--space-12); }
+.form-grid--two { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }

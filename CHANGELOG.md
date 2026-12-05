@@ -15,6 +15,11 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - `check-tokens` refuses a hardcoded px/rem/em, a bare z-index, a unitless line-height, or a duration/easing keyword in the declarations a theme owns. Component dimensions (widths, heights, icon sizes, breakpoints) stay literal by design.
 - `check-contrast` asserts WCAG AA (4.5:1) for `ink/paper`, `ink-soft/paper`, `accent/paper`, and `accent-contrast/accent` across the base dark and light plus every scheme's two halves. It caught two real violations on its first run: golden hour's light accent was 4.09:1 on its paper and its button text 3.91:1 on the accent. The accent is now `#96620a` with white button text (5.19:1).
 
+### Added: the field system (R2)
+
+- One control shape for every form the shell ships or an adopter writes: `.field` (label/help/error/check), `.field__control`/`.control`, `input`/`select`/`textarea` base styles, `:focus-visible`, `:user-invalid`, `:disabled`, `fieldset`/`legend`, and `.form-grid`/`.form-grid--two`. Every value reads the pack's scale, so a theme retunes the form with everything else.
+- `check-forms` refuses a control in a site surface that opts into neither the field system nor a class `styles.css` declares - the naked-chrome failure no theme can reach. Fixtures in `tests/forms.test.cjs` prove both directions.
+
 ### Fixed: the release lane stops burning minutes on registry lag
 
 - The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.

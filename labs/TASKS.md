@@ -663,3 +663,9 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - Deliberate scope calls: the scale is census-derived rather than normalized to a 4px grid, so the dogfood is pixel-identical (a normalization is a design decision for the owner, not a side effect of tokenizing). Widths, heights, icon sizes, and breakpoints stay literal - they are not rhythm, and a custom property cannot cross into a media query. Shadows are not declared because nothing casts one yet; the coverage law is "the pack declares what the layout reads", not a fixed list.
 - The lane gate landed alongside: `check-release-lane` holds the shell workflow and the stamped template to one shape, and `check-action-pins` now scans `templates/*/.github/workflows` (24 refs, 8 workflows). That is the durable half of the v1.2.0 poll fix.
 - Next: R2 (the field system + `check-forms`), then R3-R10 per `labs/prd-theme-layer.md`.
+
+### 2026-12-05 - R2: the field system
+
+- `.field`/`.field__control`/`.control` + base `input`/`select`/`textarea`, `:focus-visible`, `:user-invalid`, `:disabled`, `fieldset`/`legend`, `.form-grid`. All scale-tokenized (`check-tokens` covers 206 declarations now).
+- `check-forms` + `tests/forms.test.cjs`: a control must carry a class `styles.css` declares (the field system, or the paint-scheme select's own class). Hidden inputs exempt. The live tree passes on the scheme switch alone.
+- Next: R3 (loading/empty + `check-feedback`), R4 (overlays), R5 (media), R7 (a11y), R8 (docs parity), R9 (registry), R10 (docs generation). R6 (tooltip/icons) is out of scope this pass by owner call.
