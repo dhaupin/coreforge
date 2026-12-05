@@ -61,12 +61,14 @@ export default function Kit() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" id="type">
         <div className="wrap">
           <h2 className="section-title">Type</h2>
-          <h1>Heading one</h1>
-          <h2>Heading two</h2>
+          <p className="sub">The h1 at the top of the page is the page's own. A body starts at h2 and steps down.</p>
           <h3>Heading three</h3>
+          <h4>Heading four</h4>
+          <h5>Heading five</h5>
+          <h6>Heading six</h6>
           <p className="lede">A lede carries the argument of the page in one breath.</p>
           <p>
             Body copy sits on the pack's leading. <strong>Strong</strong>, <em>emphasis</em>,{' '}

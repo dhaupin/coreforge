@@ -13,11 +13,11 @@ name: test
 #     crashtest.config.js existing (hashFiles) because `crashtest run`
 #     without a config is a hard exit 2, not a pass - a shell with no
 #     handlers/scripts to attack keeps the step parked instead of fake-red.
-#   poststruct - TBA POST. Check-profile host (packstruct README links it);
-#     the repo is a README + parked horcrux archive today. Wake condition:
-#     a published packstruct check-profile CLI or the first check-profile
-#     pack in packs/public/ - put its install + run beside the pin rows in
-#     MANIFEST.md (pin moves = MANIFEST row in the SAME commit).
+#   poststruct - WIRED (2026-12-05). Audits the BAKED tree, not the source:
+#     head tags, canonical, sitemap, JSON-LD, one-h1, skip link. Installed
+#     pinned with --no-save below and run through lib/gates/check-shipped.cjs
+#     right after the web build. (It does NOT see stray body text - that class
+#     is check-head's and eyestruct's; see labs/TASKS.md.)
 #   eyestruct  - WIRED-WHEN-READY. Eyestruct 1.0.0+ ships a CLI and a stable
 #     `eyestruct gate` (browserless, read-only over labs/.eyes/), so the slot is
 #     no longer theater to wire. The step arm-gates on labs/.eyes/manifest.yml
@@ -72,6 +72,15 @@ jobs:
 
       - name: Web build
         run: npm run build --prefix web && node lib/gates/check-head.cjs
+
+      # poststruct audits the bytes that shipped (the source gates cannot see
+      # a tag that is present but commented out). PINNED to npm 1.3.2; a bump
+      # moves the MANIFEST.md row in the same commit.
+      - name: Install poststruct (pinned)
+        run: npm install --no-save --no-audit --no-fund poststruct@1.3.2
+
+      - name: poststruct audit web/dist (the shipped tree)
+        run: node lib/gates/check-shipped.cjs
 
       # Jekyll build of docs/ (PR coverage the docs-deploy lane doesn't give -
       # that workflow runs on main pushes only). Ruby deps ride the Gemfile;

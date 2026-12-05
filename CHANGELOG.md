@@ -39,6 +39,12 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - One `prefers-reduced-motion` guard resets every animation and transition (it replaces the per-primitive guard R3 shipped), plus `forced-colors` and print blocks - so a surface cannot forget the environments a design usually breaks in.
 - `check-a11y` holds all of it. Fixtures in `tests/a11y.test.cjs`.
 
+### Added: the shipped tree is audited (poststruct)
+
+`lib/gates/check-shipped.cjs` runs poststruct over `web/dist` after every build, so the bytes that ship are judged, not just the source that produced them: head tags, canonical, sitemap, JSON-LD, the one-h1 rule, and the skip link. It found two real defects on the new style guide within a minute of being wired (a second `<h1>` and an anchor with no target), both fixed. poststruct is pinned at 1.3.2 in `devDependencies` and installed pinned in CI; a stamped site that installs it wakes the same gate through `coreforge build`.
+
+It does not see stray text in the body - it audits metadata and structure. The leaked-comment class stays with `check-head` (source) and eyestruct (pixels).
+
 ### Added: a style guide, live and in the docs
 
 `/kit` renders every primitive the shell ships - the token scales as swatches, the type ramp, buttons and chips, the field system, feedback, the three overlays, media frames, tooltips, and all seven icons. It is in the nav and in the sitemap, and every stamped site gets it (the template inherited the route, the page, and the nav row). A class that is not good enough to put there is not good enough to ship.

@@ -711,3 +711,10 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - Both brand-neutral on purpose: the template inherits the page, the route, the nav row, and the docs page (55 template files).
 - Two gates caught real gaps while writing it: `check-theme-pack` (`--space-40` does not exist; used `--space-22`) and `check-forms` (bare checkboxes -> `field__check-input`, and the 16px literal became `--space-12`).
 - `docs-links` refuses a `/kit/` link in a stamped tree (no built web target there), so the docs page names the route in prose instead. If a future gate teaches docs-links the web routes, the link can come back.
+
+### 2026-12-05 - poststruct wired; what it does and does not catch
+
+- `lib/gates/check-shipped.cjs` + `tests/shipped.test.cjs` (3/3). Wired into `lib/build.mjs`, the `check` chain, and `.github/workflows/test.yml` (install pinned `poststruct@1.3.2` after the web build).
+- **It found two real defects in the new `/kit` page immediately**: a second `<h1>` (the type ramp) and an `<a href="#type">` with no target. Both fixed.
+- **It does NOT catch the head-comment leak.** Verified by re-introducing the exact leaked text after `</head>` in a copy of `web/dist`: the audit still passed. poststruct audits metadata and structure; stray body text is invisible to it. The class is held by `check-head.cjs` (source, already wired) and would be caught by eyestruct (pixels).
+- Found, not taken: `og:image:width/height/alt` are absent on every page (prestruct and poststruct both warn). The fix is the `ogImage` object form in the `web/ssr.config.js` generator, plus real dims from `web/public/og-image.png`. Left for a deliberate pass because it touches the identity surface and the template.
