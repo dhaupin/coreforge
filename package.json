@@ -29,7 +29,9 @@
     "template": "node lib/template.mjs",
     "template:check": "node lib/template.mjs --check",
     "lint:prestruct-pins": "node lib/check-prestruct-pins.cjs",
-    "check:pack": "npm pack --dry-run 2>&1 | grep -E '(^| )(site\\.config\\.js|web/|docs/|labs/|tests/|\\.github/)' && exit 1 || exit 0"
+    "check:pack": "npm pack --dry-run 2>&1 | grep -E '(^| )(site\\.config\\.js|web/|docs/|labs/|tests/|\\.github/)' && exit 1 || exit 0",
+    "build": "npm run build --prefix web",
+    "docs": "cd docs && bundle exec jekyll build"
   },
   "keywords": [
     "boilerplate",
