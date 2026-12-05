@@ -12,6 +12,10 @@ This is the docs head of the coreforge shell: one sample page, so the frontmatte
 
 The docs are one of the sites the shell ships. The landing, the docs, and the CI/release plumbing all read one brand file (`site.config.js`), so a rebrand is one edit, not a hunt across three languages. The [CLI](/coreforge/cli/) page covers the verbs that stamp, sync, and prove a site.
 
+## The content-site hooks
+
+A data-driven site keeps the shell and owns its pages through six site-owned hooks: `web/src/pages/routes.jsx` (extra routes), `nav.js` (nav extras + drawer sections), `shell.jsx` (layout before/after), `seo.js` (prestruct overrides), `web/src/pages.css` (page styles), and `web/head.html` (head extras). The shell wires them; `coreforge update` never overwrites them.
+
 ## Highlighting works out of the box
 
 ```js
