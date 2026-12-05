@@ -57,7 +57,7 @@ export default function Nav() {
       <nav className="nav">
         <div className="wrap nav-inner">
           <Link to="/" className="brand" onClick={() => setOpen(false)}>
-            <img src="/icon.svg" alt="" className="brand-logo" aria-hidden="true" />
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" className="brand-logo" aria-hidden="true" />
             <span className="brand-word"><span className="brand-accent">{site.wordmark.accent}</span>{site.wordmark.rest}</span>
             {site.badge && <span className="brand-badge">{site.badge}</span>}
           </Link>

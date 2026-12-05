@@ -1,0 +1,150 @@
+# PRD: coreforge theme layer (the design-system pass)
+
+**Status:** draft - 2026-12-05 · Owner: dhaupin · **Role:** forge - the site rig.
+**Depends on:** coreforge 1.2.0 (the shell contracts: theme pack, route table, mount, build, docs, layout slots, performance, profiles).
+**Extends:** [prd-shell-contracts.md](./prd-shell-contracts.md) (the host/contracts pass) and [prd-flowforge.md](./prd-flowforge.md) (the rig/site split).
+**Core law:** a theme is a **design language**, not a palette. It is tokens (color **and** non-color scales) plus a small set of primitives the shell ships and the site overrides. A visual or interaction capability that cannot be expressed as a token, a primitive, a slot, or a hook is a **contract gap**; fix it in coreforge, never in a per-site copy.
+
+---
+
+## 1. Why now (the audit)
+
+The 1.2.0 theme pack is a real improvement: 13 semantic color tokens, four schemes, both halves, enforced by `theme:check` and `theme-parity`. But an audit of `web/src/styles.css`, `web/src/themes/default.css`, and `web/src/components/` shows the pack is **color-only** and the shell ships almost no primitives:
+
+- The non-color scales — spacing, radius, shadow/elevation, z-index, motion (duration/easing), the type scale/line-height — are hardcoded in layout classes. A theme swap changes color but not rhythm.
+- Forms are two dashboard-specific rules (`.dash-urlform input`, `.dash-paste textarea`); there is no field system.
+- No loading state (spinner, skeleton, progress, `aria-busy`/`aria-live`), no empty state.
+- No tooltip, no dialog/modal/toast/popover primitive, no media (video/audio/iframe/aspect-ratio/figure), no generic prose elements (`blockquote`, `hr`, `dl`, `details`, `mark`, `kbd`, `table`).
+- No icon system (inline SVGs scattered), no `.sr-only`/skip link, no `prefers-reduced-motion`, no `prefers-contrast`/`forced-colors`, no `@media print`, no logical properties/RTL, no `::selection`/scrollbar tokens.
+- Contrast is not asserted: the gates check token presence and both halves, not WCAG ratios.
+- The docs lane (`docs/_layouts/default.html`) **duplicates** the whole palette by hand, and `web/src/theme.js` keeps a third `PAPER` map. Three copies drift.
+
+The adopter evidence: civic-bestiary wanted one palette and had to fork `styles.css`/`theme.js`; a dark-preferring visitor gets `defaultMode: light` until they toggle; the docs theme is a copy, so a scheme change needs three edits.
+
+## 2. The model (three layers)
+
+| layer | owns | examples |
+| --- | --- | --- |
+| **Pack** (`web/src/themes/<pack>.css`) | tokens: color + non-color scales + type | `--space-*`, `--radius-*`, `--shadow-*`, `--z-*`, `--dur-*`, `--ease-*`, `--text-*`, `--leading-*`, the 13 colors, schemes |
+| **Primitives** (shell CSS + small components) | the interaction/visual vocabulary | field, button, spinner, skeleton, tooltip, dialog, toast, media, prose, icon, skip link, `.sr-only` |
+| **Layout kit** (R5 of the shell PRD) | the frame | nav/footer/drawer variants that compose the primitives |
+
+The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-overridable; the kit composes them.
+
+## 3. Contracts
+
+### T1 — Token contract (pack schema)
+- Extend the pack beyond the 13 colors with named scales: `--space-1..8`, `--radius-{sm,md,lg,full}`, `--shadow-{sm,md,lg}`, `--z-{base,sticky,overlay,modal,toast}`, `--dur-{fast,base,slow}`, `--ease-{out,in-out}`, `--text-{xs..3xl}`, `--leading-{tight,base,loose}`, `--measure`.
+- A pack must declare every scale; `theme:check` grows a scale-coverage leg.
+- A `check-contrast` gate asserts WCAG AA for `ink/paper`, `ink-soft/paper`, `accent/paper` (and the light half) at 4.5:1 body / 3:1 large; fails a scheme that misses.
+- The layout classes read tokens; no hardcoded space/radius/shadow/z/duration/type value in `styles.css` (a `check-tokens` sweep).
+
+### T2 — Form contract
+- A field system: `.field`, `.field__label`, `.field__help`, `.field__error`, `input`/`select`/`textarea`/`checkbox`/`radio`/`fieldset`/`legend`, `:focus-visible`, `:user-invalid`, `:disabled`, `aria-describedby`/`aria-invalid` wiring.
+- Consistent height, padding, border, radius, error color, focus ring; a form grid.
+- `check-forms` refuses a bare `input`/`select`/`textarea` in a site surface that is not inside `.field` (or documents the exception).
+
+### T3 — Loading and feedback contract
+- `Spinner`, `Skeleton`, `Progress` primitives; `aria-busy` on the busy region; `aria-live="polite"` for async status; an `Empty` state primitive.
+- `check-feedback` refuses a loading surface with no busy/live announcement.
+
+### T4 — Overlay contract
+- `Dialog`/`Modal`, `Toast`, `Popover`: backdrop token, scroll-lock, focus trap + return, `Escape`, `aria-modal`/`role="dialog"`/labelled, inert background.
+- The drawer and apps menu migrate onto the primitive (or declare a bespoke override).
+- `check-overlays` proves the focus trap/return and the labelled role.
+
+### T5 — Media contract
+- `video`/`audio`/`iframe`/`embed` base styles, a responsive `aspect-ratio` wrapper, `figure`/`figcaption`, poster/captions guidance, `loading="lazy"`/`preload` convention.
+- `check-media` refuses an `<iframe>`/`<video>` with no wrapper or no accessible name.
+
+### T6 — Tooltip contract
+- A CSS-only tooltip with hover **and** focus parity, `aria-describedby`, placement (top/bottom/left/right), no hover-only information.
+- `check-tooltip` refuses a tooltip that is hover-only.
+
+### T7 — Icon contract
+- One registry (`web/src/icons.jsx` or a sprite), size/stroke tokens (`--icon-*`), `currentColor` convention, accessible labeling (`aria-hidden` for decorative, `aria-label`/`<title>` for meaningful).
+- `check-icons` refuses a raw inline SVG in a page surface outside the registry (or documents the exception).
+
+### T8 — A11y and utility contract
+- Skip-to-content link; `.sr-only`/visually-hidden; `prefers-reduced-motion` guard; `prefers-contrast`/`forced-colors`; `::selection`; scrollbar tokens; `@media print`; logical properties (`margin-inline`, `padding-block`) and RTL readiness.
+- `check-a11y` refuses a transition/animation with no reduced-motion guard, and a page with no skip link.
+
+### T9 — Pack/kit registry
+- `packs/public/themes/<name>/` and `packs/public/layouts/<name>/` are the shareable packs; the resolvers (`theme-pack`, `layout-kit`) check the site's local file, then the pack, then an npm package.
+- `create --theme/--layout/--profile` selects a pack; `update` keeps the site's choice; the pack version is pinned and rollback-able.
+- `check-pack` refuses a `site.config.theme.pack`/`layout.kit` that resolves to nothing.
+
+### T10 — Docs-lane theme generation
+- The docs lane stops hand-copying the palette: `sync` emits a `docs-theme.css` (or the docs layout imports the pack) from the same tokens.
+- The apps-menu CSS lives once (the theme CSS), not in both `AppsMenu.jsx`'s `<style>` and `docs/_includes/apps-menu.html`'s `<style>`.
+- `check-docs-theme` refuses a docs token that differs from the pack.
+
+### T11 — One source for the paper/theme-color
+- The `PAPER` map, the `index.html` pre-paint, the `theme-color` meta, and the docs layout derive from the pack.
+- The `theme-color` updates on theme/scheme change (the switches set it), instead of the static light paper.
+- `check-theme-boot` refuses a pre-paint/theme-color that disagrees with the pack.
+
+### T12 — Ownership/template hygiene
+- The `ownership` list matches what the template actually ships: `fonts.css`/`consent.js`/`lexicon.js` are either real placeholders or dropped from the list.
+- The `AppsMenu` inline `<style>` moves to the theme CSS.
+- The `pages.css` stub stays the site's; the shell primitives never live there.
+
+### T13 — Testing the theme
+- Source gates now (contrast, scale coverage, primitive presence, reduced-motion); axe-core/look-diff in the eyestruct/crashtest lane later.
+- A fixture pack with a different scale proves a theme swap changes rhythm, not just color.
+
+## 4. Rounds
+
+- **R1** pack schema: the non-color scales + `theme:check` scale coverage + `check-contrast` + `check-tokens`.
+- **R2** forms: the field system + `check-forms`.
+- **R3** loading/empty: spinner/skeleton/progress + `check-feedback`.
+- **R4** overlays: dialog/toast/popover + focus trap/return + `check-overlays`; migrate the drawer/apps menu.
+- **R5** media: video/audio/iframe/aspect-ratio/figure + `check-media`.
+- **R6** tooltip + icons: the tooltip primitive + the icon registry + `check-tooltip`/`check-icons`.
+- **R7** a11y/utility: skip link, `.sr-only`, reduced-motion, contrast/forced-colors, print, logical props + `check-a11y`.
+- **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`).
+
+- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`.
+- **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`).
+
+## 5. Gates and acceptance
+
+- Every round ships a gate **and a fixture that breaks it** (the battery has teeth).
+- The dogfood renders with no visual regression; the four schemes keep both halves; the contrast gate passes at AA.
+- A theme swap changes color **and** rhythm (space/type/radius), proven by a fixture pack with a different scale.
+- The docs lane and `theme.js` stop hand-copying the palette.
+- A11y checklist: skip link, focus visible, reduced motion, labelled controls, live regions, dialog focus, media names.
+
+## 6. Risks and open questions
+
+- **Over-abstraction**: too many primitives can be as bad as a fork. Mitigation: the primitives are opt-in classes; the shell default stays a working site.
+- **Pack schema drift**: the pack is CSS-only; the scales are variables. Decide whether a pack may be a JS module (for the docs lane) or CSS only.
+- **Docs lane**: does the docs theme read the web pack, or a sibling `docs-theme.css` generated from it? (Recommendation: one generated `docs-theme.css` from the pack, so the docs lane never hand-edits tokens.)
+- **Version**: this is a **1.3.0** minor (new contracts), not a 1.2.x patch.
+- **Testing**: do we adopt axe-core in the battery, or keep the source-level gates? (Recommendation: source gates now, axe in the eyestruct/crashtest lane later.)
+
+## 7. Round findings (the search log)
+
+### Round 1 — the CSS primitives
+- Color tokens + four schemes + both halves are solid; everything else is thin. No `.field`, `.spinner`, `.skeleton`, `.tooltip`, `.dialog`, `.toast`, `.badge`, `.sr-only`, `.skip`, `.media`, `.prose`.
+- `.btn`/`.btn-primary`/`.btn-ghost` exist but hardcode `padding: 9px 16px`, `border-radius: 8px`, `font-size: 14px`, `gap: 8px` — the non-color scale gap.
+- The layout classes hardcode the space/radius/z/duration values; the pack has no scale tokens.
+- `prefers-reduced-motion`, `prefers-contrast`, `forced-colors`, `@media print`, `::selection`, scrollbar, logical props, container queries: all absent.
+
+### Round 2 — components, packs, docs includes
+- `AppsMenu.jsx` ships a `<style>{STYLE}</style>` block; the docs `_includes/apps-menu.html` ships the same CSS again. Two copies, no tokens.
+- `packs/public/` exists but has no `themes/` or `layouts/`; `layout-kit.mjs` resolves to `packs/public/layouts/<kit>/layout.jsx` (absent), and `theme-pack.mjs` only reads `web/src/themes/<pack>.css` — the shareable pack registry is half-built.
+- The `ownership` lists `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`; the dogfood has none of them (dead refs), and the `head.html` prose promises font preloads + the consent bootstrap with no file.
+- The drawer focus trap is real (Escape, Tab cycle, focus in/return) — keep it; the generic dialog primitive is still missing.
+- `pages.css` is a 5-line stub (fine; it is the site's).
+
+### Round 3 — content vocabulary
+- `Home` uses `.hero`, `.band`, `.card`, `.chip`, `.pipeline`, `.attacks`, `.table-wrap`, `.lede`, `.eyebrow`, `.section`, `.wrap`, `.grid` — a marketing vocabulary, not a generic prose layer.
+- No base for `blockquote`, `hr`, `dl`, `ol/ul` variants, `figure`/`figcaption`, `details`/`summary`, `mark`, `kbd`, `abbr`, generic `table`, `sup/sub`, `small`.
+- The `.attacks` table is the only table style; a docs/content site needs a generic one.
+
+### Round 4 — the palette copies and the boot
+- The palette is hand-copied four times: `web/src/themes/default.css` (the pack), `web/src/theme.js` (`PAPER`), `web/index.html` (the pre-paint + a static `theme-color` of `#edf3f2`), and `docs/_layouts/default.html` (6 `paper:` lines).
+- The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
+- The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
+- The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.

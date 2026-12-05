@@ -7,4 +7,12 @@
  *
  * Site-owned: `update` never overwrites this file.
  */
-export const routes = []
+import Home from './Home.jsx'
+import Terms from './Terms.jsx'
+import Privacy from './Privacy.jsx'
+
+export const routes = [
+  { path: '/', element: <Home /> },
+  { path: '/terms', element: <Terms /> },
+  { path: '/privacy', element: <Privacy /> },
+]

@@ -17,7 +17,7 @@ export default function Footer() {
             : <a key={i.label} href={i.href} target="_blank" rel="noreferrer">{i.label}</a>
         ))}
         {site.npm && <a href={site.npm} target="_blank" rel="noopener">npm</a>}
-        {site.docs?.url && <a href={site.docs.url} target="_blank" rel="noopener">Docs</a>}
+        {site.docs?.enabled !== false && site.docs?.url && <a href={site.docs.url} target="_blank" rel="noopener">Docs</a>}
       </div>
     </footer>
   )

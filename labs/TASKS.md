@@ -605,3 +605,34 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 
 - `AGENTS.md` carries the Agent time policy (railyard#125) near the top, before Layout. Prose policy, not a battery check.
 - Gates: `npm run check` green.
+
+---
+
+### 2026-12-05 - coreforge 1.1.7/1.1.8, the civic-bestiary adoption, and the shell-contracts PRD
+
+- **1.1.7 (content-site extension)** - six site-owned hooks (`web/src/pages/routes.jsx`, `nav.js`, `shell.jsx`, `seo.js`, `web/src/pages.css`, `web/head.html`) wired through AppLayout/Nav/Footer/main/vite/ssr; the ownership contract keeps `update` off them. Tagged `v1.1.7`, npm 1.1.7, release published, publish/release/verify green. 169 tests.
+- **1.1.8 (content-site patch)** - `update` creates a missing docs tree; `web/ssr.config.js` honors a site's full `seo.js` route list. Tagged `v1.1.8`, npm 1.1.8, release published. 170 tests.
+- **civic-bestiary** - adopted onto 1.1.8: shell swapped, the custom surface moved to the six hooks, four schemes with `bestiary` default, the family suite launcher, the docs site written (how to use / how it works / taxonomy / contributing), the Action refs pinned, `.coreforge/updates` cleared. `build`/`check`/`verify` exit 0; the fiction-signature gate is the one open doctor failure (the site's satirical LEXICON/data).
+- **railyard** - family pack gains civic-bestiary (product, proprietary, order 28) + compliance; pack 1.0.4 (29 members); coreforge ledger 1.1.8 / 14 versions; `check-railyard`/`check-npm-tracking`/`check-action-pins` PASS.
+- **New PRD** - [prd-shell-contracts.md](./prd-shell-contracts.md): the content-agnostic pass. The model is a host with four contracts (identity/theme/layout/content) plus mount and build; the tiers are T0 config, T1 theme pack (visual-only), T2 hooks, T3 layout kit (frame), T4 profile, plus docs-only/headless for outside users. Alt install paths = `site.config.mount` (root/subpath/embed); multi-mount (monoforge/railyard) is deferred. The open decisions are in section 20; no new coreforge version is cut until the rounds land.
+
+### 2026-12-05 - sibling parity + cut readiness (before R0)
+
+- Added `prd-shell-contracts.md` sections 12a (sibling parity) and 19a (cut readiness + the 10-minute red flags).
+- Receipts: prestruct 1.6.0 has no `basePath` (the web lane); freestruct 1.5.0 has it (the docs lane). monoforge already has a profile model (`monoforge` + `monoforge-headless`, chained, `templates.mjs --list/--resolve`). railyard's `family.json` declares the `apps.json`/`AppsMenu`/docs surfaces, and the coreforge `site.config.apps` is a hand-copy (20) of a 29-member roster.
+- Decision: parity before R0 - prestruct basePath, one `apps` source, the monoforge profile reuse, the railyard family/profile consumption, the freestruct/poststruct/eyestruct parity, then the contract tests.
+
+### 2026-12-05 - the forgotten pass + reusable agents
+
+- Added `prd-shell-contracts.md` section 23 (the operational gaps: config schema/migration, pack/profile resolution, the create/update/sync/doctor keys, docs off/headless, apps generation, existing-site migration, tests/fixtures, docs, outside users, gates, rollback, the red flags).
+- Added three reusable project agents under `.agents/agents/`: `agent-alpha` (coreforge shell contracts), `agent-beta` (family parity/adoption), `agent-gamma` (cut readiness/release). They are file-based, so they are scanned at the next conversation start; the orchestrator can delegate by name.
+
+### 2026-12-05 - 1.2.0 release plan + R0 contract tests (agent-alpha)
+
+- The content-agnostic pass is a **1.2.0** (minor: new contracts), not a 1.1.9 patch. PRD, TASKS, and the agents updated.
+- R0 (agent-alpha): `tests/contracts.test.cjs` pins the six 1.2.0 shapes - pages-out, theme pack, mount, build lifecycle, route table, docs surface. They fail on 1.1.8 by design (6/6 red); R1-R7 make them green. The test is the design.
+- Agents are in `.agents/agents/` (`agent-alpha`, `agent-beta`, `agent-gamma`); used manually this session (alpha for R0). Next: beta P1 (prestruct `basePath`) + P2 (the one `apps` source); alpha R1 (theme pack); gamma the cut-readiness harness.
+
+### 2026-12-05 - P1 finding (agent-beta): prestruct already does alt paths
+
+- prestruct 1.6.0 needs **no `basePath` code change**: `baseUrlOf(siteUrl)` keeps the path and feeds the canonical, sitemap, 404, and llms. The coreforge `mount` maps to `siteUrl = site.url + mount.path` plus the `vite base`; the docs lane keeps freestruct's `basePath`. The 1.2.0 mount fixture proves the mapping. This removes the prestruct re-cut risk.

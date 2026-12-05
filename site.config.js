@@ -49,7 +49,15 @@ export default {
   // --- docs ---------------------------------------------------------------
   // docsUrl is the full public docs URL; docsHost is the Jekyll `url` (the
   // freestruct layer reads host + path separately).
+  profile: 'landing',
+
+  mount: {
+    path: '/',
+    mode: 'root',
+  },
+
   docs: {
+    enabled: true,
     title: 'coreforge docs',
     url: 'https://docs.creadev.org/coreforge',
     host: 'https://docs.creadev.org',
@@ -60,11 +68,29 @@ export default {
   // The two axes as data. themeKey/schemeKey are protocol constants shared by
   // the pre-paint bootstrap, both switches, and the docs layout - they are NOT
   // brand, so they stay stable across rebrands.
+  layout: {
+    kit: 'default',
+  },
+
   theme: {
+    pack: 'default',
     themeKey: 'site-theme',
     schemeKey: 'site-paint-scheme',
     defaultMode: 'light',
     defaultScheme: 'petrol',
+  },
+
+  // --- build lifecycle (the site's engine runs inside coreforge) ----------
+  build: {
+    prebuild: [],
+    check: [],
+    verify: [],
+  },
+
+  // --- performance budget (gzip KB) ----------------------------------------
+  performance: {
+    jsKb: 200,
+    cssKb: 30,
   },
 
   // --- nav vocabulary -----------------------------------------------------

@@ -49,7 +49,15 @@ export default {
   // --- docs ---------------------------------------------------------------
   // docsUrl is the full public docs URL; docsHost is the Jekyll `url` (the
   // freestruct layer reads host + path separately).
+  profile: 'landing',
+
+  mount: {
+    path: '/',
+    mode: 'root',
+  },
+
   docs: {
+    enabled: true,
     title: '__NAME__ docs',
     url: '__DOCS_URL__',
     host: '__DOCS_HOST__',
@@ -60,11 +68,29 @@ export default {
   // The two axes as data. themeKey/schemeKey are protocol constants shared by
   // the pre-paint bootstrap, both switches, and the docs layout - they are NOT
   // brand, so they stay stable across rebrands.
+  layout: {
+    kit: 'default',
+  },
+
   theme: {
+    pack: 'default',
     themeKey: '__THEME_KEY__',
     schemeKey: '__SCHEME_KEY__',
     defaultMode: '__DEFAULT_MODE__',
     defaultScheme: '__DEFAULT_SCHEME__',
+  },
+
+  // --- build lifecycle (the site's engine runs inside __NAME__) ----------
+  build: {
+    prebuild: [],
+    check: [],
+    verify: [],
+  },
+
+  // --- performance budget (gzip KB) ----------------------------------------
+  performance: {
+    jsKb: 200,
+    cssKb: 30,
   },
 
   // --- nav vocabulary -----------------------------------------------------

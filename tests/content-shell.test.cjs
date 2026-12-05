@@ -80,8 +80,10 @@ test('the extension points are site-owned, so update never overwrites them', asy
   assert.equal(ownership('web/src/AppLayout.jsx'), 'shell')
 })
 
-test('the template extension points are empty defaults', () => {
-  assert.match(read('templates/site/web/src/pages/routes.jsx'), /export const routes = \[\]/)
+test('the template extension points ship the default pages and empty hooks', () => {
+  assert.match(read('templates/site/web/src/pages/routes.jsx'), /Home/)
+  assert.match(read('templates/site/web/src/pages/routes.jsx'), /Terms/)
+  assert.match(read('templates/site/web/src/pages/routes.jsx'), /Privacy/)
   assert.match(read('templates/site/web/src/pages/nav.js'), /export const extraNav = \[\]/)
   assert.match(read('templates/site/web/src/pages/seo.js'), /export const seo = \{\}/)
   assert.match(read('templates/site/web/src/pages/shell.jsx'), /ShellBefore/)

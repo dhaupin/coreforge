@@ -18,7 +18,7 @@ import { seo } from './src/pages/seo.js'
 const { routes: seoRoutes = [], ...seoRest } = seo || {}
 
 export default {
-  siteUrl: site.url,
+  siteUrl: `${site.url}${site.mount && site.mount.path !== '/' ? site.mount.path.replace(/\/$/, '') : ''}`,
   siteName: site.name,
   breadcrumb: true,
   author: site.author,
