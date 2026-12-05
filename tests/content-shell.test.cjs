@@ -55,6 +55,7 @@ test('the shell wires the site hooks into the layout, nav, footer, entry, vite, 
   assert.match(read('web/vite.config.js'), /transformIndexHtml/)
   assert.match(read('web/ssr.config.js'), /from '\.\/src\/pages\/seo\.js'/)
   assert.match(read('web/ssr.config.js'), /seoRoutes/)
+  assert.match(read('web/ssr.config.js'), /routes: seoRoutes\.length \? seoRoutes : site\.routes/)
 })
 
 test('the extension points are site-owned, so update never overwrites them', async () => {

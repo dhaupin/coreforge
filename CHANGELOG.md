@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.8] - 2026-12-05
+
+### Fixed: update creates a missing docs tree
+
+- `coreforge update` creates the parent directory for every shell file it writes. A site adopting the docs surface for the first time no longer crashes on a missing `docs/` directory; the docs shell lands and `sync` fills the generated config.
+
+### Fixed: a site's full route list is honored
+
+- `web/ssr.config.js` uses the site's `seo.js` route list when it provides one, instead of appending it to the base list. A content site that authors the whole prerender list (base routes with JSON-LD plus the content routes) gets exactly that list, with no duplicates.
+
 ## [1.1.7] - 2026-12-05
 
 ### Added: the content-site extension points
