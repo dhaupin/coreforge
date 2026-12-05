@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the bestiary paint scheme
+
+- The `bestiary` preset carries the warm parchment + ember palette from civic-bestiary into the shell's paint-scheme axis, on both the landing and docs surfaces (`web/src/theme.js`, `web/src/styles.css`, `web/index.html`, `docs/_layouts/default.html`). The default stays petrol.
+
 ## [1.1.4] - 2026-12-04
 
 ### Fixed: the residue gate scans the shell, not the adopter's prose
