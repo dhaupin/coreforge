@@ -1,0 +1,112 @@
+'use strict'
+
+// tests/release-lane.test.cjs - the lane-shape gate's own battery.
+//
+// The v1.2.0 cut found the drift this gate exists for: the shell's publish
+// lane stopped polling the registry for the tarball, the template copy kept
+// polling, and nothing compared them. Both ways, per the house rule: a lane
+// of the right shape passes, and each way of breaking it fails by name.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
+const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, dirname, resolve } = require('node:path')
+
+const REPO_ROOT = resolve(dirname(__filename), '..')
+const GATE = join(REPO_ROOT, 'lib', 'gates', 'check-release-lane.cjs')
+const UPLOAD = 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4'
+const DOWNLOAD = 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4'
+
+function lane({ poll = false, upload = true, download = true, gh = true } = {}) {
+  const pollBlock = poll
+    ? `          for i in $(seq 1 60); do
+            if npm pack pkg@1 --pack-destination "$RUNNER_TEMP" > /dev/null 2>&1; then break; fi
+            echo "waiting (attempt $i/60)"; sleep 5
+          done
+`
+    : ''
+  const uploadStep = upload ? `      - uses: ${UPLOAD}\n        with: { name: tarball, path: x }\n` : ''
+  const downloadStep = download ? `      - uses: ${DOWNLOAD}\n        with: { name: tarball, path: x }\n` : ''
+  const ghRun = gh
+    ? `          node lib/verify-release.cjs --gh --tag "v$V" --asset "pkg-$V.tgz"`
+    : `          echo "no gh ladder"`
+  return `name: publish
+on: { workflow_dispatch: {} }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+${uploadStep}      - run: |
+          npm publish --provenance
+          mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
+  release:
+    runs-on: ubuntu-latest
+    steps:
+${downloadStep}      - run: |
+          set -e
+${pollBlock}          gh release upload "v$V" "$RUNNER_TEMP/ship/pkg-$V.tgz" --clobber
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          node lib/verify-release.cjs --npm --version "$V" --allow ""
+${ghRun}
+`
+}
+
+function runGate(files) {
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-lane-'))
+  for (const [rel, body] of Object.entries(files)) {
+    const file = join(root, rel)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, body)
+  }
+  const res = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+  rmSync(root, { recursive: true, force: true })
+  return res
+}
+
+const both = (body) => ({
+  '.github/workflows/publish.yml': body,
+  'templates/adopter/.github/workflows/publish.yml': body,
+})
+
+test('a lane of the right shape passes in both copies', () => {
+  const res = runGate(both(lane()))
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /PASS/)
+})
+
+test('a release job that polls the registry fails by name', () => {
+  const res = runGate(both(lane({ poll: true })))
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /must not poll the registry/)
+})
+
+test('a publish job with no uploaded artifact fails by name', () => {
+  const res = runGate(both(lane({ upload: false })))
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /must upload the packed tarball/)
+})
+
+test('a release job with no downloaded artifact fails by name', () => {
+  const res = runGate(both(lane({ download: false })))
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /must download the packed tarball/)
+})
+
+test('a verify job missing the GH ladder fails by name', () => {
+  const res = runGate(both(lane({ gh: false })))
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /no GH-release ladder/)
+})
+
+test('one drifted copy fails even when the other is right', () => {
+  const res = runGate({
+    '.github/workflows/publish.yml': lane(),
+    'templates/adopter/.github/workflows/publish.yml': lane({ poll: true }),
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /templates\/adopter\/\.github\/workflows\/publish\.yml: release job must not poll/)
+})

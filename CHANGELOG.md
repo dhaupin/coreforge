@@ -6,10 +6,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the theme layer's scale (R1)
+
+A theme is a design language, not a palette. The pack now carries the non-color scale the layout reads, so a swap changes rhythm as well as color.
+
+- The pack declares `--space-1..27`, `--radius-1..8`, `--text-1..20`, `--leading-{tight,snug,normal,relaxed,loose}`, `--z-{sticky,overlay,modal}`, `--dur-{fast,base}`, `--ease-out`, and `--measure`. The steps are census-derived from the layout's own values, so tokenizing changed nothing on screen (570 declarations verified value for value); a pack that retunes them changes spacing, radius, type, and motion in one edit.
+- `theme:check` now requires every scale token the layout reads: `var(--space-7)` with no pack step fails by name. The gate runs in `npm run check` and `prepublishOnly`.
+- `check-tokens` refuses a hardcoded px/rem/em, a bare z-index, a unitless line-height, or a duration/easing keyword in the declarations a theme owns. Component dimensions (widths, heights, icon sizes, breakpoints) stay literal by design.
+- `check-contrast` asserts WCAG AA (4.5:1) for `ink/paper`, `ink-soft/paper`, `accent/paper`, and `accent-contrast/accent` across the base dark and light plus every scheme's two halves. It caught two real violations on its first run: golden hour's light accent was 4.09:1 on its paper and its button text 3.91:1 on the accent. The accent is now `#96620a` with white button text (5.19:1).
+
 ### Fixed: the release lane stops burning minutes on registry lag
 
 - The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.
 - `lib/verify-release.cjs` polls the tarball download through the CDN's own lag window (bounded separately from the packument poll, `VERIFY_RELEASE_TARBALL_ATTEMPTS`, default 20) and, if it never arrives, fails by name with the remedy (re-run the verify job) instead of reporting an unreachable registry. The v1.2.0 cut hit exactly this: metadata served, tarball 404 for about seven minutes.
+- `check-release-lane` holds the shell's publish workflow and the stamped-site template's copy to one shape: publish packs the bytes it published and uploads them, release attaches that artifact with no registry poll, verify runs both ladders. It is the drift the v1.2.0 cut found, made mechanical.
+- `check-action-pins` now scans `templates/*/.github/workflows` as well as the shell's own (24 refs across 8 workflows).
 
 ## [1.2.0] - 2026-12-05
 

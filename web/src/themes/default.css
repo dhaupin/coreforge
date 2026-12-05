@@ -25,6 +25,28 @@
   --code-bg: #071013;
   --nav-bg: rgba(10, 17, 19, 0.88);
   --accent-contrast: #0a1113;
+
+  /* ---- the scale: the non-color tokens (theme layer R1) -----------------
+     A theme is a design language, not a palette. These are the rhythm the
+     layout reads: spacing, radius, type, leading, stacking, and motion.
+     The steps are census-derived from the layout's own values, so tokenizing
+     them changed nothing on screen - and a pack that retunes them changes
+     spacing, radius, type, and motion in one edit. Indices ascend; a step's
+     value is the current rhythm, not a law (retune the pack). */
+  --space-1: 1px; --space-2: 2px; --space-3: 4px; --space-4: 5px; --space-5: 6px; --space-6: 7px; --space-7: 8px; --space-8: 9px; --space-9: 10px;
+  --space-10: 12px; --space-11: 14px; --space-12: 16px; --space-13: 17px; --space-14: 18px; --space-15: 20px; --space-16: 22px; --space-17: 24px; --space-18: 26px;
+  --space-19: 30px; --space-20: 32px; --space-21: 34px; --space-22: 40px; --space-23: 44px; --space-24: 56px; --space-25: 60px; --space-26: 72px; --space-27: 90px;
+  --radius-1: 2px; --radius-2: 4px; --radius-3: 5px; --radius-4: 6px;
+  --radius-5: 8px; --radius-6: 10px; --radius-7: 12px; --radius-8: 999px;
+  --text-1: 8px; --text-2: 10px; --text-3: 10.5px; --text-4: 11px; --text-5: 11.5px; --text-6: 12px; --text-7: 12.5px;
+  --text-8: 13px; --text-9: 13.5px; --text-10: 14px; --text-11: 15px; --text-12: 16px; --text-13: 17px; --text-14: 18px;
+  --text-15: 22px; --text-16: 24px; --text-17: 26px; --text-18: 30px; --text-19: 32px; --text-20: 46px;
+  --leading-tight: 1.15; --leading-snug: 1.2; --leading-normal: 1.5;
+  --leading-relaxed: 1.6; --leading-loose: 1.7;
+  --z-sticky: 10; --z-overlay: 40; --z-modal: 50;
+  --dur-fast: .25s; --dur-base: .28s;
+  --ease-out: ease;
+  --measure: 640px;
 }
 
 /* Light theme: the same identity, sea-ink on pale sea paper.
@@ -80,7 +102,7 @@ html[data-scheme="golden"][data-theme="light"], html[data-scheme="jade"][data-th
 }
 /* Golden hour accent trio (#21). */
 html[data-scheme="golden"] { --accent: #f0b458; --accent-deep: #d9962c; --accent-contrast: #1a1207; }
-html[data-scheme="golden"][data-theme="light"] { --accent: #a06a0c; --accent-deep: #7d5310; --accent-contrast: #20140b; }
+html[data-scheme="golden"][data-theme="light"] { --accent: #96620a; --accent-deep: #7d5310; --accent-contrast: #ffffff; }
 /* Jade accent trio (#19). */
 html[data-scheme="jade"] { --accent: #45cf83; --accent-deep: #2fae68; --accent-contrast: #101711; }
 html[data-scheme="jade"][data-theme="light"] { --accent: #197a4c; --accent-deep: #115c39; --accent-contrast: #ffffff; }

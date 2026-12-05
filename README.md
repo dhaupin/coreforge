@@ -30,7 +30,7 @@ Status: **1.2.0, the shell-contracts release.** The shell becomes a host: the th
 
 ## The rules the family already runs on
 
-1. **Tokens own the palette.** Every color rides semantic variables (`--paper/--surface/--raised/--ink/--ink-soft/--accent/--moss/--err/...`); the light theme is a second block of the SAME token set; no layout class ever hardcodes a hex. Brand = edit tokens + navItems + ssr.config.
+1. **Tokens own the palette and the rhythm.** Every color rides semantic variables (`--paper/--surface/--raised/--ink/--ink-soft/--accent/--moss/--err/...`) and every space, radius, type size, leading, stacking level, and duration rides the pack's scale (`--space-*`, `--radius-*`, `--text-*`, `--leading-*`, `--z-*`, `--dur-*`); the light theme is a second block of the SAME token set; no layout class ever hardcodes a hex or a rhythm value. `theme:check` proves the pack covers the scale the layout reads, `check-tokens` proves the layout has none of its own, and `check-contrast` proves WCAG AA in every scheme and half. Brand = edit tokens + navItems + ssr.config.
 2. **Theme = one `<html data-theme>` attribute.** No-flash bootstrap inline script, both switch icons always render (CSS picks), so the prerendered bytes and the hydrated DOM are identical. Icon is the ACTION (sun shows in dark mode - clicking goes light), the shared family convention.
 3. **Gates fail at cause.** The docs lint chain (`check-docs-*` + the Jekyll filter trap) names file:line. A lint pass is added the day a bug is caught twice; it becomes a gate, not a memory.
 4. **Pins, never floats.** freestruct + prestruct + the pagefind scrape are pinned in the workflow files. Bumping a pin is a deliberate, reviewed step - MANIFEST.md says which receipt to carry.

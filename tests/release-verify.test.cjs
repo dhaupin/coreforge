@@ -167,22 +167,6 @@ test('the tarball fetch waits out CDN lag and names the miss (the v1.2.0 cut bug
   }
 })
 
-test('both publish lanes attach the packed artifact and never poll the registry', () => {
-  // The v1.2.0 cut proved the poll is both slow and insufficient: five
-  // minutes of waiting missed a seven-minute CDN lag. The shell and the
-  // stamped-site template carry separate copies of this lane, so the drift
-  // is pinned here - a lane that polls, or that stops packing its own
-  // tarball, fails the battery instead of the next cut.
-  const lanes = ['.github/workflows/publish.yml', 'templates/adopter/.github/workflows/publish.yml']
-  for (const rel of lanes) {
-    const s = fs.readFileSync(path.join(root, rel), 'utf8')
-    assert.match(s, /upload-artifact@[0-9a-f]{40}/, `${rel}: the publish job must upload the packed tarball`)
-    assert.match(s, /download-artifact@[0-9a-f]{40}/, `${rel}: the release job must download the packed tarball`)
-    assert.match(s, /npm pack --pack-destination "\$RUNNER_TEMP\/ship"/, `${rel}: the publish job must pack the tarball it published`)
-    assert.ok(!/seq 1 60/.test(s) && !/sleep 5\b/.test(s), `${rel}: the release job must not poll the registry`)
-  }
-})
-
 test('release-notes reads Keep-a-Changelog sections and refuses an absent version', () => {
   // The family changelog is Keep-a-Changelog: a `## [Unreleased]` block over
   // `## [version] - date` sections. The extractor that feeds the GH release
