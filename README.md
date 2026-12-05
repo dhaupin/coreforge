@@ -2,7 +2,7 @@
 
 One repo, every site: one brand file, zero drift. This is the **rig** half of a site: the landing rig, the docs rig, and the CI/release plumbing that the struct family (dhaupin/crashtest, dhaupin/packstruct, ...) keeps rebuilding and re-porting. Every elapsed bug got paid for once, here; new adopters inherit it.
 
-Status: **1.1.7, the content-site extension.** The shell ships the landing and the docs rig plus the CI/release plumbing, a one-list family suite, a docs-only mode, the update receipt, and six site-owned hooks (routes, nav, layout, SEO, page styles, head) for a content site; the version below is held equal to `package.json` by the version-truth census leg (`npm test`), so a release moves `package.json`, `web/package.json`, and this line together.
+Status: **1.1.8, the content-site patch.** The shell ships the landing and the docs rig plus the CI/release plumbing, a one-list family suite, a docs-only mode, the update receipt, and six site-owned hooks (routes, nav, layout, SEO, page styles, head) for a content site; update now creates a missing docs tree, and a site's full SEO route list is honored; the version below is held equal to `package.json` by the version-truth census leg (`npm test`), so a release moves `package.json`, `web/package.json`, and this line together.
 
 ## What is in the box
 

@@ -93,6 +93,6 @@ cd docs && bundle exec jekyll build                      # optional locally; CI 
 
 `prepublishOnly` = `npm test && npm run check && npm run lint:docs && npm run lint:pins`, so the publish ladder cannot mint a tarball from a red battery (the gate in `publish.yml` additionally refuses 0.x and a tag that disagrees with the packaged version, then attaches the served tarball to the release and runs the post-publish trust ladder in `lib/verify-release.cjs`).
 
-## Version protocol (1.1.7 today)
+## Version protocol (1.1.8 today)
 
 Version surfaces: `package.json` and `web/package.json` - kept EQUAL by a same-commit bump, and held there by the version-truth census leg (`npm test`, issue #28) so a release commit physically cannot move one without the others. A release = bump both + the README Status line + a CHANGELOG entry + tag `vX.Y.Z` + push the tag; the release workflow publishes to npm via Trusted Publishing (OIDC - no publish tokens anywhere) and its gate refuses 0.x and a tag that disagrees with the packaged version (issue #23/#29). The retry ritual lives in [DEPLOY.md](./DEPLOY.md). Pack manifests are OUTSIDE this protocol - their semver is theirs.

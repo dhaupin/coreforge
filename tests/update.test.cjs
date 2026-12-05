@@ -154,6 +154,22 @@ test('update moves an unmodified shell, conflicts a modified one, and never clob
   }
 })
 
+test('update creates a missing docs tree instead of crashing', () => {
+  const dir = tmp('coreforge-docs-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'quuxdocs')
+    rmSync(join(dir, 'docs'), { recursive: true, force: true })
+    const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.ok(existsSync(join(dir, 'docs', 'Gemfile')), 'docs/Gemfile must be written')
+    assert.ok(existsSync(join(dir, 'docs', '_layouts', 'default.html')), 'nested docs dirs must be written')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
+
 test('update --adopt baselines a site stamped before the receipt existed', () => {
   const dir = tmp('coreforge-adopt-')
   try {

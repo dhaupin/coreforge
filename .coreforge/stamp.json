@@ -1,5 +1,5 @@
 {
-  "coreforge": "1.1.7",
+  "coreforge": "1.1.8",
   "files": {
     ".github/dependabot.yml": "ac56807565d842352b9734fc4f694274e49f26be98fec3e5a6c78eed35ebee1c",
     ".github/workflows/docs-deploy.yml": "a6b7ddc7a8b7faeef14e25689499b46f22533f0b0d9183b9521b9d9a11964d36",
@@ -8,7 +8,7 @@
     ".github/workflows/test.yml": "099edad01fe39dc84a222447888e40246e87e1a7228d19cdc5c4f1ea8fec44c5",
     ".gitignore": "79d76663ef6bc0f40d16ad98f2f2225040f49da37feaaed9c8b485505795a955",
     "AGENTS.md": "08c04572e3d353c2e74e0eda97fcbe7a5a1edd72d4fccc57210fea2b4df9fcc7",
-    "CHANGELOG.md": "6fafb77966ab5c93877287c7a2b87282155c8235c79d81d0f708a69a690b98eb",
+    "CHANGELOG.md": "4bc3679902670e477ec6e9717b59a1cfa170ab2dcad2c30a558115340255d16a",
     "DEPLOY.md": "ac5f46161e7117630076407ff0f8ba6635b7bcfe59ef6418e267da05641dfc5d",
     "LICENSE": "3addd30b399395eed855779558c839158279f16203dba5fb006d1ab7156d75d7",
     "README.md": "dded0f5252dfbc03ec9d576704b8052a911999a03b764423cbe07621e2f41832",
@@ -22,7 +22,7 @@
     "docs/icon.svg": "9826d31535b91cff2f825263e5136b748a63960dc65d7138ced5329aba0a1e3a",
     "docs/index.md": "9348ed311c7d11fc787e25dbd0b79a6feb7a7ea14f3861a1567564f11d691306",
     "labs/TASKS.md": "a2bc0c8048835bf15ad3b0b84e78b4e42f3d05b66e46467591e7c6bf69929da2",
-    "package.json": "38782f0aea702a7a51aa36728712a1968a878967aef6cb2656db5695fa6323c3",
+    "package.json": "1be7b72b9727e3c7cca0eb6fa45f1fd1f1bafc6cbafa70134f1aa9cc9d5a107a",
     "packs/.gitignore": "a7d8bdcefba82a95ebc021d87c629fdea21f13af953bf01e28b7cf8b0eeceb41",
     "packs/README.md": "b5b41c0421b0a7dd2db0ddb931f5db661e9f8c39603d30d277d5634eed71e511",
     "packs/public/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -30,7 +30,7 @@
     "web/.gitignore": "d7ebb32c29b352960c900921be36af35d5176802dd8fa1bdee18647c3802968e",
     "web/head.html": "b21cb93ba8b2c0dd36f3ff44330cbdb609f692303ab704457e36fcf3e6743032",
     "web/index.html": "38e4169a8dca6e71547fbe5adc1a3984889f5e6abeac17dadb6d16f2b2bfd6d7",
-    "web/package.json": "c16a1de74a336b327fd64a2f68883324467bce93c0ec28a8c7d2c8687a03bef5",
+    "web/package.json": "964beeaccc569bbb10d8a70e8f795a8dbe3f67b56458a7f754fc30573673fc79",
     "web/public/_headers": "ed50a86f387d480edbfa8ef4da7179260193e308e718f0b8f7ae041fa458dd4f",
     "web/public/_redirects": "4d16a62279854a4096f243ec5494e3b98abea1c448a11e87ea3c67678c0b7373",
     "web/public/apple-touch-icon.png": "d8441f452170019687b73ebaf038fe4430e3448bee04070df8e55e7dacd50323",
@@ -67,7 +67,7 @@
     "web/src/site.js": "3cf59d7b06a9cda8d2a774f398050754c4e57662e4cb9c6df46644dc52246583",
     "web/src/styles.css": "55f038a4270ff2061522fb6b82c0d2146e7be2169ed27e2447b22c55bf66b787",
     "web/src/theme.js": "1d690fbccb07f3ee0f0c68cb455feec76583f1626a276f8ba25086f12e727371",
-    "web/ssr.config.js": "f7216ebfbf115f27026cc91825d572f42fb6b4ca38d0b661e938a184b7416b8c",
+    "web/ssr.config.js": "0fb611535378e8bb1042e4eac9275d69120b8e022de045643b5f7d7983dfcde7",
     "web/vite.config.js": "40f6937c0023e7a5f1d3f255200c8203ed4db3e23077a8e15858b0ade325972a"
   }
 }
