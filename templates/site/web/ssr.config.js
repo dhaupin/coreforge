@@ -26,7 +26,7 @@ export default {
   ogImage: `${site.url}/og-image.png`,
   keywords: site.keywords,
   robots: site.robots,
-  routes: [...site.routes, ...seoRoutes],
+  routes: seoRoutes.length ? seoRoutes : site.routes,
   notFound: site.notFound,
   ...seoRest,
 }
