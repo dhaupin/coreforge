@@ -26,6 +26,13 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - The shapes read the pack's scale and respect `prefers-reduced-motion`.
 - `check-feedback` refuses a primitive that renders silently and a page that hand-rolls a feedback class instead of importing the primitive. Fixtures in `tests/feedback.test.cjs`.
 
+### Added: overlays (R4)
+
+- `web/src/components/Overlay.jsx` ships `Dialog`, `Toast`, and `Popover`. The dialog is labelled and modal, traps Tab, closes on Escape, locks the scroll, and returns focus to whatever opened it; the toast is announced; the popover is a disclosure (not a modal) with Escape, outside-press close, and focus back to its toggle.
+- The pack gains `--shadow-1` and `--scrim` (dark and light halves), so elevation is themeable rather than a literal.
+- The apps menu migrated onto `Popover`, and its inline `<style>` block moved into `styles.css` - its radius, padding, stacking, and shadow were literals no theme could retune.
+- `check-overlays` reads those contracts from the source and refuses a component that ships a `<style>` block. Fixtures in `tests/overlays.test.cjs`.
+
 ### Fixed: the release lane stops burning minutes on registry lag
 
 - The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.

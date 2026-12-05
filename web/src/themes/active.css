@@ -48,6 +48,8 @@
   --dur-fast: .25s; --dur-base: .28s;
   --ease-out: ease;
   --measure: 640px;
+  --shadow-1: 0 18px 44px rgba(0, 0, 0, .4);
+  --scrim: rgba(6, 10, 12, .62);
 }
 
 /* Light theme: the same identity, sea-ink on pale sea paper.
@@ -67,6 +69,8 @@ html[data-theme="light"] {
   --code-bg: #e1ece9;
   --nav-bg: rgba(237, 243, 242, 0.88);
   --accent-contrast: #ffffff;
+  --shadow-1: 0 18px 44px rgba(23, 32, 44, .16);
+  --scrim: rgba(16, 24, 32, .38);
 }
 
 /* ---- Paint schemes (issue #20): the accent-family axis ------------------

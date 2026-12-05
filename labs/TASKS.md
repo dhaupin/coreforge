@@ -675,3 +675,10 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - `Feedback.jsx`: Spinner/Skeleton/Progress/Empty, each self-announcing (`role="status"`/`progressbar` + label), stateless and SSR-safe; CSS reads the scale and carries a reduced-motion guard.
 - `check-feedback` + `tests/feedback.test.cjs` (silent primitive, hand-rolled class, registry import).
 - Next: R4 (overlays + focus trap), R5 (media), R7 (a11y), R8 (docs parity), R9 (registry), R10 (docs generation).
+
+### 2026-12-05 - R4: overlays
+
+- `Overlay.jsx`: Dialog (modal, labelled, Tab trap, Escape, scroll lock, focus return), Toast (announced), Popover (disclosure + Escape + outside press + focus return). Pack gains `--shadow-1` and `--scrim` in both halves.
+- The apps menu is now a Popover; its inline `<style>` (radius/padding/z/shadow literals) moved into `styles.css` and is tokenized. Prerender verified: `web/dist/index.html` carries the popover markup and the apps links.
+- `check-overlays` + `tests/overlays.test.cjs` (five contract removals + the inline-style leg).
+- Next: R5 (media), R7 (a11y/utility), R8 (docs parity), R9 (registry), R10 (docs generation).
