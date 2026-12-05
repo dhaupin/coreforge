@@ -41,7 +41,7 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 
 ### Fixed: the page head was half-commented
 
-- `web/head.html`'s own comment spelled the closing head tag out. prestruct anchors its injected tags (deploy-id, Open Graph, JSON-LD) at the **first** `</head>` in the document, so that literal one took the injection inside the comment and leaked the comment's tail into every page as text - and the SEO tags, though present as bytes, were commented out. The comment now says "the closing head tag"; the baked pages carry real OG/JSON-LD again.
+- `web/head.html`'s own comment spelled the closing head tag out. prestruct anchors its injected tags at the **first** `</head>` in the document, so the injection landed inside that comment; the injected block's own `<!-- Open Graph -->` then closed the outer comment early, the head closed at the literal tag inside it, and the comment's tail (`by vite.config.js. Site-owned: ... -->`) rendered as text at the top of every page. The `deploy-id` meta was swallowed, and the Open Graph block only survived because of that accidental closer - luck, not design. The comment now says "the closing head tag"; the baked pages carry real OG/JSON-LD again.
 - `check-head` holds it: comments must balance before `</head>`, no comment tail may sit between `</head>` and `<body>`, and a tag that only exists inside a comment fails. It runs in the build, in CI's web build, and in `check`. Fixtures in `tests/head.test.cjs` use the exact broken shape the live page had.
 - Filed for the engine: `prestruct/engine/scripts/inject-brand.js` anchors at the first `</head>` (lines 316 and 445); the class fix is to anchor at the one that closes the real head (skip matches inside comments).
 

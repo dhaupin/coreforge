@@ -24,12 +24,17 @@ const CLEAN = `<!doctype html>
 <body><div id="root"></div></body></html>
 `
 
-// Exactly what the live page looked like before the fix.
+// The real broken shape, copied from the live page: the injected block carries
+// its own `<!-- Open Graph -->`, whose closer ends the outer comment early, so
+// the head closes at the literal tag inside the comment and the comment's tail
+// renders as body text.
 const BROKEN = `<!doctype html>
 <html><head>
 <!--
-  head.html - the site's <head> extras. Injected before </head> by vite.config.js.
--->
+  head.html - the site's <head> extras (font preloads, the consent bootstrap,
+  analytics). Injected before   <meta name="deploy-id" content="abc" />
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
   </head> by vite.config.js.
 
   Site-owned: \`update\` never overwrites this file.
