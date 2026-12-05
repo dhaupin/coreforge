@@ -1,6 +1,6 @@
 {
   "name": "coreforge",
-  "version": "1.1.8",
+  "version": "1.2.0",
   "type": "module",
   "description": "coreforge - the shell the struct family ships sites from: a landing rig, a docs rig, and the CI/release plumbing, all driven from one brand file. Extracted with receipts from the deployed crashtest web/docs engine.",
   "files": [
@@ -24,6 +24,7 @@
     "lint:pins": "node lib/check-action-pins.cjs",
     "lint:packs": "node lib/lint-packs.cjs --json",
     "build:web": "npm run build --prefix web",
+    "build:verify": "node lib/build.mjs --verify",
     "sync": "node lib/sync.mjs",
     "sync:check": "node lib/sync.mjs --check",
     "template": "node lib/template.mjs",

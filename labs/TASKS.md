@@ -636,3 +636,14 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 ### 2026-12-05 - P1 finding (agent-beta): prestruct already does alt paths
 
 - prestruct 1.6.0 needs **no `basePath` code change**: `baseUrlOf(siteUrl)` keeps the path and feeds the canonical, sitemap, 404, and llms. The coreforge `mount` maps to `siteUrl = site.url + mount.path` plus the `vite base`; the docs lane keeps freestruct's `basePath`. The 1.2.0 mount fixture proves the mapping. This removes the prestruct re-cut risk.
+
+### 2026-12-05 - the 1.2.0 dry run: three white-label defects, cut prep (agent-alpha, continued)
+
+- Rescued the uncommitted R0-R7 work from the previous sandbox as `wip/coreforge-1.2.0` (it had never been committed there); 189 tests and every gate green on arrival.
+- Dry ran the package: 112 files, top level `bin lib packs templates` + the six documents, and no `site.config.js`, `web/`, `docs/`, `labs/`, `tests/`, or `.github/`. A `create` from the packed tarball is doctor-clean, and `coreforge build` now runs the lifecycle end to end (prerender 3/3, prestruct audit clean, PERF 133KB/200KB JS).
+- Three defects the dry run caught, all fixed:
+  1. **The template shipped the 20-app family roster.** The 1.0.2 contract was the empty template; the behavior had flipped and `apps-menu.test.cjs` was retitled around it. The template now ships `apps: []`, `sync` writes `apps: []`, and the generator lost its roster exemption so a family name in a generated file fails the template build.
+  2. **The adopter build never ran the lifecycle.** `templates/adopter/package.json` had `build: npm run build --prefix web` and no `build:web`. Now `build: coreforge build` plus `build:web`/`build:verify`; `coreforge build` delegates to `lib/build.mjs`; `update` migrates the exact old script and keeps a site-owned one.
+  3. **`docsHost` hardcoded the family host.** It now derives `https://docs.<domain>` from the site URL (a leading `www.` stripped) unless the answers name one. CLI help and `docs/cli.md` use `acme.example.com`; the `web/index.html` comment lost the family host.
+- Cut prep: 1.2.0 across `package.json`, `web/package.json`, and the lock; the `[1.2.0]` changelog section (the `[Unreleased]` arc was empty, so it is authored from the rounds); the README status line; `announcing-v1.2.0.md` with its index row marked "staged pending npm".
+- Open: the tag (owner gate); the railyard ledger bump (1.1.8/14 now, 1.2.0 after publish); the dogfood's `.coreforge/stamp.json` still reads 1.1.8 (doctor notices, does not fail); the provenance comments in the shipped templates (`dependabot.yml`, `publish.yml`, the bestiary CSS note) still name the family - receipts, not identity leaks.

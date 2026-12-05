@@ -111,9 +111,8 @@ export default {
   ],
 
   // --- suite launcher -----------------------------------------------------
-  // The apps menu: one list the landing header and the docs header render.
-  // It rides beside the menu trigger (the launcher sits LEFT of the burger).
-  // The template ships the full family suite; an adopter may edit it.
+  // One list feeds both headers; the launcher sits LEFT of the burger.
+  // A site with no suite ships an empty list and renders nothing.
   apps: [
     { id: "vant", name: "Vant", url: "https://vant.creadev.org", blurb: "The agent OS that remembers its own work: a git-backed brain served over MCP, governed like any member." },
     { id: "coreforge", name: "Coreforge", url: "https://coreforge.creadev.org", blurb: "The site rig: one config file, four verbs, two surfaces, zero hand-editing of brand data." },

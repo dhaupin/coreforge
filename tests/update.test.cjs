@@ -154,6 +154,42 @@ test('update moves an unmodified shell, conflicts a modified one, and never clob
   }
 })
 
+test('update migrates the shell\'s old build script and adds build:web', () => {
+  const dir = tmp('coreforge-upd-build-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'quuxforge')
+    const pkgPath = join(dir, 'package.json')
+    // A site stamped before 1.2.0 carries the old build script and no build:web.
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    pkg.scripts.build = 'npm run build --prefix web'
+    delete pkg.scripts['build:web']
+    delete pkg.scripts['build:verify']
+    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+
+    const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.match(up.stdout, /merged: package\.json: .*scripts\.build=coreforge build/)
+
+    const after = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    assert.equal(after.scripts.build, 'coreforge build', 'the old shell script follows the shell')
+    assert.equal(after.scripts['build:web'], 'npm run build --prefix web', 'the lifecycle needs its web leg')
+
+    // A site that wrote its own build keeps it: only the exact old value moves.
+    after.scripts.build = 'npm run build --prefix web && echo mine'
+    writeFileSync(pkgPath, JSON.stringify(after, null, 2) + '\n')
+    assert.equal(cli(['update', dir, '--template', nt.templates, '--version', '9.9.9']).status, 0)
+    assert.equal(
+      JSON.parse(readFileSync(pkgPath, 'utf8')).scripts.build,
+      'npm run build --prefix web && echo mine',
+      'a site-owned build script is never rewritten',
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
+
 test('update creates a missing docs tree instead of crashing', () => {
   const dir = tmp('coreforge-docs-')
   const nt = newTemplate()

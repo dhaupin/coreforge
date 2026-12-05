@@ -51,9 +51,9 @@ mkdir acme && cd acme
 cat > site.json <<'JSON'
 {
   "name": "acme",
-  "url": "https://acme.creadev.org",
+  "url": "https://acme.example.com",
   "repo": "https://github.com/acme/acme",
-  "docsHost": "https://docs.creadev.org",
+  "docsHost": "https://docs.acme.example.com",
   "docsBaseurl": "/acme"
 }
 JSON

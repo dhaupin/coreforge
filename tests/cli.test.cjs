@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync } = require('node:fs');
+const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, dirname, resolve } = require('node:path');
 
@@ -160,6 +160,33 @@ test('create decouples the npm package URL from the docs baseurl', () => {
   }
 });
 
+test('create derives the docs host from the site url, and an explicit one wins', () => {
+  const derived = tmp();
+  try {
+    writeFileSync(join(derived, 'site.json'), JSON.stringify({
+      name: 'acme', url: 'https://www.acme.example.com', repo: 'https://github.com/acme/acme',
+    }));
+    assert.equal(cli(['create', derived]).status, 0);
+    const cfg = readFileSync(join(derived, 'site.config.js'), 'utf8');
+    assert.match(cfg, /host: 'https:\/\/docs\.acme\.example\.com'/, 'the docs host follows the site domain');
+    assert.doesNotMatch(cfg, /creadev/, 'a stamped site must not point its docs at the shell author');
+  } finally {
+    rmSync(derived, { recursive: true, force: true });
+  }
+
+  const explicit = tmp();
+  try {
+    writeFileSync(join(explicit, 'site.json'), JSON.stringify({
+      name: 'acme', url: 'https://acme.example.com', repo: 'https://github.com/acme/acme',
+      docsHost: 'https://docs.example.org',
+    }));
+    assert.equal(cli(['create', explicit]).status, 0);
+    assert.match(readFileSync(join(explicit, 'site.config.js'), 'utf8'), /host: 'https:\/\/docs\.example\.org'/);
+  } finally {
+    rmSync(explicit, { recursive: true, force: true });
+  }
+});
+
 test('sync refuses a scheme-less docs.host in the committed config', () => {
   const dir = tmp();
   try {
@@ -169,7 +196,7 @@ test('sync refuses a scheme-less docs.host in the committed config', () => {
     assert.equal(cli(['create', dir]).status, 0);
     const cfg = join(dir, 'site.config.js');
     const text = require('node:fs').readFileSync(cfg, 'utf8')
-      .replace(/host: 'https:\/\/docs\.creadev\.org'/, "host: 'docs.creadev.org'");
+      .replace(/host: 'https:\/\/[^']+'/, "host: 'docs.acme.creadev.org'");
     writeFileSync(cfg, text);
     const res = cli(['sync', dir]);
     assert.equal(res.status, 1);

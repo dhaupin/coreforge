@@ -40,6 +40,18 @@ test('R0 build lifecycle: the site engine runs inside coreforge', () => {
   assert.match(read('lib/build.mjs'), /prebuild/, 'the build must run the site prebuild')
 })
 
+test('R0 build lifecycle: an adopter build runs the lifecycle, not the raw web build', () => {
+  const adopter = JSON.parse(read('templates/adopter/package.json'))
+  assert.equal(adopter.scripts.build, 'coreforge build', 'the adopter build must call the shell')
+  assert.equal(adopter.scripts['build:web'], 'npm run build --prefix web', 'the lifecycle needs its web leg')
+  assert.equal(
+    JSON.parse(read('package.json')).scripts['build:web'],
+    adopter.scripts['build:web'],
+    'the dogfood and the adopter must agree on the web-leg name',
+  )
+  assert.match(read('lib/build.mjs'), /npm run build:web/, 'the lifecycle execs the shared web leg')
+})
+
 test('R0 route table: routes.jsx and site.config.routes agree', () => {
   assert.ok(has('lib/gates/check-routes.cjs'), 'route:check must exist')
 })

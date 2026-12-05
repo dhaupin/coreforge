@@ -10,7 +10,7 @@ const { join, dirname, resolve } = require('node:path')
 const REPO_ROOT = resolve(dirname(__filename), '..')
 const CLI = join(REPO_ROOT, 'bin', 'coreforge.mjs')
 
-test('create --docs-only stamps a web-less shell with the family suite', () => {
+test('create --docs-only stamps a web-less shell with an empty launcher', () => {
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-docs-only-'))
   try {
     writeFileSync(join(dir, 'site.json'), JSON.stringify({
@@ -23,7 +23,7 @@ test('create --docs-only stamps a web-less shell with the family suite', () => {
     assert.match(cfg, /docsOnly: true/)
     assert.ok(!existsSync(join(dir, 'web', 'package.json')), 'docs-only must not ship the web app')
     assert.ok(existsSync(join(dir, 'docs', '_config.yml')))
-    assert.match(cfg, /apps: \[\n    \{ id: "vant"/)
+    assert.match(cfg, /apps: \[\],/)
 
     const build = spawnSync(process.execPath, [CLI, 'build', dir], { encoding: 'utf8' })
     assert.equal(build.status, 0, build.stdout + build.stderr)

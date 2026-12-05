@@ -6,6 +6,57 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-05
+
+The shell becomes a host. A site type is a profile plus a theme, never a shell fork: the theme is a pack the site owns, the pages come from the site's route table, the site's engine runs inside the shell's build lifecycle, and the shell can be served at a subpath. A white-label `create` also stops shipping the family: the launcher list is empty and the docs host follows the site's own domain.
+
+### Added: the theme pack
+
+- The palette leaves the shell. `web/src/styles.css` keeps the layout and reads semantic tokens; `web/src/themes/default.css` carries the tokens, the four schemes, and both halves. `site.config.theme.pack` names the pack, `sync` writes `web/src/themes/active.css` from it, and `main.jsx` imports the generated file.
+- `lib/theme-pack.mjs` resolves and validates a pack; `lib/gates/check-theme-pack.cjs` is `theme:check` (token coverage and both halves); the parity gate reads the pack with a `styles.css` fallback for a tree stamped before 1.2.0.
+- Ownership: `web/src/themes/` is site-owned and `active.css` is generated, so `update` never overwrites a site's palette.
+
+### Added: pages out and the route table
+
+- `AppLayout` no longer imports `Home`/`Terms`/`Privacy`: it renders the site's `web/src/pages/routes.jsx` plus a default `NotFound`. The three default pages move into the route table, and the template ships them, so a fresh site still renders.
+- `lib/gates/check-routes.cjs` proves `site.config.routes` and `routes.jsx` agree, and runs in `npm run check`.
+
+### Added: the build lifecycle
+
+- `site.config.build = { prebuild, check, verify }` and `lib/build.mjs`: the site's engine runs inside the shell, before the web build, with `--check` and `--verify` for its own gates.
+- `coreforge build` now runs that lifecycle instead of calling the web build directly. The adopter template's `build` script calls `coreforge build`, with `build:web` and `build:verify` beside it. A site stamped before 1.2.0 has its exact old `build` script migrated on `update`; a site that wrote its own keeps it.
+
+### Added: the docs surface flag
+
+- `site.config.docs.enabled` (default `true`). `sync` skips the docs targets when it is off, and the footer's docs link follows the flag, so the docs lane is a config surface rather than a directory convention.
+
+### Added: the mount contract
+
+- `site.config.mount = { path, mode }`. `vite.config.js` sets `base` from it, the router's basename reads `BASE_URL`, the nav mark rides the base, `ssr.config.js` builds the canonical `siteUrl` as origin + mount path (prestruct's `baseUrlOf` keeps the path), and the webmanifest's `start_url` follows. `lib/gates/check-mount.cjs` reports the mount.
+- Multi-mount (one shell at several paths) stays out of scope in this pass.
+
+### Added: layout slots and kits
+
+- `web/src/pages/layout.jsx` may export `{ Nav, Main, Aside, Footer, Layout }`; `AppLayout` renders the shell default and substitutes any slot the site declares. `site.config.layout.kit` names a kit, `lib/layout-kit.mjs` resolves it, and `lib/gates/check-layout.cjs` refuses a custom Nav that drops the theme axis unless it declares `replacesShell`.
+
+### Added: the performance budget
+
+- `site.config.performance = { jsKb, cssKb }` (gzip) and `lib/gates/check-performance.cjs`. `build --verify` measures the built assets and skips without a `dist`.
+
+### Added: profiles
+
+- `lib/profiles.mjs` names the site types (`landing`, `content`, `docs`, `app`), each with the routes it must have and whether the docs lane is on. `site.config.profile` selects one, and `lib/gates/check-profile.cjs` proves the config agrees.
+
+### Changed: a white-label site no longer ships the family
+
+- `create` and the template ship an empty `apps` list; the dogfood's own launcher keeps its suite. The template generator lost its roster exemption, so a family name surviving in a generated file fails the template build.
+- `docsHost` derives from the site's own URL (`https://docs.<domain>`, a leading `www.` stripped) when the answers do not name one, so a stamped site never points its docs at the shell author's host. The CLI help and `docs/cli.md` examples use `acme.example.com`.
+
+### Verified
+
+- 189 tests pass; `npm run check`, `doctor`, `build`, and `update --check` are green.
+- The packed tarball carries `bin`, `lib`, `packs`, `templates`, and the six documents, and no `site.config.js`, `web/`, `docs/`, `labs/`, `tests/`, or `.github/`. A fresh `create` from it is doctor-clean with an empty launcher and a derived docs host.
+
 ## [1.1.8] - 2026-12-05
 
 ### Fixed: update creates a missing docs tree
