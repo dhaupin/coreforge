@@ -148,3 +148,20 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
+
+### Round 5 — the pass, part one (2026-12-05)
+Landed and green on `main` + `staging`, each round with its gate and its fixtures:
+
+- **R1** the pack carries the scale (`--space-1..27`, `--radius-1..8`, `--text-1..20`, five leadings, `--z-*`, durations, `--ease-*`, `--measure`), plus `check-theme-pack` scale coverage, `check-contrast` (AA on 8 surfaces x 4 pairs), and `check-tokens` (267 declarations, zero literals). A fixture pack with a different rhythm proves a swap changes rhythm, not just color.
+- **R2** the field system (`.field`, `.field__control`/`.control`, base controls, `:focus-visible`, `:user-invalid`, `:disabled`, `fieldset`/`legend`, `.form-grid`) and `check-forms`, which refuses a control that opts into no class `styles.css` declares.
+- **R3** `Feedback.jsx` (Spinner/Skeleton/Progress/Empty), each self-announcing, and `check-feedback`, which refuses a silent primitive or a hand-rolled feedback class.
+- **R4** `Overlay.jsx` (Dialog with a real Tab trap + scroll lock + focus return, Toast, Popover), `--shadow-1`/`--scrim` in both halves, and the apps menu migrated off its inline `<style>` onto Popover + the themed stylesheet. `check-overlays` reads the contracts from the source and refuses any component that ships a `<style>` block.
+- **R7** the skip link -> `<main id="main">`, `.sr-only`, one global reduced-motion guard (the R3 per-primitive guard folded into it), `forced-colors`, and `print`; `check-a11y` holds them.
+
+Findings worth carrying forward:
+
+- **A test that mutates a shipped tree races the packer.** The placeholder-separation guard overwrote `templates/site/web/public/icon-512.png` while another test file ran `npm pack` over the same tree; a truncating write let the packer read a half-written file and die on `npm pack` EOF. Plant with a temp file + `rename` (atomic), never a truncating `writeFileSync`. The same pattern is in monoforge's template tests - check it there.
+- **The apps menu was the only component carrying a `<style>` block**, and its radius/padding/stacking/shadow were literals no theme could reach. Any future component CSS goes to `styles.css`.
+- **`check-tokens` covers `transition` but not `animation`**, deliberately: a spinner's speed is not rhythm. `line-height: 1` on an icon button is still a literal the sweep refuses - use `--leading-tight`.
+- **R5 (media) is parked, not forgotten**: the dogfood ships no `video`/`audio`/`iframe`, so a media contract is dead CSS until a site needs one. It is independent of R8-R10.
+- **R8/R9/R10 are the coupled three** (docs-lane parity, the pack/kit registry, docs generation): they all turn on one decision - whether the docs lane reads a generated `docs-theme.css` from the pack (the recommendation in section 6) or keeps a parity-checked copy. Settle that first; doing any of the three alone will be redone.
