@@ -39,6 +39,13 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - One `prefers-reduced-motion` guard resets every animation and transition (it replaces the per-primitive guard R3 shipped), plus `forced-colors` and print blocks - so a surface cannot forget the environments a design usually breaks in.
 - `check-a11y` holds all of it. Fixtures in `tests/a11y.test.cjs`.
 
+### Added: media, tooltip, and the icon registry (R5 + R6)
+
+- `Media.jsx` - `AspectBox`, `Figure`, `Video`, `Audio`, `Embed`. Every embed rides an aspect box so a late video cannot shove the page, and every iframe carries a title. `check-media` refuses a bare tag on a surface.
+- `Tooltip.jsx` - opens on hover and on keyboard focus, described (not labelled) so the trigger keeps its own name, and Escape dismisses it. The bubble stays in the DOM and is hidden by CSS, so `aria-describedby` always resolves.
+- `Icon.jsx` - one registry owns the path data and the a11y shape; `aria-hidden` unless the caller passes a `label`. `check-icons` refuses an unknown name and a raw `<svg>` with no a11y attribute.
+- The pack gained `--z-tooltip`, `--measure-tight`, and `--icon-sm|md|lg`; `check-theme-pack` caught the missing one on the first run, which is the gate doing its job.
+
 ### Fixed: the page head was half-commented
 
 - `web/head.html`'s own comment spelled the closing head tag out. prestruct anchors its injected tags at the **first** `</head>` in the document, so the injection landed inside that comment; the injected block's own `<!-- Open Graph -->` then closed the outer comment early, the head closed at the literal tag inside it, and the comment's tail (`by vite.config.js. Site-owned: ... -->`) rendered as text at the top of every page. The `deploy-id` meta was swallowed, and the Open Graph block only survived because of that accidental closer - luck, not design. The comment now says "the closing head tag"; the baked pages carry real OG/JSON-LD again.

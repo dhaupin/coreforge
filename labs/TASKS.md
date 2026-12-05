@@ -696,3 +696,10 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - Cause: `web/head.html`'s comment contained the literal `</head>`. `web/vite.config.js` injects head.html before `</head>` (fine), then prestruct's `inject-brand.js` does `html.replace('</head>', ...)` (lines 316 and 445) - the FIRST occurrence, which was now inside that comment. The injected block landed inside the comment; its own `<!-- Open Graph -->` closer then ended the outer comment early, so the head closed at the literal `</head>` inside the comment and the rest (`by vite.config.js.`, `Site-owned: ...`, `-->`) became body text - the visible garbage. `deploy-id` was swallowed; the OG block survived only because of that accidental closer. The SEO audit passed throughout: every tag was still there as bytes. Every coreforge-stamped site whose head.html carried the same shipped comment had the same bug.
 - Fix here: reword the comment (dogfood + template), rebuild, verified all 4 pages: comments balanced, no leak, `og:title`/`ld+json` outside comments. `lib/gates/check-head.cjs` + `tests/head.test.cjs` (the broken shape is the fixture), wired into `lib/build.mjs`, CI's web build, and `check`.
 - For the engine (not forked here, house rule 1): `prestruct/engine/scripts/inject-brand.js` should anchor at the `</head>` that closes the real head - skip occurrences inside comments - instead of the first byte match. Two call sites.
+
+### 2026-12-05 - R5 media, R6 tooltip + icons
+
+- `web/src/components/Media.jsx` (AspectBox/Figure/Video/Audio/Embed), `Tooltip.jsx` (hover + focus + Escape, described not labelled), `Icon.jsx` (7 names, sizes off `--icon-*`).
+- CSS: `.media*`, `.fig*`, `.tooltip*`, `.icon*`; the pack gained `--z-tooltip`, `--measure-tight`, `--icon-sm|md|lg`.
+- Gates: `check-media` (frame classes + no bare embed on a surface), `check-icons` (name resolves, raw svg is hidden or named). `tests/media-icons.test.cjs` 7/7.
+- Note: `check-theme-pack` failed on the first run for the missing `--z-tooltip` - the pack gate earning its keep.

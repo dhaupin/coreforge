@@ -43,10 +43,11 @@
   --text-15: 22px; --text-16: 24px; --text-17: 26px; --text-18: 30px; --text-19: 32px; --text-20: 46px;
   --leading-tight: 1.15; --leading-snug: 1.2; --leading-normal: 1.5;
   --leading-relaxed: 1.6; --leading-loose: 1.7;
-  --z-sticky: 10; --z-overlay: 40; --z-modal: 50;
+  --z-sticky: 10; --z-overlay: 40; --z-modal: 50; --z-tooltip: 60;
   --dur-fast: .25s; --dur-base: .28s;
   --ease-out: ease;
-  --measure: 640px;
+  --measure: 640px; --measure-tight: 240px;
+  --icon-sm: 16px; --icon-md: 20px; --icon-lg: 28px;
   --shadow-1: 0 18px 44px rgba(0, 0, 0, .4);
   --scrim: rgba(6, 10, 12, .62);
 }
