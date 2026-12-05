@@ -146,6 +146,16 @@ test('the template ships NEUTRAL placeholder art, never the shell\'s own brand',
   }
 })
 
+// A plant must be atomic: the battery runs test FILES in parallel, and another
+// file packs this tree (`npm pack` reads every byte it ships). A truncating
+// write lets that reader see a half-written file and die on EOF - which it did,
+// once, on the placeholder icon. A rename swaps the inode instead.
+function plant(file, buf) {
+  const tmp = `${file}.plant-${process.pid}`
+  fs.writeFileSync(tmp, buf)
+  fs.renameSync(tmp, file)
+}
+
 test('the template placeholder separation guard bites (a clobbered placeholder fails)', () => {
   // House law: a new law ships with a fixture that breaks it. Simulate the
   // leak by overwriting a placeholder with the dogfood's bytes, then prove
@@ -157,12 +167,12 @@ test('the template placeholder separation guard bites (a clobbered placeholder f
     if (!fs.existsSync(dog)) continue // no dogfood file to clobber with
     const keep = fs.readFileSync(tpl)
     try {
-      fs.writeFileSync(tpl, fs.readFileSync(dog))
+      plant(tpl, fs.readFileSync(dog))
       const r = run(['--check'])
       assert.equal(r.code, 1, `a clobbered placeholder (${rel}) must fail template:check`)
       assert.match(r.out, /placeholder leak/)
     } finally {
-      fs.writeFileSync(tpl, keep)
+      plant(tpl, keep)
     }
   }
 })
