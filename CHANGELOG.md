@@ -45,6 +45,10 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 
 The theme dimension is parked, with a receipt: `light` and `dark` captures were byte-identical (same md5), because the shell's schemes are class-driven and nothing reads `prefers-color-scheme` yet. One row per route until that changes.
 
+### Added: the docs lane reads the pack (theme layer R8)
+
+The docs lane carried its own hand-copied palette: a `:root`, a light block, and three paint schemes in both halves, duplicating `web/src/themes/default.css`. A scheme change meant three edits, and nothing compared the copies. `coreforge sync` now projects the pack into `docs/assets/docs-theme.css` (`lib/docs-theme.mjs`): every token rule copied verbatim, component rules dropped, so the two surfaces cannot disagree and `sync --check` refuses a hand edit. The layout keeps only layout values and one alias (`--ink-light: var(--ink-soft)`), and `check-theme-parity` reads the generated file rather than the layout.
+
 ### Added: the shipped tree is audited (poststruct)
 
 `lib/gates/check-shipped.cjs` runs poststruct over `web/dist` after every build, so the bytes that ship are judged, not just the source that produced them: head tags, canonical, sitemap, JSON-LD, the one-h1 rule, and the skip link. It found two real defects on the new style guide within a minute of being wired (a second `<h1>` and an anchor with no target), both fixed. poststruct is pinned at 1.3.2 in `devDependencies` and installed pinned in CI; a stamped site that installs it wakes the same gate through `coreforge build`.

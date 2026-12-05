@@ -49,3 +49,7 @@ A screenshot shows what a browser did with the markup; it does not show why. The
 ## Changing the theme
 
 Change the pack (`web/src/themes/default.css` and its schemes), then run the battery. The scales are the API: a new value gets a name before it gets a consumer, and a new consumer is what proves the name is needed. The docs surface paints from the same pack; `check-theme-parity` holds the two halves together.
+
+## The docs lane reads this pack
+
+`docs/assets/docs-theme.css` is generated from the pack by `__NAME__ sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.

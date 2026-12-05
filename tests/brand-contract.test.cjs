@@ -48,6 +48,7 @@ function tempTree() {
   fs.copyFileSync(path.join(REPO, 'lib', 'identity.mjs'), path.join(dir, 'lib', 'identity.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'sync.mjs'), path.join(dir, 'lib', 'sync.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'theme-pack.mjs'), path.join(dir, 'lib', 'theme-pack.mjs'))
+  fs.copyFileSync(path.join(REPO, 'lib', 'docs-theme.mjs'), path.join(dir, 'lib', 'docs-theme.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'gates', 'check-brand-census.mjs'), path.join(dir, 'lib', 'gates', 'check-brand-census.mjs'))
   fs.mkdirSync(path.join(dir, 'web', 'public'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'docs'), { recursive: true })

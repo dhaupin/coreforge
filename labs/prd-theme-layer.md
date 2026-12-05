@@ -149,7 +149,21 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
 
-### Round 6 — the decision R8-R10 turn on (2026-12-05, decided, not yet built)
+### Round 7 — R8 lands (2026-12-05)### Round 7 — R8 lands (2026-12-05)
+
+The decision from Round 6 is code now. `lib/docs-theme.mjs` projects the pack into `docs/assets/docs-theme.css`: a character-walk scan takes every top-level rule whose selector is `:root`, `html[data-theme=...]`, or `html[data-scheme=...]`, copies the declarations verbatim, and drops everything else (component CSS stays in the pack for the web surface). `coreforge sync` writes it, so `sync --check` is the drift gate with no new gate to build, and `tests/docs-theme.test.cjs` pins the projection contract (every token block present, no component rule, deterministic, a pack with no tokens refuses, the committed file equals a fresh render, the layout links it and carries no hex palette).
+
+`docs/_layouts/default.html` lost its whole hand-copied palette (the `:root`, the light block, and three schemes in both halves) and now keeps only docs-lane layout values plus one alias, `--ink-light: var(--ink-soft)`, which resolves through the generated token so it follows a scheme change for free.
+
+Three things the round taught, each now guarded:
+
+- **The parity gate read the wrong surface.** `check-theme-parity` looked for scheme blocks inside the layout; it now reads the generated file when it exists (the layout is the pre-R8 fallback), so a scheme that lands in the pack and not the docs lane still fails.
+- **The brand census bites a comment.** The first draft of the layout comment named `coreforge` as the tool, and `check-brand-census` refused an identity literal in a docs surface. Reworded to "the sync step". The census is right: the docs lane ships to adopters who are not coreforge.
+- **A new lib module breaks every temp-tree fixture.** `brand-contract`, `contracts`, and `theme-scale` copy `lib/*.mjs` into a temp tree to run the tool the way an install would; all three needed `docs-theme.mjs` added. That is the cost of the "one door, real code paths" test style, and it is cheap.
+
+**Status:** R8 done. R9 (pack/kit registry) and R10 (docs generation beyond the palette, the paper/theme-color single source, template hygiene, theme testing) are unblocked and next.
+
+
 
 The three remaining rounds are coupled, so the decision comes first and the code second.
 
