@@ -201,3 +201,10 @@ test('a modified site.config.js conflict names the new keys', () => {
     rmSync(nt.root, { recursive: true, force: true })
   }
 })
+
+test('the dogfood package never depends on itself', () => {
+  const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'))
+  assert.equal(pkg.name, 'coreforge')
+  assert.equal(pkg.devDependencies?.coreforge, undefined)
+})
+
