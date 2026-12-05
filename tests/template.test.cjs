@@ -35,7 +35,11 @@ test('template:check passes on the live tree (templates/site is current)', () =>
 })
 
 test('the template ships the shell (web + docs + the identity file)', () => {
-  for (const rel of ['site.config.js', 'web/package.json', 'web/index.html', 'docs/_layouts/default.html']) {
+  for (const rel of [
+    'site.config.js', 'web/package.json', 'web/index.html', 'docs/_layouts/default.html',
+    'web/src/pages/routes.jsx', 'web/src/pages/shell.jsx', 'web/src/pages/nav.js',
+    'web/src/pages/seo.js', 'web/src/pages.css', 'web/head.html',
+  ]) {
     assert.ok(fs.existsSync(path.join(OUT, rel)), `templates/site/${rel} must exist`)
   }
 })

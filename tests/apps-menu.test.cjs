@@ -62,7 +62,7 @@ test('the template ships the full family suite (no out-of-scope roster)', () => 
 
   assert.ok(existsSync(join(REPO_ROOT, 'templates/site/web/src/components/AppsMenu.jsx')))
   assert.ok(existsSync(join(REPO_ROOT, 'templates/site/docs/_includes/apps-menu.html')))
-  assert.match(read('templates/site/web/src/components/Nav.jsx'), /<AppsMenu \/>\s*<button\s+className="nav-burger"/)
+  assert.match(read('templates/site/web/src/components/Nav.jsx'), /<AppsMenu \/>\s*<button[^>]*className="nav-burger"/)
   assert.match(read('templates/site/docs/_layouts/default.html'), /\{% include apps-menu\.html %\}\s*<button class="header-btn hamburger"/)
 })
 

@@ -46,6 +46,12 @@ web/                    the prestruct landing shell (React/Vite, prerendered) - 
   src/site.js           the web bundle's accessor for site.config.js
   src/components/       Nav / Footer / ThemeSwitch / navItems (one nav vocabulary)
   src/pages/            placeholder pages - replace, keep route shape
+  src/pages/routes.jsx  site-owned route registry (extra pages)
+  src/pages/nav.js      site-owned nav extras + drawer sections
+  src/pages/shell.jsx   site-owned layout before/after hooks
+  src/pages/seo.js      site-owned prestruct overrides
+  src/pages.css         site-owned page styles (imported after the shell)
+  head.html             site-owned <head> extras (injected by vite)
   ssr.config.js         prestruct's config - an ADAPTER over site.config.js
 docs/                   the Jekyll docs rig - the dogfood
   _layouts/default.html header, sidebar, pagefind search, theme tokens
@@ -64,7 +70,7 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 2. **Theme is one attribute.** `<html data-theme>` + a no-flash inline bootstrap; both switch icons always render (CSS picks), so prerender and hydration agree byte-for-byte. Icon is the action (sun shows in dark mode - clicking goes light), the shared family convention.
 3. **Gates fail at cause.** Every `lib/gates/check-*.cjs` names file:line. When a bug is caught twice, it becomes a gate - add a signature/check the same day, never bend a check to silence it.
 4. **Pins never float.** prestruct (npm), freestruct (workflow install), the pagefind scrape, and every GitHub Action (SHA-pinned, the human tag in a comment) are pinned in the workflow files. Bumping a pin moves the [MANIFEST.md](./MANIFEST.md) row in the SAME commit.
-5. **Adopt explicitly, extract honestly.** New sites diff this rig and replace only brand data (tokens, nav vocabulary, pages, copy). When this rig takes a fix FROM a family repo, transcribe with receipts - never invent shapes from memory. The identity must be well-formed before it fans out: `lib/identity.mjs` refuses a scheme-less `docs.host` (a scheme-less value bakes a broken-link failure into the docs lane), and `create` validates before it writes, so a bad answer set stamps nothing.
+5. **Adopt explicitly, extract honestly.** New sites diff this rig and replace only brand data (tokens, nav vocabulary, pages, copy). A content site extends the shell through the site-owned hooks (`web/src/pages/routes.jsx`, `nav.js`, `shell.jsx`, `seo.js`, `web/src/pages.css`, `web/head.html`) rather than forking a shell file; the ownership contract keeps those files out of `update`'s reach. When this rig takes a fix FROM a family repo, transcribe with receipts - never invent shapes from memory. The identity must be well-formed before it fans out: `lib/identity.mjs` refuses a scheme-less `docs.host` (a scheme-less value bakes a broken-link failure into the docs lane), and `create` validates before it writes, so a bad answer set stamps nothing.
 6. **The stamp ships NEUTRAL brand art.** Binary art cannot be tokenized, so `lib/template.mjs` excludes the shell's own mark (`EXCLUDE_ART`) and ships the hand-kept placeholder in `templates/site/` instead; a separation guard refuses a rebuild that made any placeholder byte-identical to the dogfood's. An adopter replaces the placeholder with their own art (see `DEPLOY.md`).
 7. **Determinism.** Same inputs -> same bytes for anything generated; no wall clock in shipped surfaces.
 8. **The log is the memory.** Every agent session appends its receipts to [labs/TASKS.md](./labs/TASKS.md) and versioned changes to [CHANGELOG.md](./CHANGELOG.md) - the next agent should never have to guess what happened.
@@ -87,6 +93,6 @@ cd docs && bundle exec jekyll build                      # optional locally; CI 
 
 `prepublishOnly` = `npm test && npm run check && npm run lint:docs && npm run lint:pins`, so the publish ladder cannot mint a tarball from a red battery (the gate in `publish.yml` additionally refuses 0.x and a tag that disagrees with the packaged version, then attaches the served tarball to the release and runs the post-publish trust ladder in `lib/verify-release.cjs`).
 
-## Version protocol (0.9.0 today)
+## Version protocol (1.1.7 today)
 
 Version surfaces: `package.json` and `web/package.json` - kept EQUAL by a same-commit bump, and held there by the version-truth census leg (`npm test`, issue #28) so a release commit physically cannot move one without the others. A release = bump both + the README Status line + a CHANGELOG entry + tag `vX.Y.Z` + push the tag; the release workflow publishes to npm via Trusted Publishing (OIDC - no publish tokens anywhere) and its gate refuses 0.x and a tag that disagrees with the packaged version (issue #23/#29). The retry ritual lives in [DEPLOY.md](./DEPLOY.md). Pack manifests are OUTSIDE this protocol - their semver is theirs.

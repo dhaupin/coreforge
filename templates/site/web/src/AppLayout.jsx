@@ -5,6 +5,8 @@ import { mountIslands } from './islands.js'
 import { islands }      from './AppIslands.jsx'
 import Nav from './components/Nav.jsx'
 import Footer from './components/Footer.jsx'
+import { routes as siteRoutes } from './pages/routes.jsx'
+import { ShellBefore, ShellAfter } from './pages/shell.jsx'
 import Home from './pages/Home.jsx'
 import Terms from './pages/Terms.jsx'
 import Privacy from './pages/Privacy.jsx'
@@ -21,20 +23,25 @@ function ScrollToTop() {
 }
 
 export default function AppLayout() {
+  const { pathname } = useLocation()
   return (
     <>
       <ScrollToTop />
+      <ShellBefore />
       <Nav />
       <main>
-        <Routes>
+        <Routes key={pathname}>
+          {siteRoutes.map(({ path, element }) => (
+            <Route key={path} path={path} element={element} />
+          ))}
           <Route path="/" element={<Home />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/privacy" element={<Privacy />} />
-          {/* add your routes here, one Route per ssr.config.js entry */}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
       <Footer />
+      <ShellAfter />
     </>
   )
 }
