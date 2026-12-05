@@ -21,10 +21,12 @@ name: publish
 #                 notes are EXTRACTED from the CHANGELOG's own [version]
 #                 section (lib/release-notes.cjs) - a release body that
 #                 disagrees with the changelog is drift, and an empty
-#                 extraction refuses the cut. Idempotent. The EXACT served
-#                 tarball is attached to the release (polled, since the
-#                 registry read replica lags), so the release asset and the
-#                 npm artifact are the same bytes.
+#                 extraction refuses the cut. Idempotent. The tarball the
+#                 publish job packed rides an artifact into this job and is
+#                 attached directly - no registry poll - and the verify
+#                 leg's --asset check proves its sha512 against the
+#                 registry's own integrity metadata, so the asset and the
+#                 npm artifact cannot drift.
 #   3. verify   - the post-publish truth (lib/verify-release.cjs):
 #                 --npm registry latest == this tree's version, the served
 #                 tarball's sha512 == the registry integrity metadata,
@@ -136,6 +138,21 @@ jobs:
             npm publish --provenance
           fi
 
+      # The tarball this job minted, captured once so the release job attaches
+      # it with no registry poll (the v1.2.0 cut spent five minutes polling and
+      # still missed a seven-minute CDN lag). Same job, same npm, same tree as
+      # the publish, so these are the bytes npm received; the verify leg's
+      # --asset check still proves them against the registry's integrity.
+      - name: pack the tarball the registry received
+        run: mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/ship/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
   release:
     needs: publish
     runs-on: ubuntu-latest
@@ -162,26 +179,22 @@ jobs:
           else
             gh release create "$TAG" --title "coreforge $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/ship
       - name: attach the served tarball to the release
         env:
           GH_TOKEN: ${{ github.token }}
-          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
           BLOCK_TAG: ${{ needs.publish.outputs.tag }}
         run: |
           set -e
-          # The EXACT tarball the registry serves for this version - the
-          # artifact npm received, not a re-pack of the checkout, so the
-          # release asset and the npm artifact can never drift. The verify
-          # job's --asset leg then asserts their sha512s are equal.
-          # The registry read replica can lag the publish by seconds; poll
-          # (bounded) instead of racing it (the crashtest 1.2.0 cut read
-          # ETARGET: no matching version right after publish).
-          for i in $(seq 1 60); do
-            if npm pack "coreforge@$BLOCK_VERSION" --pack-destination "$RUNNER_TEMP" > /dev/null 2>&1; then break; fi
-            if [ "$i" = "60" ]; then echo "the registry never served coreforge@$BLOCK_VERSION (60 attempts)"; exit 1; fi
-            echo "waiting for coreforge@$BLOCK_VERSION on the registry (attempt $i/60)"; sleep 5
-          done
-          gh release upload "$BLOCK_TAG" "$RUNNER_TEMP/coreforge-$BLOCK_VERSION.tgz" --clobber
+          # The bytes the publish job minted from the release commit - no
+          # registry read, no poll. The verify job's --asset leg proves their
+          # sha512 against the registry's own integrity metadata, so a drifted
+          # pack reds instead of shipping.
+          TARBALL="$(ls "$RUNNER_TEMP"/ship/*.tgz)"
+          gh release upload "$BLOCK_TAG" "$TARBALL" --clobber
 
   # The verify leg judges what the registry and GitHub actually serve, so it
   # must wait for release to cut the object and attach the tarball - a bare

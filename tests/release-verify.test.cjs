@@ -138,6 +138,35 @@ test('the registry visibility check waits out propagation lag (the 1.2.0 cut bug
   assert.ok(r.stdout.includes('ok'), 'registryHasVersion never ran');
 });
 
+test('the tarball fetch waits out CDN lag and names the miss (the v1.2.0 cut bug)', async () => {
+  // The v1.2.0 cut read the packument (version + integrity) while the
+  // tarball CDN still answered 404; the ladder SKIPped the download and
+  // "nothing verified" red-flagged a release that was already on the wire.
+  // The fetch now polls its own bounded window and a persistent miss names
+  // the remedy instead of reporting an unreachable registry.
+  const http = require('node:http')
+  const { fetchServedTarball } = require(script)
+  const body = Buffer.from('served-tarball-bytes')
+  let hits = 0
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/never')) { res.statusCode = 404; return res.end('no') }
+    hits += 1
+    if (hits <= 2) { res.statusCode = 404; return res.end('not yet') }
+    res.statusCode = 200
+    res.end(body)
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  try {
+    const got = await fetchServedTarball(`${base}/pkg/-/pkg-1.0.0.tgz`, 5, 5)
+    assert.ok(got.equals(body), 'the retried fetch returned the wrong bytes')
+    assert.equal(hits, 3, `expected two 404s then a 200, saw ${hits} request(s)`)
+    await assert.rejects(() => fetchServedTarball(`${base}/never/-/pkg-1.0.0.tgz`, 1, 5), /HTTP 404 after 1 poll/, 'a single attempt must not retry')
+  } finally {
+    server.close()
+  }
+})
+
 test('release-notes reads Keep-a-Changelog sections and refuses an absent version', () => {
   // The family changelog is Keep-a-Changelog: a `## [Unreleased]` block over
   // `## [version] - date` sections. The extractor that feeds the GH release

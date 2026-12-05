@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the release lane stops burning minutes on registry lag
+
+- The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.
+- `lib/verify-release.cjs` polls the tarball download through the CDN's own lag window (bounded separately from the packument poll, `VERIFY_RELEASE_TARBALL_ATTEMPTS`, default 20) and, if it never arrives, fails by name with the remedy (re-run the verify job) instead of reporting an unreachable registry. The v1.2.0 cut hit exactly this: metadata served, tarball 404 for about seven minutes.
+
 ## [1.2.0] - 2026-12-05
 
 The shell becomes a host. A site type is a profile plus a theme, never a shell fork: the theme is a pack the site owns, the pages come from the site's route table, the site's engine runs inside the shell's build lifecycle, and the shell can be served at a subpath. A white-label `create` also stops shipping the family: the launcher list is empty and the docs host follows the site's own domain.
