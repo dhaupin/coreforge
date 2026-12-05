@@ -10,6 +10,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 - The `bestiary` preset carries the warm parchment + ember palette from civic-bestiary into the shell's paint-scheme axis, on both the landing and docs surfaces (`web/src/theme.js`, `web/src/styles.css`, `web/index.html`, `docs/_layouts/default.html`). The default stays petrol.
 
+### Fixed: the update conflict report names the new site.config.js keys
+
+- `coreforge update` now reports `site.config.js (new keys: ...)` when a site-owned config differs, so a modified config is no longer mistaken for a template wipe. The update flow keeps the site's nav/theme/routes and only surfaces the keys the shell actually adds.
+
 ## [1.1.4] - 2026-12-04
 
 ### Fixed: the residue gate scans the shell, not the adopter's prose

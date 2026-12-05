@@ -181,3 +181,23 @@ test('the adopter lanes and docs carry the update contract', () => {
   assert.match(caller, /sync-check:/)
   assert.match(caller, /needs: sync-check/)
 })
+
+test('a modified site.config.js conflict names the new keys', () => {
+  const dir = tmp('coreforge-cfg-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'cfgforge')
+    appendFileSync(join(dir, 'site.config.js'), '\n// site local\n')
+    const t = join(nt.templates, 'site', 'site.config.js')
+    let cfg = readFileSync(t, 'utf8').trimEnd()
+    assert.ok(cfg.endsWith('}'))
+    cfg = cfg.slice(0, -1) + "  testKey: true,\n}\n"
+    writeFileSync(t, cfg)
+    const r = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stdout, /conflicts: site\.config\.js \(new keys: testKey\)/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
