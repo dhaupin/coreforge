@@ -682,3 +682,10 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - The apps menu is now a Popover; its inline `<style>` (radius/padding/z/shadow literals) moved into `styles.css` and is tokenized. Prerender verified: `web/dist/index.html` carries the popover markup and the apps links.
 - `check-overlays` + `tests/overlays.test.cjs` (five contract removals + the inline-style leg).
 - Next: R5 (media), R7 (a11y/utility), R8 (docs parity), R9 (registry), R10 (docs generation).
+
+### 2026-12-05 - R7: a11y and utilities
+
+- `AppLayout.jsx`: `<a class="skip-link" href="#main">` is the first stop; `<main id="main">`. Verified in `web/dist/index.html`.
+- `styles.css`: `.skip-link`, `.sr-only`, `::selection`, scrollbar tokens, one global `prefers-reduced-motion` guard (the per-primitive R3 guard folded into it), `forced-colors`, `print`.
+- `check-a11y` + `tests/a11y.test.cjs` (6 fixtures: skip link, target, sr-only, guard present, guard resets both, and the live tree).
+- R5 (media) deliberately not done in this pass: the dogfood ships no video/audio/iframe, so a media contract would be dead CSS until a site needs it; it is independent of the rest and can land any time. R8/R9/R10 remain (docs-lane parity, the pack/kit registry, docs generation) - the three are the coupled ones and want their own session.

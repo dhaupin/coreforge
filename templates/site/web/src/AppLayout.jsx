@@ -40,10 +40,11 @@ export default function AppLayout() {
 
   const frame = (
     <>
+      <a className="skip-link" href="#main">Skip to content</a>
       <ScrollToTop />
       <ShellBefore />
       <NavSlot />
-      <main>{MainSlot ? <MainSlot>{routes}</MainSlot> : routes}</main>
+      <main id="main">{MainSlot ? <MainSlot>{routes}</MainSlot> : routes}</main>
       {AsideSlot && <aside className="site-aside"><AsideSlot /></aside>}
       <FooterSlot />
       <ShellAfter />

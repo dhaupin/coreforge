@@ -33,6 +33,12 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - The apps menu migrated onto `Popover`, and its inline `<style>` block moved into `styles.css` - its radius, padding, stacking, and shadow were literals no theme could retune.
 - `check-overlays` reads those contracts from the source and refuses a component that ships a `<style>` block. Fixtures in `tests/overlays.test.cjs`.
 
+### Added: a11y and utilities (R7)
+
+- A skip link is the first Tab stop on every page and targets `<main id="main">`; `.sr-only` is the one way to speak without drawing; `::selection` and the scrollbar ride the pack's colors.
+- One `prefers-reduced-motion` guard resets every animation and transition (it replaces the per-primitive guard R3 shipped), plus `forced-colors` and print blocks - so a surface cannot forget the environments a design usually breaks in.
+- `check-a11y` holds all of it. Fixtures in `tests/a11y.test.cjs`.
+
 ### Fixed: the release lane stops burning minutes on registry lag
 
 - The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.

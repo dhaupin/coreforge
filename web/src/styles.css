@@ -507,11 +507,6 @@ fieldset.field > legend { padding: 0 var(--space-6); font-weight: 600; font-size
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner, .skeleton__line { animation: none; }
-  .spinner { border-top-color: var(--accent); }
-}
-
 /* ---- overlays: dialog, toast, popover (theme layer R4) ------------------
    The primitives live in components/Overlay.jsx. Their CSS lives here, not
    inside a component: a `<style>` block in a component is a copy of the
@@ -634,3 +629,63 @@ fieldset.field > legend { padding: 0 var(--space-6); font-weight: 600; font-size
   line-height: var(--leading-normal);
 }
 .apps-menu__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- a11y and utilities (theme layer R7) --------------------------------
+   The first Tab stop is a way past the nav; the shell never traps a keyboard
+   user in the chrome. `.sr-only` is the one way to say something to a screen
+   reader without drawing it. Motion, contrast, and print are answered here
+   once, for every surface, so a surface cannot forget them. */
+
+.skip-link {
+  position: absolute;
+  left: var(--space-8);
+  top: var(--space-8);
+  z-index: var(--z-modal);
+  transform: translateY(-250%);
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-3);
+  padding: var(--space-8) var(--space-10);
+  font-size: var(--text-10);
+  text-decoration: none;
+}
+.skip-link:focus { transform: none; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+::selection { background: var(--accent); color: var(--accent-contrast); }
+* { scrollbar-color: var(--line) transparent; scrollbar-width: thin; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .field__control, .control, .popover__toggle, .popover__pane, .dialog__panel, .toast, .empty {
+    border-color: CanvasText;
+  }
+  :focus-visible { outline-color: CanvasText; }
+  .skip-link { border-color: CanvasText; }
+}
+
+@media print {
+  .skip-link, nav, aside, footer, .popover, .toast, .dialog { display: none !important; }
+  body { background: Canvas; color: CanvasText; }
+  a[href]::after { content: " (" attr(href) ")"; font-size: var(--text-7); }
+}
