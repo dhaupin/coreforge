@@ -33,3 +33,51 @@ test('prestruct owns robots.txt and the AEO policy comes from site.config.js', (
   assert.match(fs.readFileSync('web/ssr.config.js', 'utf8'), /robots:\s*site\.robots/)
   assert.equal(fs.existsSync('web/public/robots.txt'), false, 'the shell must not ship a generated robots.txt')
 })
+
+const themeFiles = ['web/src/theme.js', 'templates/site/web/src/theme.js'].map((f) => fs.readFileSync(f, 'utf8'))
+const switchFiles = ['web/src/components/SchemeSwitch.jsx', 'templates/site/web/src/components/SchemeSwitch.jsx'].map((f) => fs.readFileSync(f, 'utf8'))
+
+test('the configured theme defaults reach both surfaces', () => {
+  for (const s of themeFiles) {
+    assert.match(s, /export const DEFAULT_SCHEME = site\.theme\.defaultScheme/)
+    assert.match(s, /export const DEFAULT_MODE = site\.theme\.defaultMode/)
+  }
+  for (const s of switchFiles) assert.match(s, /useState\(DEFAULT_SCHEME\)/)
+  for (const s of docs) {
+    assert.match(s, /site\.default_scheme/)
+    assert.match(s, /site\.default_mode/)
+  }
+  const cfg = fs.readFileSync('docs/_config.yml', 'utf8')
+  assert.match(cfg, /^default_scheme: petrol$/m)
+  assert.match(cfg, /^default_mode: light$/m)
+})
+
+test('the docs title falls back to the site title without an empty pipe', () => {
+  for (const s of docs) {
+    assert.match(s, /<title>\{% if page\.title %\}\{\{ page\.title \}\} \| \{% endif %\}\{\{ site\.title \}\}<\/title>/)
+    assert.doesNotMatch(s, /page\.title \| default: site\.title/)
+  }
+})
+
+test('the template docs layout drops the adopter-name transcription literal', () => {
+  const tpl = fs.readFileSync('templates/site/docs/_layouts/default.html', 'utf8')
+  assert.doesNotMatch(tpl, /eyestruct/)
+})
+
+test('the web styles keep the launcher left of the burger', () => {
+  for (const f of ['web/src/styles.css', 'templates/site/web/src/styles.css']) {
+    const css = fs.readFileSync(f, 'utf8')
+    const apps = css.match(/\.nav-right \.apps-menu \{ order: (\d+); \}/)
+    const burger = css.match(/\.nav-right \.nav-burger \{ order: (\d+); \}/)
+    assert.ok(apps && burger, `${f} must carry both explicit orders`)
+    assert.ok(Number(apps[1]) < Number(burger[1]), `${f}: the launcher must sort before the burger`)
+  }
+})
+
+test('the template web bootstrap carries the theme fill tokens', () => {
+  const tpl = fs.readFileSync('templates/site/web/index.html', 'utf8')
+  for (const tok of ['__SCHEME_KEY__', '__THEME_KEY__', '__DEFAULT_SCHEME__', '__DEFAULT_MODE__']) {
+    assert.match(tpl, new RegExp(tok))
+  }
+})
+

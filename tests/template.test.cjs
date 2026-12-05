@@ -223,3 +223,24 @@ test('template is deterministic: a rebuild leaves the bytes identical', () => {
     assert.equal(fs.readFileSync(path.join(OUT, rel)).toString('base64'), b64, `${rel} changed on rebuild`)
   }
 })
+
+test('the theme fill tokens resolve from the site config', async () => {
+  const { siteFromConfig, fill } = await import(pathToFileURL(path.join(ROOT, 'lib', 'scaffold.mjs')).href)
+  const site = siteFromConfig({
+    name: 'x', url: 'https://x.test', repo: 'o/x',
+    theme: { themeKey: 'k1', schemeKey: 'k2', defaultMode: 'dark', defaultScheme: 'jade' },
+  }, '1.1.6', '1.0.0')
+  const out = fill('__SCHEME_KEY__ __THEME_KEY__ __DEFAULT_SCHEME__ __DEFAULT_MODE__', site)
+  assert.equal(out, 'k2 k1 jade dark')
+})
+
+test('the template carries the theme fill tokens', () => {
+  const html = fs.readFileSync(path.join(OUT, 'web/index.html'), 'utf8')
+  for (const tok of ['__SCHEME_KEY__', '__THEME_KEY__', '__DEFAULT_SCHEME__', '__DEFAULT_MODE__']) {
+    assert.match(html, new RegExp(tok))
+  }
+  const cfg = fs.readFileSync(path.join(OUT, 'site.config.js'), 'utf8')
+  assert.match(cfg, /__SCHEME_KEY__/)
+  assert.match(cfg, /__DEFAULT_SCHEME__/)
+})
+
