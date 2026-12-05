@@ -102,7 +102,7 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - **R5** media: video/audio/iframe/aspect-ratio/figure + `check-media`.
 - **R6** tooltip + icons: the tooltip primitive + the icon registry + `check-tooltip`/`check-icons`.
 - **R7** a11y/utility: skip link, `.sr-only`, reduced-motion, contrast/forced-colors, print, logical props + `check-a11y`.
-- **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`).
+- **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`). **Decided 2026-12-05** - generated `docs/assets/docs-theme.css` from the pack; see Round 6.
 
 - **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`.
 - **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`).
@@ -148,6 +148,23 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
+
+### Round 6 — the decision R8-R10 turn on (2026-12-05, decided, not yet built)
+
+The three remaining rounds are coupled, so the decision comes first and the code second.
+
+**Decision: the docs lane reads one generated stylesheet, never a copy.** `coreforge sync` writes `docs/assets/docs-theme.css` from the pack (`web/src/themes/default.css`), and `docs/_layouts/default.html` links it after dropping its hand-copied palette block. Jekyll copies `docs/assets/` verbatim, so the docs lane gets the pack's tokens with no build step and no Ruby-side generation.
+
+Why not the alternative (keep a parity-checked copy): a copy is a second truth, and `check-theme-parity` can only compare what someone remembered to compare. The three-copy drift this PRD opened with - `styles.css`, `theme.js`'s PAPER map, `docs/_layouts` - is exactly that failure mode, already realised once.
+
+What this buys, and what it costs:
+
+- R8's gate comes free: `sync --check` already refuses drift, so a hand-edited `docs-theme.css` is a red check with no new gate. `check-theme-parity` narrows to "the generated file carries both halves and the accent trio", which is the part a byte-compare cannot see.
+- The template ships the generated file, so a stamped site's docs and its web surface agree on the day it is created. The adopter's docs deploy needs no change.
+- Sub-question settled: the file carries the **default scheme in both halves** (the docs lane has no scheme switch), with the other three schemes emitted as comments naming their selectors - so a future docs switch has the shape without shipping dead rules.
+- Sub-question left open for R10: `theme.js`'s PAPER map should read a generated JS module from the same source. Doing it in R8 would put a JS generator in the docs round; it belongs with R10's single-source work.
+
+**Status of the three:** R8 decided, unstarted. R9 (pack/kit registry) and R10 (docs generation, paper/theme-color single source, template hygiene, theme testing) stay blocked behind R8's first commit - a registry of packs is not worth building against a docs lane that still hand-copies tokens.
 
 ### Round 5 — the pass, part one (2026-12-05)
 Landed and green on `main` + `staging`, each round with its gate and its fixtures:
