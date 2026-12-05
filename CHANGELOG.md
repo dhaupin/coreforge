@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-05
+
+### Added: the content-site extension points
+
+- The shell ships six site-owned hooks so a content site extends it without forking: `web/src/pages/routes.jsx` (extra client routes), `web/src/pages/nav.js` (extra nav + drawer sections), `web/src/pages/shell.jsx` (layout before/after), `web/src/pages/seo.js` (prestruct overrides), `web/src/pages.css` (page styles), and `web/head.html` (head extras).
+- `AppLayout` renders the route registry and the shell extras and keys the router on the pathname; `Nav` renders the drawer sections and traps focus; `Footer` reads `footerNote`, `footerExtras`, `copyright`/`maker`, and the docs URL; `main.jsx` imports `pages.css`; `vite.config.js` injects `head.html`; `ssr.config.js` merges `seo.js`.
+- The ownership contract marks the extension points site-owned, so `coreforge update` never overwrites them.
+
+### Changed: the drawer and the footer
+
+- The drawer's Legal section reads `site.footerExtras` (internal links), and the header links can be overridden from `pages/nav.js`. The footer renders the site's note and extras.
+
 ## [1.1.6] - 2026-12-05
 
 ### Fixed: the configured theme defaults are honored
