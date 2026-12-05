@@ -61,10 +61,10 @@ export default {
   // the pre-paint bootstrap, both switches, and the docs layout - they are NOT
   // brand, so they stay stable across rebrands.
   theme: {
-    themeKey: 'site-theme',
-    schemeKey: 'site-paint-scheme',
-    defaultMode: 'light',
-    defaultScheme: 'petrol',
+    themeKey: '__THEME_KEY__',
+    schemeKey: '__SCHEME_KEY__',
+    defaultMode: '__DEFAULT_MODE__',
+    defaultScheme: '__DEFAULT_SCHEME__',
   },
 
   // --- nav vocabulary -----------------------------------------------------

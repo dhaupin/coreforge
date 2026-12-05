@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-05
+
+### Fixed: the configured theme defaults are honored
+
+- The shell reads `theme.defaultMode` and `theme.defaultScheme` from `site.config.js` on both surfaces. The web pre-paint bootstrap, `web/src/theme.js`, `SchemeSwitch`, and the docs `_config.yml`/layout apply them; petrol/light stay the fallbacks. `coreforge update` fills the web keys/defaults, and `coreforge sync` writes `default_mode`/`default_scheme` into `docs/_config.yml`.
+
+### Fixed: the docs title and launcher
+
+- The docs layout falls back to the site title when a page has no title, instead of rendering an empty pipe. The "eyestruct" transcription literal is gone from the template.
+
+### Fixed: the web styles comment
+
+- The launcher comment now says LEFT; the CSS order was already launcher-left. No behavior change.
+
 ## [1.1.5] - 2026-12-05
 
 ### Added: the bestiary paint scheme
