@@ -27,3 +27,6 @@ docs/Gemfile.lock
 
 # coreforge update conflict drop (review, merge, delete)
 .coreforge/updates/
+
+# eyestruct candidates are transient; the canon is labs/.eyes/
+labs/.eyes-candidates/

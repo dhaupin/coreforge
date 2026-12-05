@@ -18,12 +18,11 @@ name: test
 #     pinned with --no-save below and run through lib/gates/check-shipped.cjs
 #     right after the web build. (It does NOT see stray body text - that class
 #     is check-head's and eyestruct's; see labs/TASKS.md.)
-#   eyestruct  - WIRED-WHEN-READY. Eyestruct 1.0.0+ ships a CLI and a stable
-#     `eyestruct gate` (browserless, read-only over labs/.eyes/), so the slot is
-#     no longer theater to wire. The step arm-gates on labs/.eyes/manifest.yml
-#     existing: the shell has no visual home yet, so it stays parked instead of
-#     fake-red (the same posture as crashtest). Seed labs/.eyes/ with
-#     `eyestruct init` and the gate wakes on its own.
+#   eyestruct  - WIRED (2026-12-05). labs/.eyes/ carries the canon: five
+#     routes, desktop-1280, cut and ratified byte-identical under
+#     system-chromium-156. The `gate` verb is browserless and read-only, so
+#     the step needs no chrome. (Capturing a NEW canon does: run `walk` then
+#     `adopt` then `ratify` with EYESTRUCT_BROWSER=/usr/bin/chromium.)
 
 on:
   push:
@@ -126,15 +125,13 @@ jobs:
         if: ${{ hashFiles('crashtest.config.js') != '' }}
         run: node node_modules/crashtest/bin/crashtest.js run
 
-      # eyestruct row: armed, but wakes only when the shell has a visual home
-      # (labs/.eyes/). `eyestruct gate` is browserless + read-only (exit 1 on
-      # unexplained drift), so it needs no chrome. PINNED to npm 1.4.0; a bump
-      # moves the MANIFEST.md row in the same commit. Remove the `if:` lines
-      # the day labs/.eyes/ lands (issue #35).
-      - name: Install eyestruct (pinned, parked until labs/.eyes lands)
-        if: ${{ hashFiles('labs/.eyes/manifest.yml') != '' }}
-        run: npm install --no-save --no-audit --no-fund eyestruct@1.4.0
+      # eyestruct row: the canon landed 2026-12-05 (five routes, desktop-1280,
+      # ratified byte-identical), so the slot is awake. `eyestruct gate` is
+      # browserless + read-only (exit 1 on unexplained drift), so it needs no
+      # chrome - only a NEW canon does. PINNED to npm 1.5.0 (the version that
+      # cut the canon); a bump moves the MANIFEST.md row in the same commit.
+      - name: Install eyestruct (pinned)
+        run: npm install --no-save --no-audit --no-fund eyestruct@1.5.0
 
       - name: Eyestruct gate (visual memory)
-        if: ${{ hashFiles('labs/.eyes/manifest.yml') != '' }}
         run: node node_modules/eyestruct/bin/eyestruct.js gate

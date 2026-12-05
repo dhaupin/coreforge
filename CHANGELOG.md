@@ -39,6 +39,12 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - One `prefers-reduced-motion` guard resets every animation and transition (it replaces the per-primitive guard R3 shipped), plus `forced-colors` and print blocks - so a surface cannot forget the environments a design usually breaks in.
 - `check-a11y` holds all of it. Fixtures in `tests/a11y.test.cjs`.
 
+### Added: eyes on the shell (eyestruct)
+
+`labs/.eyes/` now holds a canon: five routes (home, the style guide, terms, privacy, the 404) at desktop-1280, captured and then re-captured byte-identical, so the gate is proving something rather than remembering a hope. `eyestruct gate` runs in CI (pinned 1.5.0, browserless and read-only) and refuses any artifact that no ledger row explains, which is the net under the class of bug that shipped the leaked head comment: a gate reading source cannot see a page that renders wrong.
+
+The theme dimension is parked, with a receipt: `light` and `dark` captures were byte-identical (same md5), because the shell's schemes are class-driven and nothing reads `prefers-color-scheme` yet. One row per route until that changes.
+
 ### Added: the shipped tree is audited (poststruct)
 
 `lib/gates/check-shipped.cjs` runs poststruct over `web/dist` after every build, so the bytes that ship are judged, not just the source that produced them: head tags, canonical, sitemap, JSON-LD, the one-h1 rule, and the skip link. It found two real defects on the new style guide within a minute of being wired (a second `<h1>` and an anchor with no target), both fixed. poststruct is pinned at 1.3.2 in `devDependencies` and installed pinned in CI; a stamped site that installs it wakes the same gate through `coreforge build`.

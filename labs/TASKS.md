@@ -718,3 +718,12 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - **It found two real defects in the new `/kit` page immediately**: a second `<h1>` (the type ramp) and an `<a href="#type">` with no target. Both fixed.
 - **It does NOT catch the head-comment leak.** Verified by re-introducing the exact leaked text after `</head>` in a copy of `web/dist`: the audit still passed. poststruct audits metadata and structure; stray body text is invisible to it. The class is held by `check-head.cjs` (source, already wired) and would be caught by eyestruct (pixels).
 - Found, not taken: `og:image:width/height/alt` are absent on every page (prestruct and poststruct both warn). The fix is the `ogImage` object form in the `web/ssr.config.js` generator, plus real dims from `web/public/og-image.png`. Left for a deliberate pass because it touches the identity surface and the template.
+
+### 2026-12-05 - eyestruct canon cut (the visual net)
+
+- `labs/.eyes/`: manifest (5 routes, desktop-1280, pin `system-chromium-156.0.8078.108`), ledger (1 adopt wave + 5 ratify rows), 5 baselines (272K).
+- The flow that actually works, in order: `walk --serve web/dist` -> move each candidate to `<route>/<view>/current.png` -> `adopt <route>/<view>/current.png ... --wave --note "..."` -> `ratify --serve web/dist`. `adopt` takes EYES-RELATIVE artifact paths (`home/desktop-1280/current.png`), never slot names and never `labs/.eyes/...` - both mistakes produce a dangling row the gate then refuses.
+- `ratify` reproduced all 5 slots byte-identical. `gate`: 5 artifacts, 6 rows, clean.
+- Captures need a browser: `EYESTRUCT_BROWSER=/usr/bin/chromium` (chromium 156 is in the container; eyestruct's own clone needed `npm install` for puppeteer-core). The gate does not.
+- **Finding: `prefers-color-scheme` does nothing.** light and dark captures are byte-identical (md5 `4712952b...` on home). The four schemes are class-driven off the ThemeSwitch, and no CSS reads the OS preference. So the manifest carries one theme row per route; when the shell honors the preference, add the dark rows and cut again.
+- CI: the eyestruct slot is armed (pin 1.4.0 -> 1.5.0, the version that cut the canon; `if:` guards removed).

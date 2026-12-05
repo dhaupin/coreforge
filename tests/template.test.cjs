@@ -120,12 +120,24 @@ test('the stamped battery carries the arm-gated eyestruct leg (issue #35)', () =
   // slot is wired - arm-gated on labs/.eyes/manifest.yml so an unseeded site
   // stays parked instead of fake-red. The dogfood battery carries the same row.
   const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(adopter, /eyestruct@1\.4\.0/, 'the adopter battery must pin eyestruct exactly')
+  assert.match(adopter, /eyestruct@1\.5\.0/, 'the adopter battery must pin eyestruct exactly')
   assert.match(adopter, /hashFiles\('labs\/\.eyes\/manifest\.yml'\)/, 'the eyestruct leg must arm-gate on the manifest')
   assert.match(adopter, /eyestruct\.js gate/, 'the adopter battery must run the eyestruct gate')
+  // The dogfood has a canon (labs/.eyes/ landed 2026-12-05), so its row is
+  // awake: no arm-gate, and the pin names the version that cut the canon.
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(own, /eyestruct@1\.4\.0/, 'the dogfood battery must carry the eyestruct row too')
-  assert.match(own, /hashFiles\('labs\/\.eyes\/manifest\.yml'\)/, 'the dogfood eyestruct row must arm-gate on the manifest')
+  assert.match(own, /eyestruct@1\.5\.0/, 'the dogfood battery must pin the canon-cutting eyestruct')
+  assert.match(own, /eyestruct\.js gate/, 'the dogfood battery must run the eyestruct gate')
+  assert.doesNotMatch(own, /hashFiles\('labs\/\.eyes\/manifest\.yml'\)/, 'the dogfood gate must not stay arm-gated once the canon exists')
+})
+
+test('the stamped battery audits the shipped tree (poststruct)', () => {
+  const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
+  assert.match(adopter, /poststruct@1\.3\.2/, 'the adopter battery must pin poststruct exactly')
+  assert.match(adopter, /audit web\/dist/, 'the adopter battery must audit the baked tree')
+  const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
+  assert.match(own, /poststruct@1\.3\.2/, 'the dogfood battery must pin poststruct exactly')
+  assert.match(own, /check-shipped\.cjs/, 'the dogfood runs the audit through the gate wrapper')
 })
 
 test('the template ships NEUTRAL placeholder art, never the shell\'s own brand', () => {

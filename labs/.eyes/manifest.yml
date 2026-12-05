@@ -1,0 +1,9 @@
+pin:
+  browser-image: system-chromium-156.0.8078.108
+  renderer: none-no-raster-lane
+routes:
+  - path: /  view: desktop-1280  theme: light  viewport: 1280x800
+  - path: /kit/  view: desktop-1280  theme: light  viewport: 1280x800
+  - path: /terms/  view: desktop-1280  theme: light  viewport: 1280x800
+  - path: /privacy/  view: desktop-1280  theme: light  viewport: 1280x800
+  - path: /404.html  view: desktop-1280  theme: light  viewport: 1280x800

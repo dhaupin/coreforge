@@ -1,0 +1,73 @@
+[
+  {
+    "type": "wave",
+    "agent": "local-agent",
+    "commit": "uncommitted",
+    "artifacts": [
+      "home/desktop-1280/current.png",
+      "kit/desktop-1280/current.png",
+      "terms/desktop-1280/current.png",
+      "privacy/desktop-1280/current.png",
+      "404-html/desktop-1280/current.png"
+    ],
+    "note": "the first cut: five routes, desktop-1280, the shell as it ships at 1.2.0",
+    "ratified": false,
+    "id": "row-0001",
+    "ts": 1796513267906
+  },
+  {
+    "type": "ratify",
+    "agent": "local-agent",
+    "commit": "uncommitted",
+    "artifact": "home/desktop-1280/current.png",
+    "note": "reproduced byte-identical (93955B) in the pinned environment via http://127.0.0.1:42865/",
+    "pin": "system-chromium-156.0.8078.108",
+    "verified": true,
+    "id": "row-0002",
+    "ts": 1796513270520
+  },
+  {
+    "type": "ratify",
+    "agent": "local-agent",
+    "commit": "uncommitted",
+    "artifact": "kit/desktop-1280/current.png",
+    "note": "reproduced byte-identical (62057B) in the pinned environment via http://127.0.0.1:42865/",
+    "pin": "system-chromium-156.0.8078.108",
+    "verified": true,
+    "id": "row-0003",
+    "ts": 1796513272815
+  },
+  {
+    "type": "ratify",
+    "agent": "local-agent",
+    "commit": "uncommitted",
+    "artifact": "terms/desktop-1280/current.png",
+    "note": "reproduced byte-identical (21660B) in the pinned environment via http://127.0.0.1:42865/",
+    "pin": "system-chromium-156.0.8078.108",
+    "verified": true,
+    "id": "row-0004",
+    "ts": 1796513275207
+  },
+  {
+    "type": "ratify",
+    "agent": "local-agent",
+    "commit": "uncommitted",
+    "artifact": "privacy/desktop-1280/current.png",
+    "note": "reproduced byte-identical (22472B) in the pinned environment via http://127.0.0.1:42865/",
+    "pin": "system-chromium-156.0.8078.108",
+    "verified": true,
+    "id": "row-0005",
+    "ts": 1796513277592
+  },
+  {
+    "type": "ratify",
+    "agent": "local-agent",
+    "commit": "uncommitted",
+    "artifact": "404-html/desktop-1280/current.png",
+    "note": "reproduced byte-identical (13902B) in the pinned environment via http://127.0.0.1:42865/",
+    "pin": "system-chromium-156.0.8078.108",
+    "verified": true,
+    "id": "row-0006",
+    "ts": 1796513279992
+  }
+]
