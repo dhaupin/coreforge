@@ -20,6 +20,12 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - One control shape for every form the shell ships or an adopter writes: `.field` (label/help/error/check), `.field__control`/`.control`, `input`/`select`/`textarea` base styles, `:focus-visible`, `:user-invalid`, `:disabled`, `fieldset`/`legend`, and `.form-grid`/`.form-grid--two`. Every value reads the pack's scale, so a theme retunes the form with everything else.
 - `check-forms` refuses a control in a site surface that opts into neither the field system nor a class `styles.css` declares - the naked-chrome failure no theme can reach. Fixtures in `tests/forms.test.cjs` prove both directions.
 
+### Added: loading, progress, and empty (R3)
+
+- `web/src/components/Feedback.jsx` ships `Spinner`, `Skeleton`, `Progress`, and `Empty`. Each announces itself (`role="status"`/`role="progressbar"` + a label), so a wait is never silent; they are plain and server-renderable, so prerender and hydration stay identical.
+- The shapes read the pack's scale and respect `prefers-reduced-motion`.
+- `check-feedback` refuses a primitive that renders silently and a page that hand-rolls a feedback class instead of importing the primitive. Fixtures in `tests/feedback.test.cjs`.
+
 ### Fixed: the release lane stops burning minutes on registry lag
 
 - The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.

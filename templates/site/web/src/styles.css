@@ -468,3 +468,46 @@ fieldset.field > legend { padding: 0 var(--space-6); font-weight: 600; font-size
 
 .form-grid { display: grid; gap: var(--space-12); }
 .form-grid--two { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+
+/* ---- loading, progress, and empty (theme layer R3) ----------------------
+   The primitives live in components/Feedback.jsx and announce themselves;
+   these are the shapes they wear. `check-feedback` refuses a page that
+   hand-rolls one of these classes instead of importing the primitive. */
+
+.spinner {
+  display: inline-block;
+  width: var(--space-13);
+  height: var(--space-13);
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: var(--radius-8);
+  animation: spin .8s linear infinite;
+}
+.skeleton { display: grid; gap: var(--space-7); }
+.skeleton__line {
+  display: block;
+  height: var(--space-9);
+  border-radius: var(--radius-2);
+  background: var(--raised);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skeleton__line:last-child { width: 62%; }
+.progress { height: var(--space-6); background: var(--raised); border-radius: var(--radius-8); overflow: hidden; }
+.progress__bar { display: block; height: 100%; background: var(--accent); transition: width var(--dur-base) var(--ease-out); }
+.empty {
+  padding: var(--space-18) var(--space-12);
+  text-align: center;
+  color: var(--ink-soft);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-4);
+}
+.empty__title { margin: 0 0 var(--space-7); font-weight: 600; color: var(--ink); }
+.empty__body { margin: 0; font-size: var(--text-10); }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .skeleton__line { animation: none; }
+  .spinner { border-top-color: var(--accent); }
+}
