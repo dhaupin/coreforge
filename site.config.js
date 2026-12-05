@@ -100,6 +100,7 @@ export default {
   // renders the text link).
   nav: [
     { label: 'Home', to: '/', end: true, group: 'site' },
+    { label: 'Kit', to: '/kit', group: 'site' },
     ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: 'https://github.com/dhaupin/coreforge', group: 'out' },
   ],
@@ -149,6 +150,16 @@ export default {
         title: 'coreforge - the shell the struct family ships sites from',
         description:
           'One repo, every site: the landing rig, the docs rig, and the CI/release plumbing the struct family keeps re-porting, all driven from one brand file.',
+      },
+    },
+    {
+      path: '/kit',
+      priority: '0.6',
+      changefreq: 'monthly',
+      meta: {
+        title: 'Style guide - every primitive the shell ships',
+        description:
+          'Color, type, forms, feedback, overlays, media, tooltips, and icons on one page: the theme as a contract you can look at.',
       },
     },
     {

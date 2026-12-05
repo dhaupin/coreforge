@@ -10,9 +10,11 @@
 import Home from './Home.jsx'
 import Terms from './Terms.jsx'
 import Privacy from './Privacy.jsx'
+import Kit from './Kit.jsx'
 
 export const routes = [
   { path: '/', element: <Home /> },
   { path: '/terms', element: <Terms /> },
   { path: '/privacy', element: <Privacy /> },
+  { path: '/kit', element: <Kit /> },
 ]

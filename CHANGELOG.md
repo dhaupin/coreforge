@@ -39,6 +39,12 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - One `prefers-reduced-motion` guard resets every animation and transition (it replaces the per-primitive guard R3 shipped), plus `forced-colors` and print blocks - so a surface cannot forget the environments a design usually breaks in.
 - `check-a11y` holds all of it. Fixtures in `tests/a11y.test.cjs`.
 
+### Added: a style guide, live and in the docs
+
+`/kit` renders every primitive the shell ships - the token scales as swatches, the type ramp, buttons and chips, the field system, feedback, the three overlays, media frames, tooltips, and all seven icons. It is in the nav and in the sitemap, and every stamped site gets it (the template inherited the route, the page, and the nav row). A class that is not good enough to put there is not good enough to ship.
+
+`docs/theme.md` is the prose half: the scales as a table, the primitives as a contract table with the gate that reads each one, and the reason those gates read source rather than screenshots. Both are brand-neutral, so an adopter inherits a working guide rather than coreforge's copy.
+
 ### Added: media, tooltip, and the icon registry (R5 + R6)
 
 - `Media.jsx` - `AspectBox`, `Figure`, `Video`, `Audio`, `Embed`. Every embed rides an aspect box so a late video cannot shove the page, and every iframe carries a title. `check-media` refuses a bare tag on a surface.

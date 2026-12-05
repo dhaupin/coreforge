@@ -21,6 +21,8 @@
   items:
   - title: Release Posts
     url: /discussions/
+  - title: Theme
+    url: /theme/
 
 # Exemplar rows (shape reference - point them at real pages when you have them):
 #  - title: Reference

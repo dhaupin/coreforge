@@ -100,6 +100,7 @@ export default {
   // renders the text link).
   nav: [
     { label: 'Home', to: '/', end: true, group: 'site' },
+    { label: 'Kit', to: '/kit', group: 'site' },
     ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: '__REPO_URL__', group: 'out' },
   ],
@@ -128,6 +129,16 @@ export default {
         title: '__HOME_TITLE__',
         description:
           '__HOME_DESCRIPTION__',
+      },
+    },
+    {
+      path: '/kit',
+      priority: '0.6',
+      changefreq: 'monthly',
+      meta: {
+        title: 'Style guide - every primitive the shell ships',
+        description:
+          'Color, type, forms, feedback, overlays, media, tooltips, and icons on one page: the theme as a contract you can look at.',
       },
     },
     {

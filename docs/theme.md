@@ -1,0 +1,51 @@
+---
+permalink: theme/
+layout: default
+title: The theme and its primitives
+description: The token scales, the primitives that consume them, and the gates that refuse a literal - with a live render of every class at /kit.
+nav_order: 3
+---
+
+# The theme and its primitives
+
+The theme is a contract, not a mood board. One pack declares the values, the primitives consume them by name, and a gate refuses a layout that writes a value itself. The live render of every class below is the site's own style guide, at the `/kit` route - if a class is not good enough to put there, it is not good enough to ship.
+
+## The scales
+
+Every pack declares these, and `check-theme-pack` refuses a layout that reads a token the pack does not hold. The numbers are the pack's; the names are the contract.
+
+| scale | examples | what it is for |
+| ----- | -------- | -------------- |
+| color | `--paper`, `--surface`, `--raised`, `--ink`, `--ink-soft`, `--accent`, `--moss`, `--err`, `--line` | nine semantic names, four schemes, two halves. Nothing names a hue. |
+| space | `--space-1` … `--space-27` | padding, margin, gap. A layout never writes a pixel. |
+| radius | `--radius-1` … `--radius-5` | corners. |
+| type | `--text-1` … `--text-12` | font sizes, plus `--leading-*` for the rhythm. |
+| measure | `--measure`, `--measure-tight` | the line length a paragraph is allowed. |
+| motion | `--dur-fast`, `--dur-base`, `--ease-out` | the only durations and easings. |
+| layering | `--z-sticky`, `--z-overlay`, `--z-modal`, `--z-tooltip` | who sits above whom. |
+| icons | `--icon-sm`, `--icon-md`, `--icon-lg` | the three icon sizes. |
+
+`check-tokens` reads the stylesheets and refuses a literal in any of those properties - 293 declarations, zero literals, the last time it ran. A literal that slips in is a value no theme can retune.
+
+## The primitives
+
+Each one owns its contract, and a gate reads the contract from the source.
+
+| primitive | contract | gate |
+| --------- | -------- | ---- |
+| `Feedback.jsx` - `Spinner`, `Skeleton`, `Progress`, `Empty` | every busy region announces itself (`role="status"` or `role="progressbar"` with a label) | `check-feedback` |
+| `Overlay.jsx` - `Dialog`, `Toast`, `Popover` | dialog traps Tab and returns focus; toast is announced; popover closes on Escape and outside press | `check-overlays` |
+| `Media.jsx` - `AspectBox`, `Figure`, `Video`, `Audio`, `Embed` | every embed rides an aspect box; every iframe carries a title | `check-media` |
+| `Tooltip.jsx` | opens on hover and keyboard focus, describes rather than labels, Escape dismisses | `check-overlays` |
+| `Icon.jsx` | one registry owns the path data; `aria-hidden` unless a label is passed | `check-icons` |
+| the field system - `.field`, `.field__control`, `.field__check` | every control opts into a shell class; naked browser chrome is refused | `check-forms` |
+
+Two more hold the frame around them. `check-a11y` proves the skip link is the first Tab stop, `<main id="main">` exists, and one `prefers-reduced-motion` guard resets animation and transition together. `check-contrast` reads eight surfaces and four pairs each at AA, and reports the lowest ratio it found.
+
+## Why the gates read source
+
+A screenshot shows what a browser did with the markup; it does not show why. These gates read the component and refuse the shape that produces the bug - a dialog that never traps Tab, an iframe with no name, a tooltip that only sighted mouse users get. The visual lane (eyestruct) and the shipped-HTML audit (poststruct) sit on top of that, not in place of it.
+
+## Changing the theme
+
+Change the pack (`web/src/themes/default.css` and its schemes), then run the battery. The scales are the API: a new value gets a name before it gets a consumer, and a new consumer is what proves the name is needed. The docs surface paints from the same pack; `check-theme-parity` holds the two halves together.

@@ -703,3 +703,11 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - CSS: `.media*`, `.fig*`, `.tooltip*`, `.icon*`; the pack gained `--z-tooltip`, `--measure-tight`, `--icon-sm|md|lg`.
 - Gates: `check-media` (frame classes + no bare embed on a surface), `check-icons` (name resolves, raw svg is hidden or named). `tests/media-icons.test.cjs` 7/7.
 - Note: `check-theme-pack` failed on the first run for the missing `--z-tooltip` - the pack gate earning its keep.
+
+### 2026-12-05 - the style guide (web + docs)
+
+- `web/src/pages/Kit.jsx` at `/kit`: swatches, type ramp, buttons/chips, the field system, feedback, dialog/toast/popover, media frames, tooltips, the icon row. Registered in `routes.jsx`, `site.config.js` (route + nav), so the sitemap and prerender pick it up.
+- `docs/theme.md` at `/theme/`: the scales table, the primitives-with-gates table, and why the gates read source. Linked from `docs/_data/nav.yml` under Reference.
+- Both brand-neutral on purpose: the template inherits the page, the route, the nav row, and the docs page (55 template files).
+- Two gates caught real gaps while writing it: `check-theme-pack` (`--space-40` does not exist; used `--space-22`) and `check-forms` (bare checkboxes -> `field__check-input`, and the 16px literal became `--space-12`).
+- `docs-links` refuses a `/kit/` link in a stamped tree (no built web target there), so the docs page names the route in prose instead. If a future gate teaches docs-links the web routes, the link can come back.
