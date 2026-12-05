@@ -689,3 +689,10 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - `styles.css`: `.skip-link`, `.sr-only`, `::selection`, scrollbar tokens, one global `prefers-reduced-motion` guard (the per-primitive R3 guard folded into it), `forced-colors`, `print`.
 - `check-a11y` + `tests/a11y.test.cjs` (6 fixtures: skip link, target, sr-only, guard present, guard resets both, and the live tree).
 - R5 (media) deliberately not done in this pass: the dogfood ships no video/audio/iframe, so a media contract would be dead CSS until a site needs it; it is independent of the rest and can land any time. R8/R9/R10 remain (docs-lane parity, the pack/kit registry, docs generation) - the three are the coupled ones and want their own session.
+
+### 2026-12-05 - the half-commented head (found by the owner)
+
+- Symptom: every baked page showed `by vite.config.js. Site-owned: ... -->` as text right after `</head>`.
+- Cause: `web/head.html`'s comment contained the literal `</head>`. `web/vite.config.js` injects head.html before `</head>` (fine), then prestruct's `inject-brand.js` does `html.replace('</head>', ...)` (lines 316 and 445) - the FIRST occurrence, which was now inside that comment. Its tags landed inside the comment, the comment's `-->` landed after the real `</head>`, and the tail leaked as body text. The SEO audit passed throughout: the tags were still there as bytes, just commented out. Every coreforge-stamped site whose head.html carried the same shipped comment had the same bug.
+- Fix here: reword the comment (dogfood + template), rebuild, verified all 4 pages: comments balanced, no leak, `og:title`/`ld+json` outside comments. `lib/gates/check-head.cjs` + `tests/head.test.cjs` (the broken shape is the fixture), wired into `lib/build.mjs`, CI's web build, and `check`.
+- For the engine (not forked here, house rule 1): `prestruct/engine/scripts/inject-brand.js` should anchor at the `</head>` that closes the real head - skip occurrences inside comments - instead of the first byte match. Two call sites.

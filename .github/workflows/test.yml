@@ -71,7 +71,7 @@ jobs:
         run: npm install --prefix web --no-audit --no-fund
 
       - name: Web build
-        run: npm run build --prefix web
+        run: npm run build --prefix web && node lib/gates/check-head.cjs
 
       # Jekyll build of docs/ (PR coverage the docs-deploy lane doesn't give -
       # that workflow runs on main pushes only). Ruby deps ride the Gemfile;

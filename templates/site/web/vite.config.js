@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import site from '../site.config.js'
 
 // The site's <head> extras live in head.html (site-owned); inject them before
-// </head> so the shell's index.html stays untouched.
+// the closing head tag so the shell's index.html stays untouched.
 const headFile = new URL('./head.html', import.meta.url)
 const head = fs.existsSync(headFile) ? fs.readFileSync(headFile, 'utf8') : ''
 

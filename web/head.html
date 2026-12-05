@@ -1,6 +1,10 @@
 <!--
   head.html - the site's <head> extras (font preloads, the consent bootstrap,
-  analytics). Injected before </head> by vite.config.js.
+  analytics). vite.config.js injects this file just before the closing head
+  tag; prestruct then anchors its own tags at that same closing tag, so this
+  comment must not spell the closing tag out - a literal one inside a comment
+  is where prestruct's injection lands, and the comment's tail leaks into the
+  page as text.
 
   Site-owned: `update` never overwrites this file.
 -->

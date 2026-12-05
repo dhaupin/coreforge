@@ -39,6 +39,12 @@ A theme is a design language, not a palette. The pack now carries the non-color 
 - One `prefers-reduced-motion` guard resets every animation and transition (it replaces the per-primitive guard R3 shipped), plus `forced-colors` and print blocks - so a surface cannot forget the environments a design usually breaks in.
 - `check-a11y` holds all of it. Fixtures in `tests/a11y.test.cjs`.
 
+### Fixed: the page head was half-commented
+
+- `web/head.html`'s own comment spelled the closing head tag out. prestruct anchors its injected tags (deploy-id, Open Graph, JSON-LD) at the **first** `</head>` in the document, so that literal one took the injection inside the comment and leaked the comment's tail into every page as text - and the SEO tags, though present as bytes, were commented out. The comment now says "the closing head tag"; the baked pages carry real OG/JSON-LD again.
+- `check-head` holds it: comments must balance before `</head>`, no comment tail may sit between `</head>` and `<body>`, and a tag that only exists inside a comment fails. It runs in the build, in CI's web build, and in `check`. Fixtures in `tests/head.test.cjs` use the exact broken shape the live page had.
+- Filed for the engine: `prestruct/engine/scripts/inject-brand.js` anchors at the first `</head>` (lines 316 and 445); the class fix is to anchor at the one that closes the real head (skip matches inside comments).
+
 ### Fixed: the release lane stops burning minutes on registry lag
 
 - The `release` job no longer polls the registry for the tarball: the `publish` job packs the bytes it just published, uploads them as an artifact, and the release attaches them directly. The verify leg still proves the asset's sha512 against the registry's own integrity metadata, so a drifted pack reds instead of shipping.
