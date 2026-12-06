@@ -149,6 +149,16 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
 
+### Round 11 — R10 slice 1: the apps menu styled once (2026-12-05)
+
+The audit found the drift T10 predicted, and worse than duplication: the docs copy was pre-tokenization. `web/src/styles.css` styled `.apps-menu__link` with `var(--space-9) var(--space-10)`, `var(--radius-5)`, `var(--text-10)`; `docs/_includes/apps-menu.html` styled the same classes with `10px 12px`, `8px`, `14px`, `12.5px`. So the docs menu did not follow a pack swap at all, which means the ledger pack would have shipped a web surface with one rhythm and a docs surface with another.
+
+What landed: `web/src/apps-menu.css` is the one source, imported by `web/src/main.jsx` after `styles.css`. It carries the shared inner rules (tokenized) and the docs lane's `<details>` shell scoped to `details.apps-menu`, so the web build sees the shared half and ignores the disclosure half. `sync` projects the file into `docs/assets/apps-menu.css` under one GENERATED header, and the include drops its `<style>` block for a link. `sync --check` is the drift gate, the same mechanism R8 used for the palette.
+
+`tests/apps-menu.test.cjs` pins six things: the include has no `<style>` and links the asset, the committed asset is the source verbatim under one header, the shared selectors exist in exactly one file, every pane rule is scoped to `details.apps-menu`, the shared block carries no hardcoded rhythm, and the web entry imports the sheet.
+
+**Remaining in R10:** the paper/theme-color single source (`PAPER` map, pre-paint, meta, with `check-theme-boot`), the ownership list matching what the template ships, and the docs-lane generation beyond the token projection.
+
 ### Round 10 — R9 slice 3: create selects the layers (2026-12-05)
 
 `coreforge create` gained the three flags the contract names. `--theme <pack>` resolves the name against the tool, then vendors a pack directory into the site's own `packs/public/themes/<name>/` and writes `theme.pack`. Vendoring is the decision worth recording: a stamped site owns its visual layer, so a retune is a local edit, a rollback is a name change, and `update` never touches the pack because it is not a shell file. A pack that lives only in the tool's own tree (`default`) is not copied, because the template already ships it.

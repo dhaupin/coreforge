@@ -246,7 +246,10 @@ function create(root) {
     return 1
   }
 
-  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/'))
+  // A docs-only site keeps exactly one file from web/: the apps-menu sheet the
+  // docs include links. Everything else in web/ is the app surface it does not
+  // ship.
+  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/') || rel === 'web/src/apps-menu.css')
   const created = []
   const skipped = []
   const stampFiles = {}
