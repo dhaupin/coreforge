@@ -104,7 +104,7 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - **R7** a11y/utility: skip link, `.sr-only`, reduced-motion, contrast/forced-colors, print, logical props + `check-a11y`.
 - **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`). **Decided 2026-12-05** - generated `docs/assets/docs-theme.css` from the pack; see Round 6.
 
-- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`.
+- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`. **Slice 1 landed 2026-12-05** (resolver + `check-pack`); slice 2 (a second pack with a different scale) and slice 3 (`create` flags) remain.
 - **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`).
 
 ## 5. Gates and acceptance
@@ -149,7 +149,23 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
 
-### Round 7 — R8 lands (2026-12-05)### Round 7 — R8 lands (2026-12-05)
+### Round 8 — R9 slice 1: the resolver and check-pack (2026-12-05)
+
+The audit for this round found a live hole rather than a missing feature. `theme:check` ran `check-theme-pack` with no `--pack`, so it always validated `default`; nothing validated `site.config.theme.pack`. And `sync`'s `active.css` target returned null when the pack file was missing, so a typo in `theme.pack` produced no stylesheet at all, and every gate stayed green while the site rendered unstyled. `sync --check` could not catch it either, because the target skipped itself and there was nothing to compare.
+
+What landed:
+
+- `resolveThemePack(root, name)` in `lib/theme-pack.mjs`, with the order the PRD wrote: site file, then `packs/public/themes/<name>/`, then `node_modules/<name>/`. `packSearchPaths()` is exported so a refusal can name every place it looked.
+- `readPackManifest(dir)` validates a pack that declares itself: schemaVersion 1, kebab name matching its directory, dotted semver, and an entry that stays inside the pack and exists.
+- `lib/gates/check-pack.mjs` refuses an unresolvable `theme.pack` or a malformed pack, and refuses a named `layout.kit` that is not under `packs/public/layouts/`. `default` is the shell's own layout, the way petrol is the base scheme, so it needs no pack.
+- `sync` keeps its skip (a temp tree may legitimately have no pack), but it prints `sync: WARN theme.pack "x" does not resolve` instead of passing silently. The gate is the refusal; the warning is the trail.
+- `tests/pack-resolve.test.cjs`: seven cases over real temp trees. The search order is proven layer by layer, five manifest lies are refused, the gate exits 1 with all three paths named, a resolvable pack passes and names its layer, a named kit is refused while `default` passes, and the live tree passes.
+
+Two decisions worth recording. The resolver accepts a bare npm package (a directory with `theme.css` or a manifest) rather than inventing a scoped naming convention, because a convention nobody has shipped is a guess. And `layout.kit` is checked but not yet consumed: nothing reads a layout pack today, so the gate validates the name and the consumption lands with the layout work.
+
+**Next in R9:** slice 2, a second real pack under `packs/public/themes/` whose scale differs, so a swap changes rhythm and not only color, plus the fixture that proves it. Then slice 3, `create --theme/--layout/--profile`.
+
+### Round 7 — R8 lands (2026-12-05)
 
 The decision from Round 6 is code now. `lib/docs-theme.mjs` projects the pack into `docs/assets/docs-theme.css`: a character-walk scan takes every top-level rule whose selector is `:root`, `html[data-theme=...]`, or `html[data-scheme=...]`, copies the declarations verbatim, and drops everything else (component CSS stays in the pack for the web surface). `coreforge sync` writes it, so `sync --check` is the drift gate with no new gate to build, and `tests/docs-theme.test.cjs` pins the projection contract (every token block present, no component rule, deterministic, a pack with no tokens refuses, the committed file equals a fresh render, the layout links it and carries no hex palette).
 

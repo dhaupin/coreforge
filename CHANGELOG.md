@@ -532,6 +532,11 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 
 ### Added
 
+### Added: a pack name must resolve (theme layer R9, slice 1)
+
+`site.config.theme.pack` was a name nobody validated. A typo, a renamed pack, or a pack that was never shipped made `sync` skip its generated surfaces silently, so the site shipped with no `active.css` and every gate stayed green. `lib/theme-pack.mjs` now resolves a pack through three layers in order: the site's own `web/src/themes/<name>.css`, then `packs/public/themes/<name>/`, then an installed `node_modules/<name>/`. A pack directory may carry a `pack.json`, and the manifest is validated (schemaVersion 1, kebab name matching its directory, dotted semver, an entry inside the pack that exists). The new `check-pack` gate runs first in `theme:check` and refuses a name that resolves to nothing, naming every path it tried. `layout.kit` resolves against `packs/public/layouts/<name>/`, with `default` read as the shell's own layout the way petrol is the base scheme. `sync` still skips a missing pack, but it says so loudly now, and the gate is the refusal.
+
+
 ### Added: the shipped audit arms the prose pack
 
 `check-shipped` now arms poststruct's `prose` pack (no emoji, AI cliches, caps shout, straight double quotes, filler words) whenever the resolved poststruct ships it, so the pin bump to 1.4.0 is the only switch left. The pack is armed from a throwaway config directory with an absolute audit target, because poststruct reads its config from the cwd and a gate must not write the repo root. The tree audits clean today: five baked pages, zero FAILs, with the core rules (dashes, lorem, whitespace, leaked markup) as before.

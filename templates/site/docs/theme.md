@@ -53,3 +53,7 @@ Change the pack (`web/src/themes/default.css` and its schemes), then run the bat
 ## The docs lane reads this pack
 
 `docs/assets/docs-theme.css` is generated from the pack by `__NAME__ sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.
+
+## Where a pack lives
+
+`site.config.theme.pack` is a name, and `check-pack` (first in `theme:check`) refuses one that resolves to nothing. The resolver looks in three places, in order: the site's own `web/src/themes/<name>.css`, then `packs/public/themes/<name>/`, then an installed `node_modules/<name>/`. A pack directory may carry a `pack.json` (`schemaVersion`, `name` matching the directory, `version`, `entry`), and a pack without a manifest is read as `theme.css`. `layout.kit` resolves the same way under `packs/public/layouts/`; `default` means the shell's own layout, so it needs no pack.
