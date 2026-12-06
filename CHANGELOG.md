@@ -343,6 +343,11 @@ The apps menu was styled twice: tokenized in `web/src/styles.css` for the React 
 
 ### Fixed
 
+### Fixed: the ownership list named files the shell had stopped shipping (theme layer R10, T12)
+
+`lib/ownership.mjs` listed `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, and four components (`ConsentBanner`, `Email`, `Inline`, `ShareButton`) that the tree does not contain, so `update` carried rules for files nobody had and `web/head.html` promised hooks with no file behind them. The dead entries are gone, `head.html` now says to add those extras yourself, and `check-ownership` refuses any explicit site-owned or shell-owned path that does not exist (prefixes and docs-only trees excepted). `check-docs-theme` also landed: it re-derives `docs/assets/docs-theme.css` from the pack and refuses a hand-copied palette in the docs layout.
+
+
 - **The template `.gitignore` missed the in-tree Jekyll + pagefind products (issue #48).** `npm run docs` builds IN-TREE (unlike the issue #22 scratch-copy recipe), so Jekyll drops `docs/.jekyll-cache/` and `docs/.jekyll-metadata` beside the source and pagefind drops `docs/pagefind/`. The belt-and-suspenders block ignored only `docs/_site/`, so a local build showed up as untracked noise (gamestruct had to add all four lines by hand). The root `.gitignore` and the generated `templates/site/.gitignore` now carry them. Fixture: `tests/template.test.cjs`.
 - **The docs-preview recipe never named the `PermissionError` trap (issue #47).** A no-sudo sandbox with a ruby already on the box dies at `bundle install` with `Bundler::PermissionError` (Bundler defaulted its path to the SYSTEM gem dir even though a user gem dir was on `PATH`), and DEPLOY.md §5 walked only the fully-unpacked-ruby path. §5 now leads with the `bundle config set --local path 'vendor/bundle'` one-liner (naming the error it cures), with the full recipe kept for the no-ruby case.
 

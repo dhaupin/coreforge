@@ -105,7 +105,7 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`). **Decided 2026-12-05** - generated `docs/assets/docs-theme.css` from the pack; see Round 6.
 
 - **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`. **Landed 2026-12-05**: slices 1 and 2 (resolver + `check-pack`; the `ledger` pack and the swap law) and slice 3 (`create --theme/--layout/--profile`). R9 is complete.
-- **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`).
+- **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`). **Landed 2026-12-05**: the apps menu styled once, the paper derived with `check-theme-boot`, the ownership list cleaned with `check-ownership`, and `check-docs-theme`. R10 is complete.
 
 ## 5. Gates and acceptance
 
@@ -148,6 +148,18 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
+
+### Round 13 — R10 slice 3: the ownership list, and the docs-theme gate (2026-12-05)
+
+T12's audit found more than the three hooks the PRD named: `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, `ConsentBanner.jsx`, `Email.jsx`, `Inline.jsx`, and `ShareButton.jsx` were all listed as site-owned and none of them existed. A dead entry is not inert: it reads as a promise that the site owns a hook the shell does not ship, and `update` carries a rule for a path nothing writes.
+
+Decision: drop, do not invent placeholders. A stub file with no behavior is a promise too, and the adopter who wants a consent bootstrap is better served by `head.html` saying "add your own" than by an empty `consent.js` that nothing imports. `web/head.html` now says exactly that. `check-ownership` makes the list self-cleaning: every explicit site-owned and shell-owned path must exist (prefixes name slots, so they are exempt, and a docs-only site is exempt from `web/`), so the next dead entry fails the battery instead of aging quietly.
+
+The second gate is `check-docs-theme`, the R10 item that was still open: it re-derives `docs/assets/docs-theme.css` from the pack (catching a generated file left behind by a swap, which `sync --check` also catches) and refuses a hand-copied hex palette in `docs/_layouts/default.html`, which `sync --check` cannot see because the layout is authored. Together the two close the "the docs lane re-copies the theme" risk from both sides.
+
+Tests: `tests/ownership.test.cjs` proves the live list is real, the retired hooks stay out, and a re-added dead entry bites; `tests/docs-theme.test.cjs` proves a drifted asset bites, a hex palette in the layout bites, and a docs-disabled site passes with nothing to paint.
+
+**R10 is complete.** The apps menu is styled once, the paper is derived, the ownership list is honest, and the docs lane is gated. The lane's remaining work is the R5-R7 primitives, which are parked where the dogfood has no surface to prove them.
 
 ### Round 12 — R10 slice 2: one paper, derived (2026-12-05)
 
