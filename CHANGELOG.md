@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-06
+
+The theme layer. 1.2.0 made the shell a host - a site type is a profile plus a theme - and this release gives the theme something to be: a pack that carries the whole design language, a set of primitives that read it, and a gate for each contract so a surface cannot drift back to a literal. The registry resolves packs by name, `create` stamps a site that owns its layer, the docs lane and the browser's first paint both derive from the same pack, and the ownership lists name only files the shell actually ships.
+
+An adopter upgrading from 1.2.x should run `coreforge update`, then `coreforge sync`: the generated surfaces now include `web/src/theme-paper.js` and `web/public/theme-boot.js`, and `web/index.html` loads the boot instead of carrying a paper map and a static `theme-color`. Pack directories are flat (`packs/public/<name>/`); a site stamped with the nested `packs/public/themes/<name>/` shape still resolves.
+
 ### Added: the theme layer's scale (R1)
 
 A theme is a design language, not a palette. The pack now carries the non-color scale the layout reads, so a swap changes rhythm as well as color.
@@ -68,6 +74,35 @@ It does not see stray text in the body - it audits metadata and structure. The l
 - `Icon.jsx` - one registry owns the path data and the a11y shape; `aria-hidden` unless the caller passes a `label`. `check-icons` refuses an unknown name and a raw `<svg>` with no a11y attribute.
 - The pack gained `--z-tooltip`, `--measure-tight`, and `--icon-sm|md|lg`; `check-theme-pack` caught the missing one on the first run, which is the gate doing its job.
 
+### Added: `check-tooltip`, and R6 is complete (theme layer R6)
+
+The tooltip primitive shipped with R6 but had no gate, so nothing stopped a later edit from turning it into a `title=` attribute. `check-tooltip` now holds the WCAG 1.4.13 contract: the trigger is described (never labelled), Escape dismisses, hover and focus both open it, the bubble stays in the DOM so `aria-describedby` resolves, the hidden state is CSS `visibility`/`opacity` rather than `display: none`, and no interactive element carries a native `title=`. The gate strips comments before reading the source, because its first version passed on the docblock sentence "Escape dismisses it" while the code no longer did.
+
+### Added: create selects the pack, the kit, and the profile (theme layer R9, slice 3)
+
+`coreforge create` now takes `--theme <pack>`, `--layout <kit>`, and `--profile <name>`. A pack the tree carries under `packs/public/themes/` is vendored into the new site's own slot, so the site owns its visual layer: a retune is a local edit, a rollback is a name change, and `update` never touches it. The run refuses before writing anything when a name does not resolve, and the refusal names every path it tried. `--profile` is checked against the route set the template actually ships, so `landing` and `content` stamp today and `docs`/`app` refuse with the gate's own reasons until the routes work lands. `tests/create-theme.test.cjs` proves it end to end: the vendored pack, the config, the generated `active.css` and `docs-theme.css`, `check-pack` passing on the newborn site, and all three refusals.
+
+### Added: a second pack, and the swap law (theme layer R9, slice 2)
+
+`packs/public/themes/ledger/` ships as the registry's first real pack: warm paper and graphite, a rust accent, and a compact rhythm (a tighter space ladder, smaller type steps, squarer radii, a 600px measure). It is the same token names as `default`, a different design language, which is what makes the scale worth carrying in the pack. `tests/theme-swap.test.cjs` pins the law: both packs declare the same token names, at least fifteen of the thirty-plus rhythm steps differ, the paper differs too, and a copy that drops `--space-7` (a token the layout reads) is refused. `check-pack` now validates every pack under `packs/public/themes/`, not only the one the site picked, so a broken shipped pack reds the battery even when nobody selected it.
+
+### Added: a pack name must resolve (theme layer R9, slice 1)
+
+`site.config.theme.pack` was a name nobody validated. A typo, a renamed pack, or a pack that was never shipped made `sync` skip its generated surfaces silently, so the site shipped with no `active.css` and every gate stayed green. `lib/theme-pack.mjs` now resolves a pack through three layers in order: the site's own `web/src/themes/<name>.css`, then `packs/public/themes/<name>/`, then an installed `node_modules/<name>/`. A pack directory may carry a `pack.json`, and the manifest is validated (schemaVersion 1, kebab name matching its directory, dotted semver, an entry inside the pack that exists). The new `check-pack` gate runs first in `theme:check` and refuses a name that resolves to nothing, naming every path it tried. `layout.kit` resolves against `packs/public/layouts/<name>/`, with `default` read as the shell's own layout the way petrol is the base scheme. `sync` still skips a missing pack, but it says so loudly now, and the gate is the refusal.
+
+### Changed: the paper is derived from the pack, and the boot with it (theme layer R10)
+
+The theme-color paper was spelled three times: `theme.js`'s `PAPER` map, the inline pre-paint in `web/index.html`, and a static `<meta name="theme-color">`. A pack swap moved the CSS and left the boot on the old paper, and the hand-written map had a real error (`jade` carried golden's paper, though the pack gives it the base one). `lib/theme-paper.mjs` now resolves the effective `--paper` per scheme and theme from the pack's cascade, and `sync` generates `web/src/theme-paper.js` (imported by the switches) and `web/public/theme-boot.js` (the synchronous pre-paint that owns the meta). `web/index.html` loads the boot and carries neither a map nor a static meta; `check-theme-boot` refuses both if they return, and refuses a drifted generated file.
+
+### Changed: the suite launcher's CSS lives once (theme layer R10)
+
+The apps menu was styled twice: tokenized in `web/src/styles.css` for the React Popover, and hand-copied into `docs/_includes/apps-menu.html`'s `<style>` block with hardcoded 10px, 14px, and 12.5px values that never followed a pack swap. The rules now live in `web/src/apps-menu.css`, imported by the web entry and projected by `sync` into `docs/assets/apps-menu.css`, which the include links. The docs shell (toggle, grid, pane) is scoped to `details.apps-menu`, so the web build ignores it, and every shared value is a token, so one pack swap retunes both surfaces.
+
+
+- **The eyestruct arm is wired into the stamped lanes (issue #35).** Eyestruct 1.0.0 froze the contract and ships `eyestruct gate` (browserless, read-only over `labs/.eyes/`, exit 1 on unexplained drift), so the one family arm the rig did not compose is no longer theater to wire. The dogfood battery (`test.yml`) and the stamped adopter battery (`templates/adopter/.github/workflows/test.yml`) now carry an ARM-GATED row (pinned `eyestruct@1.1.0`, gated on `labs/.eyes/manifest.yml` existing) that runs the gate - an unseeded site stays parked instead of fake-red. Canon stays CI-cut (eyestruct's own ratify lane); the push battery only refuses drift. `MANIFEST.md` gains the engine-pin row. Fixture: `tests/template.test.cjs`.
+- **The docs-deploy caller triggers on `site.config.js` (issue #49).** The docs identity (`docs/_config.yml`, `docs/freestruct.config.yml`) is DERIVED from `site.config.js`, so an identity-only edit is a real docs change - but the path filter named only `docs/**`, so a name/description/url edit never fired a rebuild unless the author also committed the regenerated files. The caller's `paths` now names `site.config.js` (and, in the dogfood, the sync entrypoint `lib/sync.mjs`). The stamped caller names ONLY `site.config.js` - an adopter syncs with the `coreforge sync` CLI, not a repo file - so `lib/template.mjs` gained a token that strips the dogfood sync path from the copy. Fixture: `tests/template.test.cjs`.
+- **The rename's in-repo half: living surfaces drop `flowforge` (issue #36).** The package/workflow/brand surfaces were already `coreforge`; what remained was prose and citation drift. `MANIFEST.md`'s title (`# flowforge MANIFEST` -> `# coreforge MANIFEST`) and its living-surface rows (`flowforge create` -> `coreforge create`; `flowforge-theme` -> `site-theme`; `flowforge-paint-scheme` -> `site-paint-scheme`) are corrected, and the `flowforge#NN` issue citations in `test.yml` / `check-birth-gate.cjs` / `lint-packs.cjs` / `adopt-icons.mjs` / `census.test.cjs` become `coreforge#NN`. Dated era rows (`labs/prd-flowforge.md`, the `2026-10-25 flowforge round` history) keep the old name by design - lawful era wording, never rewritten. The YARD half (railyard's `mounts/state.json` + the `railyard_ferry`) and the govstruct roster flip are cross-repo and tracked on railyard.
+
 ### Fixed: the page head was half-commented
 
 - `web/head.html`'s own comment spelled the closing head tag out. prestruct anchors its injected tags at the **first** `</head>` in the document, so the injection landed inside that comment; the injected block's own `<!-- Open Graph -->` then closed the outer comment early, the head closed at the literal tag inside it, and the comment's tail (`by vite.config.js. Site-owned: ... -->`) rendered as text at the top of every page. The `deploy-id` meta was swallowed, and the Open Graph block only survived because of that accidental closer - luck, not design. The comment now says "the closing head tag"; the baked pages carry real OG/JSON-LD again.
@@ -80,6 +115,22 @@ It does not see stray text in the body - it audits metadata and structure. The l
 - `lib/verify-release.cjs` polls the tarball download through the CDN's own lag window (bounded separately from the packument poll, `VERIFY_RELEASE_TARBALL_ATTEMPTS`, default 20) and, if it never arrives, fails by name with the remedy (re-run the verify job) instead of reporting an unreachable registry. The v1.2.0 cut hit exactly this: metadata served, tarball 404 for about seven minutes.
 - `check-release-lane` holds the shell's publish workflow and the stamped-site template's copy to one shape: publish packs the bytes it published and uploads them, release attaches that artifact with no registry poll, verify runs both ladders. It is the drift the v1.2.0 cut found, made mechanical.
 - `check-action-pins` now scans `templates/*/.github/workflows` as well as the shell's own (24 refs across 8 workflows).
+
+### Fixed: the pack root is flat, so `lint:packs` reads it (theme layer R10)
+
+`packs/public/themes/<name>/` broke `npm run lint:packs`: packstruct reads every child of `packs/public` as a pack, so the `themes/` wrapper failed as "pack.json missing" and CI went red on a gate the local battery does not run. The registry is now the family's flat shape, `packs/public/<name>/`, which is what poststruct, prestruct, and the rest ship; the nested path stays in the resolver as a fallback so a site stamped before the change still resolves. The resolver also stopped keeping a second copy of the search list: `resolveThemePack` now walks `packSearchPaths`, which is why the flat pack resolved in the gate but not in the refusal message.
+
+### Fixed: the ownership list named files the shell had stopped shipping (theme layer R10, T12)
+
+`lib/ownership.mjs` listed `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, and four components (`ConsentBanner`, `Email`, `Inline`, `ShareButton`) that the tree does not contain, so `update` carried rules for files nobody had and `web/head.html` promised hooks with no file behind them. The dead entries are gone, `head.html` now says to add those extras yourself, and `check-ownership` refuses any explicit site-owned or shell-owned path that does not exist (prefixes and docs-only trees excepted). `check-docs-theme` also landed: it re-derives `docs/assets/docs-theme.css` from the pack and refuses a hand-copied palette in the docs layout.
+
+
+- **The template `.gitignore` missed the in-tree Jekyll + pagefind products (issue #48).** `npm run docs` builds IN-TREE (unlike the issue #22 scratch-copy recipe), so Jekyll drops `docs/.jekyll-cache/` and `docs/.jekyll-metadata` beside the source and pagefind drops `docs/pagefind/`. The belt-and-suspenders block ignored only `docs/_site/`, so a local build showed up as untracked noise (gamestruct had to add all four lines by hand). The root `.gitignore` and the generated `templates/site/.gitignore` now carry them. Fixture: `tests/template.test.cjs`.
+- **The docs-preview recipe never named the `PermissionError` trap (issue #47).** A no-sudo sandbox with a ruby already on the box dies at `bundle install` with `Bundler::PermissionError` (Bundler defaulted its path to the SYSTEM gem dir even though a user gem dir was on `PATH`), and DEPLOY.md §5 walked only the fully-unpacked-ruby path. §5 now leads with the `bundle config set --local path 'vendor/bundle'` one-liner (naming the error it cures), with the full recipe kept for the no-ruby case.
+
+### Fixed: the tooltip ships the four placements its prop accepts (theme layer R6)
+
+`Tooltip` takes `placement` and `T6` names top/bottom/left/right, but `styles.css` only had `--top` and `--bottom`, so `<Tooltip placement="left">` fell back to the base style and rendered above the trigger. The two side placements exist now, and `check-tooltip` refuses a placement the prop accepts but the stylesheet does not ship.
 
 ## [1.2.0] - 2026-12-05
 
@@ -327,34 +378,7 @@ Google Search Console showed the family's properties under a breadcrumbs enhance
 
 ### Changed
 
-### Changed: the paper is derived from the pack, and the boot with it (theme layer R10)
-
-The theme-color paper was spelled three times: `theme.js`'s `PAPER` map, the inline pre-paint in `web/index.html`, and a static `<meta name="theme-color">`. A pack swap moved the CSS and left the boot on the old paper, and the hand-written map had a real error (`jade` carried golden's paper, though the pack gives it the base one). `lib/theme-paper.mjs` now resolves the effective `--paper` per scheme and theme from the pack's cascade, and `sync` generates `web/src/theme-paper.js` (imported by the switches) and `web/public/theme-boot.js` (the synchronous pre-paint that owns the meta). `web/index.html` loads the boot and carries neither a map nor a static meta; `check-theme-boot` refuses both if they return, and refuses a drifted generated file.
-
-
-### Changed: the suite launcher's CSS lives once (theme layer R10)
-
-The apps menu was styled twice: tokenized in `web/src/styles.css` for the React Popover, and hand-copied into `docs/_includes/apps-menu.html`'s `<style>` block with hardcoded 10px, 14px, and 12.5px values that never followed a pack swap. The rules now live in `web/src/apps-menu.css`, imported by the web entry and projected by `sync` into `docs/assets/apps-menu.css`, which the include links. The docs shell (toggle, grid, pane) is scoped to `details.apps-menu`, so the web build ignores it, and every shared value is a token, so one pack swap retunes both surfaces.
-
-
-- **The eyestruct arm is wired into the stamped lanes (issue #35).** Eyestruct 1.0.0 froze the contract and ships `eyestruct gate` (browserless, read-only over `labs/.eyes/`, exit 1 on unexplained drift), so the one family arm the rig did not compose is no longer theater to wire. The dogfood battery (`test.yml`) and the stamped adopter battery (`templates/adopter/.github/workflows/test.yml`) now carry an ARM-GATED row (pinned `eyestruct@1.1.0`, gated on `labs/.eyes/manifest.yml` existing) that runs the gate - an unseeded site stays parked instead of fake-red. Canon stays CI-cut (eyestruct's own ratify lane); the push battery only refuses drift. `MANIFEST.md` gains the engine-pin row. Fixture: `tests/template.test.cjs`.
-- **The docs-deploy caller triggers on `site.config.js` (issue #49).** The docs identity (`docs/_config.yml`, `docs/freestruct.config.yml`) is DERIVED from `site.config.js`, so an identity-only edit is a real docs change - but the path filter named only `docs/**`, so a name/description/url edit never fired a rebuild unless the author also committed the regenerated files. The caller's `paths` now names `site.config.js` (and, in the dogfood, the sync entrypoint `lib/sync.mjs`). The stamped caller names ONLY `site.config.js` - an adopter syncs with the `coreforge sync` CLI, not a repo file - so `lib/template.mjs` gained a token that strips the dogfood sync path from the copy. Fixture: `tests/template.test.cjs`.
-- **The rename's in-repo half: living surfaces drop `flowforge` (issue #36).** The package/workflow/brand surfaces were already `coreforge`; what remained was prose and citation drift. `MANIFEST.md`'s title (`# flowforge MANIFEST` -> `# coreforge MANIFEST`) and its living-surface rows (`flowforge create` -> `coreforge create`; `flowforge-theme` -> `site-theme`; `flowforge-paint-scheme` -> `site-paint-scheme`) are corrected, and the `flowforge#NN` issue citations in `test.yml` / `check-birth-gate.cjs` / `lint-packs.cjs` / `adopt-icons.mjs` / `census.test.cjs` become `coreforge#NN`. Dated era rows (`labs/prd-flowforge.md`, the `2026-10-25 flowforge round` history) keep the old name by design - lawful era wording, never rewritten. The YARD half (railyard's `mounts/state.json` + the `railyard_ferry`) and the govstruct roster flip are cross-repo and tracked on railyard.
-
 ### Fixed
-
-### Fixed: the pack root is flat, so `lint:packs` reads it (theme layer R10)
-
-`packs/public/themes/<name>/` broke `npm run lint:packs`: packstruct reads every child of `packs/public` as a pack, so the `themes/` wrapper failed as "pack.json missing" and CI went red on a gate the local battery does not run. The registry is now the family's flat shape, `packs/public/<name>/`, which is what poststruct, prestruct, and the rest ship; the nested path stays in the resolver as a fallback so a site stamped before the change still resolves. The resolver also stopped keeping a second copy of the search list: `resolveThemePack` now walks `packSearchPaths`, which is why the flat pack resolved in the gate but not in the refusal message.
-
-
-### Fixed: the ownership list named files the shell had stopped shipping (theme layer R10, T12)
-
-`lib/ownership.mjs` listed `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, and four components (`ConsentBanner`, `Email`, `Inline`, `ShareButton`) that the tree does not contain, so `update` carried rules for files nobody had and `web/head.html` promised hooks with no file behind them. The dead entries are gone, `head.html` now says to add those extras yourself, and `check-ownership` refuses any explicit site-owned or shell-owned path that does not exist (prefixes and docs-only trees excepted). `check-docs-theme` also landed: it re-derives `docs/assets/docs-theme.css` from the pack and refuses a hand-copied palette in the docs layout.
-
-
-- **The template `.gitignore` missed the in-tree Jekyll + pagefind products (issue #48).** `npm run docs` builds IN-TREE (unlike the issue #22 scratch-copy recipe), so Jekyll drops `docs/.jekyll-cache/` and `docs/.jekyll-metadata` beside the source and pagefind drops `docs/pagefind/`. The belt-and-suspenders block ignored only `docs/_site/`, so a local build showed up as untracked noise (gamestruct had to add all four lines by hand). The root `.gitignore` and the generated `templates/site/.gitignore` now carry them. Fixture: `tests/template.test.cjs`.
-- **The docs-preview recipe never named the `PermissionError` trap (issue #47).** A no-sudo sandbox with a ruby already on the box dies at `bundle install` with `Bundler::PermissionError` (Bundler defaulted its path to the SYSTEM gem dir even though a user gem dir was on `PATH`), and DEPLOY.md §5 walked only the fully-unpacked-ruby path. §5 now leads with the `bundle config set --local path 'vendor/bundle'` one-liner (naming the error it cures), with the full recipe kept for the no-ruby case.
 
 ### Changed
 
@@ -551,30 +575,6 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 - README / AGENTS / DEPLOY / MANIFEST / `labs/prd-flowforge.md` - the tool/site split recorded: the new layout, the `lib/` + `templates/` homes, the resolver rule, and the generated-template decision (PRD 9).
 
 ### Added
-
-### Fixed: the tooltip ships the four placements its prop accepts (theme layer R6)
-
-`Tooltip` takes `placement` and `T6` names top/bottom/left/right, but `styles.css` only had `--top` and `--bottom`, so `<Tooltip placement="left">` fell back to the base style and rendered above the trigger. The two side placements exist now, and `check-tooltip` refuses a placement the prop accepts but the stylesheet does not ship.
-
-### Added: `check-tooltip`, and R6 is complete (theme layer R6)
-
-The tooltip primitive shipped with R6 but had no gate, so nothing stopped a later edit from turning it into a `title=` attribute. `check-tooltip` now holds the WCAG 1.4.13 contract: the trigger is described (never labelled), Escape dismisses, hover and focus both open it, the bubble stays in the DOM so `aria-describedby` resolves, the hidden state is CSS `visibility`/`opacity` rather than `display: none`, and no interactive element carries a native `title=`. The gate strips comments before reading the source, because its first version passed on the docblock sentence "Escape dismisses it" while the code no longer did.
-
-
-### Added: create selects the pack, the kit, and the profile (theme layer R9, slice 3)
-
-`coreforge create` now takes `--theme <pack>`, `--layout <kit>`, and `--profile <name>`. A pack the tree carries under `packs/public/themes/` is vendored into the new site's own slot, so the site owns its visual layer: a retune is a local edit, a rollback is a name change, and `update` never touches it. The run refuses before writing anything when a name does not resolve, and the refusal names every path it tried. `--profile` is checked against the route set the template actually ships, so `landing` and `content` stamp today and `docs`/`app` refuse with the gate's own reasons until the routes work lands. `tests/create-theme.test.cjs` proves it end to end: the vendored pack, the config, the generated `active.css` and `docs-theme.css`, `check-pack` passing on the newborn site, and all three refusals.
-
-
-### Added: a second pack, and the swap law (theme layer R9, slice 2)
-
-`packs/public/themes/ledger/` ships as the registry's first real pack: warm paper and graphite, a rust accent, and a compact rhythm (a tighter space ladder, smaller type steps, squarer radii, a 600px measure). It is the same token names as `default`, a different design language, which is what makes the scale worth carrying in the pack. `tests/theme-swap.test.cjs` pins the law: both packs declare the same token names, at least fifteen of the thirty-plus rhythm steps differ, the paper differs too, and a copy that drops `--space-7` (a token the layout reads) is refused. `check-pack` now validates every pack under `packs/public/themes/`, not only the one the site picked, so a broken shipped pack reds the battery even when nobody selected it.
-
-
-### Added: a pack name must resolve (theme layer R9, slice 1)
-
-`site.config.theme.pack` was a name nobody validated. A typo, a renamed pack, or a pack that was never shipped made `sync` skip its generated surfaces silently, so the site shipped with no `active.css` and every gate stayed green. `lib/theme-pack.mjs` now resolves a pack through three layers in order: the site's own `web/src/themes/<name>.css`, then `packs/public/themes/<name>/`, then an installed `node_modules/<name>/`. A pack directory may carry a `pack.json`, and the manifest is validated (schemaVersion 1, kebab name matching its directory, dotted semver, an entry inside the pack that exists). The new `check-pack` gate runs first in `theme:check` and refuses a name that resolves to nothing, naming every path it tried. `layout.kit` resolves against `packs/public/layouts/<name>/`, with `default` read as the shell's own layout the way petrol is the base scheme. `sync` still skips a missing pack, but it says so loudly now, and the gate is the refusal.
-
 
 ### Added: the shipped audit arms the prose pack
 

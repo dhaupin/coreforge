@@ -1,3 +1,17 @@
+## 2026-12-06 - the 1.3.0 cut prep (theme layer)
+
+The theme lane closed R1-R10 and the cut is packed to ship once:
+
+- **R6 closed**: `check-tooltip` holds the WCAG 1.4.13 contract (described, dismissible, persistent, CSS-hidden) and refuses a native `title=` on a control. Its first version passed a fixture with no Escape handler because the docblock still said the word; the gate strips comments now.
+- **The tooltip ships four placements.** `placement="left"` silently rendered above the trigger because only top/bottom existed in CSS. `check-tooltip` now refuses a placement the prop accepts but the stylesheet does not ship.
+- **R5's park retired**: the Kit page is the surface the park was waiting for, so `Media.jsx`, the `.media`/`.fig` CSS, and `check-media` count as landed.
+- **The ownership list named seven files the shell had stopped shipping** (fonts.css, consent.js, lexicon.js, and four components). Dropped, not stubbed; `head.html` says to add those extras yourself; `check-ownership` refuses a dead entry.
+- **The pack root went flat** (`packs/public/<name>/`) because packstruct reads every child of `packs/public` as a pack and CI runs `lint:packs`. The move exposed a second copy of the search list in `resolveThemePack`; the resolver walks `packSearchPaths` now.
+- **The paper is derived** (`lib/theme-paper.mjs`): `sync` generates `web/src/theme-paper.js` and `web/public/theme-boot.js`, `index.html` carries neither a map nor a static meta, and `check-theme-boot` refuses both if they return. The hand-written map had shipped a real error (jade carried golden's paper).
+- **`npm run verify`** is the CI list in one command (test, check, docs, packs), because CI caught a gate the local battery never ran.
+
+Cut prep: 1.3.0 across `package.json`, `web/package.json`, `package-lock.json`, the README status line, the CHANGELOG fold, and `announcing-v1.3.0` with its index row staged. 283 tests.
+
 # labs/TASKS.md - the rolling work log
 
 One file, appended per landing/session, newest last, with receipts (files, gates, SHAs). The house law this file serves: **the log is the memory** - the next agent should never guess what happened. Conventions live in [../AGENTS.md](../AGENTS.md); versioned product changes also get a [CHANGELOG.md](../CHANGELOG.md) entry in the same commit.
