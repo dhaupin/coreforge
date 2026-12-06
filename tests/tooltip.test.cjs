@@ -61,6 +61,12 @@ test('a display:none hidden state bites', () => {
   assert.match(r.out, /display:none/)
 })
 
+test('a placement the prop accepts but the CSS does not ship bites', () => {
+  const r = run(tree({ [CSS]: (s) => s.replace(/\.tooltip__bubble--right \{[^}]*\}/, '') }))
+  assert.equal(r.code, 1)
+  assert.match(r.out, /no \.tooltip__bubble--right placement/)
+})
+
 test('a native title= on a control bites', () => {
   const r = run(tree({ 'web/src/pages/Kit.jsx': (s) => s.replace('<section className="section">', '<button title="native tooltip">x</button>\n<section className="section">') }))
   assert.equal(r.code, 1)

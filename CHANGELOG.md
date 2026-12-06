@@ -552,6 +552,10 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 
 ### Added
 
+### Fixed: the tooltip ships the four placements its prop accepts (theme layer R6)
+
+`Tooltip` takes `placement` and `T6` names top/bottom/left/right, but `styles.css` only had `--top` and `--bottom`, so `<Tooltip placement="left">` fell back to the base style and rendered above the trigger. The two side placements exist now, and `check-tooltip` refuses a placement the prop accepts but the stylesheet does not ship.
+
 ### Added: `check-tooltip`, and R6 is complete (theme layer R6)
 
 The tooltip primitive shipped with R6 but had no gate, so nothing stopped a later edit from turning it into a `title=` attribute. `check-tooltip` now holds the WCAG 1.4.13 contract: the trigger is described (never labelled), Escape dismisses, hover and focus both open it, the bubble stays in the DOM so `aria-describedby` resolves, the hidden state is CSS `visibility`/`opacity` rather than `display: none`, and no interactive element carries a native `title=`. The gate strips comments before reading the source, because its first version passed on the docblock sentence "Escape dismisses it" while the code no longer did.

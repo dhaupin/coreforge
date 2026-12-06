@@ -157,6 +157,8 @@ The first version of the gate passed on a fixture that had removed Escape, becau
 
 R5's park is retired rather than re-opened. It was parked on "the dogfood ships no video/audio/iframe", and that stopped being true when the Kit page landed: `Media.jsx` (AspectBox, Figure), the `.media`/`.fig` CSS, and `check-media` are all exercised there. The contract is the one the round asked for - a frame holds its shape before the bytes arrive, audio is width-bound, a figure carries its caption - so R5 is landed, not dormant. `check-media` stays as the guard.
 
+The round also caught a gap of its own: `Tooltip` accepts `placement` and T6 names four placements, but only `top` and `bottom` existed in CSS, so `placement="left"` silently rendered above the trigger. Both side placements landed, and the gate now refuses a placement the prop accepts but the stylesheet does not ship - the same "declared but not shipped" class as the dead ownership entries.
+
 **Theme lane status:** R1-R10 landed. What remains in the PRD is T13's second half (axe-core and look-diff, which belong to the eyestruct/crashtest lane, not this one).
 
 ### Round 14 — R10 slice 4: the pack root goes flat (2026-12-05)
