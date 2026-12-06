@@ -99,8 +99,8 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - **R2** forms: the field system + `check-forms`.
 - **R3** loading/empty: spinner/skeleton/progress + `check-feedback`.
 - **R4** overlays: dialog/toast/popover + focus trap/return + `check-overlays`; migrate the drawer/apps menu.
-- **R5** media: video/audio/iframe/aspect-ratio/figure + `check-media`.
-- **R6** tooltip + icons: the tooltip primitive + the icon registry + `check-tooltip`/`check-icons`.
+- **R5** media: video/audio/iframe/aspect-ratio/figure + `check-media`. **Landed 2026-12-05** (the Kit page is its surface).
+- **R6** tooltip + icons: the tooltip primitive + the icon registry + `check-tooltip`/`check-icons`. **Landed 2026-12-05**: `check-tooltip` closes the round.
 - **R7** a11y/utility: skip link, `.sr-only`, reduced-motion, contrast/forced-colors, print, logical props + `check-a11y`.
 - **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`). **Decided 2026-12-05** - generated `docs/assets/docs-theme.css` from the pack; see Round 6.
 
@@ -148,6 +148,16 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
+
+### Round 15 — R6 lands, and R5's park is retired (2026-12-05)
+
+R6 was half-shipped: `Tooltip.jsx`, the icon registry, `check-icons`, and a Kit surface existed, but nothing gated the tooltip itself. `check-tooltip` closes it against WCAG 1.4.13 - described not labelled, Escape dismisses, hover and focus both open, the bubble stays in the DOM, the hidden state is `visibility`/`opacity` and not `display: none`, and no interactive element carries a native `title=`.
+
+The first version of the gate passed on a fixture that had removed Escape, because it matched the word in the file's docblock. The gate now strips comments before reading source, and the fixture proves it. That is the same class of bug as the hand-copied paper: a check that reads prose is not a check.
+
+R5's park is retired rather than re-opened. It was parked on "the dogfood ships no video/audio/iframe", and that stopped being true when the Kit page landed: `Media.jsx` (AspectBox, Figure), the `.media`/`.fig` CSS, and `check-media` are all exercised there. The contract is the one the round asked for - a frame holds its shape before the bytes arrive, audio is width-bound, a figure carries its caption - so R5 is landed, not dormant. `check-media` stays as the guard.
+
+**Theme lane status:** R1-R10 landed. What remains in the PRD is T13's second half (axe-core and look-diff, which belong to the eyestruct/crashtest lane, not this one).
 
 ### Round 14 — R10 slice 4: the pack root goes flat (2026-12-05)
 
