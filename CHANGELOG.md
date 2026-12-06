@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the dogfood's og card and two short descriptions (post-1.3.0 dogfood)
+
+Building the dogfood with prestruct 1.6.0 reported six warnings and no failures: every baked page was missing `og:image:width/height/alt`, and the terms and privacy descriptions sat below the 70-character floor. `web/ssr.config.js` now passes the object form (`url`, `type`, `width`, `height`, `alt`) so prestruct emits the companions, and the two descriptions say what the pages actually do. The audit is at zero warnings, and the baked HTML carries all five og tags.
+
 ## [1.3.0] - 2026-12-06
 
 The theme layer. 1.2.0 made the shell a host - a site type is a profile plus a theme - and this release gives the theme something to be: a pack that carries the whole design language, a set of primitives that read it, and a gate for each contract so a surface cannot drift back to a literal. The registry resolves packs by name, `create` stamps a site that owns its layer, the docs lane and the browser's first paint both derive from the same pack, and the ownership lists name only files the shell actually ships.

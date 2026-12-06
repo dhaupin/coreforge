@@ -147,7 +147,7 @@ export default {
       changefreq: 'yearly',
       meta: {
         title: 'Terms | __NAME__',
-        description: 'Terms of use for the __NAME__ shell and this site.',
+        description: 'Terms of use for the __NAME__ shell and this site: what you may build with it, and the warranty it does not carry.',
       },
     },
     {
@@ -156,7 +156,7 @@ export default {
       changefreq: 'yearly',
       meta: {
         title: 'Privacy | __NAME__',
-        description: 'What this site collects: nothing hidden, no tracking states to find.',
+        description: 'What this site collects: nothing hidden, no tracking states to find, and no third-party script reading your page.',
       },
     },
   ],

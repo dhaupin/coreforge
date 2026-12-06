@@ -168,7 +168,7 @@ export default {
       changefreq: 'yearly',
       meta: {
         title: 'Terms | coreforge',
-        description: 'Terms of use for the coreforge shell and this site.',
+        description: 'Terms of use for the coreforge shell and this site: what you may build with it, and the warranty it does not carry.',
       },
     },
     {
@@ -177,7 +177,7 @@ export default {
       changefreq: 'yearly',
       meta: {
         title: 'Privacy | coreforge',
-        description: 'What this site collects: nothing hidden, no tracking states to find.',
+        description: 'What this site collects: nothing hidden, no tracking states to find, and no third-party script reading your page.',
       },
     },
   ],
