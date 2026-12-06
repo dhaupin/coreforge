@@ -78,8 +78,8 @@ test('check-theme-boot refuses a drifted boot file', () => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
     fs.copyFileSync(path.join(REPO, rel), path.join(dir, rel))
   }
-  fs.mkdirSync(path.join(dir, 'packs/public/themes'), { recursive: true })
-  fs.cpSync(path.join(REPO, 'packs/public/themes/ledger'), path.join(dir, 'packs/public/themes/ledger'), { recursive: true })
+  fs.mkdirSync(path.join(dir, 'packs/public'), { recursive: true })
+  fs.cpSync(path.join(REPO, 'packs/public/ledger'), path.join(dir, 'packs/public/ledger'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'site.config.js'),
     read('site.config.js').replace(/pack: 'default'/, "pack: 'ledger'"))
   const run = () => {

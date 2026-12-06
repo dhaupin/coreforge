@@ -71,7 +71,7 @@ create answers (flags or <dir>/site.json):
     "version": "0.1.0" }
 
 create also selects the site-owned layers, and vendors a pack the site keeps:
-  --theme <pack>     a pack that resolves (packs/public/themes/<name>/ is copied in)
+  --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
   --layout <kit>     a layout kit under packs/public/layouts/<name>/
   --profile <name>   landing | content | docs | app (checked against the stamped routes)
 `
@@ -283,9 +283,9 @@ function create(root) {
   }
   const vendored = []
   if (pack.kind === 'pack') {
-    const into = join(root, 'packs', 'public', 'themes', themeName)
+    const into = join(root, 'packs', 'public', themeName)
     const files = copyTree(pack.dir, into)
-    vendored.push(`packs/public/themes/${themeName}/ (${files.length} file(s))`)
+    vendored.push(`packs/public/${themeName}/ (${files.length} file(s))`)
   }
   if (kitDir) {
     const into = join(root, 'packs', 'public', 'layouts', layoutKit)

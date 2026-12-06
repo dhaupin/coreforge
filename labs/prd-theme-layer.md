@@ -149,6 +149,16 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
 
+### Round 14 — R10 slice 4: the pack root goes flat (2026-12-05)
+
+CI caught what the local battery could not: `npm run lint:packs` runs packstruct over `packs/public`, and packstruct reads every child as a pack. The `themes/` wrapper from R9 had no `pack.json`, so the gate failed with "pack.json missing" while `npm run check` stayed green - the two batteries do not share that gate.
+
+The family convention settles it: poststruct and prestruct ship `packs/public/<name>/` flat, so `themes/` was coreforge inventing a namespace. `ledger` moved to `packs/public/ledger/`, `create --theme` vendors flat, `check-pack` scans `packs/public/*` for a `pack.json` (plus the nested `themes/*` as a fallback), and the resolver keeps the nested path last-but-one so a site stamped before this change still resolves.
+
+The move exposed a second copy: `resolveThemePack` carried its own hardcoded list (`themes/`, then npm) while `packSearchPaths` carried the one the refusal message prints. That is why the flat pack resolved in one place and not the other. The resolver now walks `packSearchPaths`, so the two cannot disagree again.
+
+**R10 is complete**, and this is the lesson worth keeping: a gate that only CI runs is a gate the local battery lies about.
+
 ### Round 13 — R10 slice 3: the ownership list, and the docs-theme gate (2026-12-05)
 
 T12's audit found more than the three hooks the PRD named: `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, `ConsentBanner.jsx`, `Email.jsx`, `Inline.jsx`, and `ShareButton.jsx` were all listed as site-owned and none of them existed. A dead entry is not inert: it reads as a promise that the site owns a hook the shell does not ship, and `update` carries a rule for a path nothing writes.

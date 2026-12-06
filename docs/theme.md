@@ -60,13 +60,13 @@ Change the pack (`web/src/themes/default.css` and its schemes), then run the bat
 
 ## The packs that ship
 
-Two packs ship today. `default` is the sea-ink theme the family uses, carried as the site's own `web/src/themes/default.css`. `ledger` is a print-derived theme under `packs/public/themes/ledger/`: warm paper and graphite, a rust accent, and a compact rhythm. Pick one with `theme.pack` in `site.config.js`; `check-pack` validates the name, the manifest, and every shipped pack, and `tests/theme-swap.test.cjs` proves a swap changes rhythm as well as color.
+Two packs ship today. `default` is the sea-ink theme the family uses, carried as the site's own `web/src/themes/default.css`. `ledger` is a print-derived theme under `packs/public/ledger/`: warm paper and graphite, a rust accent, and a compact rhythm. Pick one with `theme.pack` in `site.config.js`; `check-pack` validates the name, the manifest, and every shipped pack, and `tests/theme-swap.test.cjs` proves a swap changes rhythm as well as color.
 
-In a stamped site, `packs/public/themes/` is the site's own slot: the template ships it empty, and the pack you pick is a file the site owns, so a retune is a local edit and a rollback is a name change. To add a pack, create `packs/public/themes/<name>/` with a `pack.json` (`schemaVersion: 1`, `name` matching the directory, `version`, `entry`) and the CSS it names. The pack must declare every color token and every scale token the layout reads, and each of its four schemes needs both halves; `node lib/gates/check-theme-pack.cjs --pack <name>` tells you what is missing.
+In a stamped site, `packs/public/` is the site's own slot: the template ships it empty, and the pack you pick is a file the site owns, so a retune is a local edit and a rollback is a name change. To add a pack, create `packs/public/<name>/` with a `pack.json` (`schemaVersion: 1`, `name` matching the directory, `version`, `entry`) and the CSS it names. The pack must declare every color token and every scale token the layout reads, and each of its four schemes needs both halves; `node lib/gates/check-theme-pack.cjs --pack <name>` tells you what is missing.
 
 ## Picking a pack when you stamp
 
-`coreforge create <dir> --theme ledger` vendors the chosen pack into the site's own `packs/public/themes/ledger/` and writes `theme.pack: 'ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The same run accepts `--layout <kit>` (a directory under `packs/public/layouts/`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
+`coreforge create <dir> --theme ledger` vendors the chosen pack into the site's own `packs/public/ledger/` and writes `theme.pack: 'ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The same run accepts `--layout <kit>` (a directory under `packs/public/layouts/`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
 
 ## The paper, and the boot that paints it
 

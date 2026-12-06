@@ -343,6 +343,11 @@ The apps menu was styled twice: tokenized in `web/src/styles.css` for the React 
 
 ### Fixed
 
+### Fixed: the pack root is flat, so `lint:packs` reads it (theme layer R10)
+
+`packs/public/themes/<name>/` broke `npm run lint:packs`: packstruct reads every child of `packs/public` as a pack, so the `themes/` wrapper failed as "pack.json missing" and CI went red on a gate the local battery does not run. The registry is now the family's flat shape, `packs/public/<name>/`, which is what poststruct, prestruct, and the rest ship; the nested path stays in the resolver as a fallback so a site stamped before the change still resolves. The resolver also stopped keeping a second copy of the search list: `resolveThemePack` now walks `packSearchPaths`, which is why the flat pack resolved in the gate but not in the refusal message.
+
+
 ### Fixed: the ownership list named files the shell had stopped shipping (theme layer R10, T12)
 
 `lib/ownership.mjs` listed `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, and four components (`ConsentBanner`, `Email`, `Inline`, `ShareButton`) that the tree does not contain, so `update` carried rules for files nobody had and `web/head.html` promised hooks with no file behind them. The dead entries are gone, `head.html` now says to add those extras yourself, and `check-ownership` refuses any explicit site-owned or shell-owned path that does not exist (prefixes and docs-only trees excepted). `check-docs-theme` also landed: it re-derives `docs/assets/docs-theme.css` from the pack and refuses a hand-copied palette in the docs layout.

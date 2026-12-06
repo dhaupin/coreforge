@@ -1,6 +1,6 @@
 // The pack contract is a design language, not a palette (theme layer R9).
 //
-// `packs/public/themes/ledger` ships as the second pack, and the law it proves
+// `packs/public/ledger` ships as the second pack, and the law it proves
 // is the PRD's acceptance line: a swap changes rhythm (space, type, radius,
 // measure) as well as color, while keeping the token NAMES the shell reads. If
 // a pack could only recolor, the scale would not belong in the pack.
@@ -71,9 +71,9 @@ test('ledger passes the theme pack law, scale covered', () => {
 test('a pack that drops a scale token the layout reads is refused', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-swap-'))
   try {
-    const css = fs.readFileSync(path.join(REPO, 'packs', 'public', 'themes', 'ledger', 'theme.css'), 'utf8')
-    fs.mkdirSync(path.join(dir, 'packs', 'public', 'themes', 'thin'), { recursive: true })
-    fs.writeFileSync(path.join(dir, 'packs', 'public', 'themes', 'thin', 'theme.css'), css.replace(/--space-7:[^;]+;/, ''))
+    const css = fs.readFileSync(path.join(REPO, 'packs', 'public', 'ledger', 'theme.css'), 'utf8')
+    fs.mkdirSync(path.join(dir, 'packs', 'public', 'thin'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'packs', 'public', 'thin', 'theme.css'), css.replace(/--space-7:[^;]+;/, ''))
     fs.mkdirSync(path.join(dir, 'web'), { recursive: true })
     fs.symlinkSync(path.join(REPO, 'web', 'src'), path.join(dir, 'web', 'src'), 'dir')
     const r = runGate(['--root', dir, '--pack', 'thin'])
