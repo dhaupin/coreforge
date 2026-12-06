@@ -1,0 +1,74 @@
+/* ledger - a print-derived theme pack (theme layer R9).
+   The same token NAMES as default.css, a different design language: warm paper
+   and graphite, a rust accent, and a compact rhythm. A site picks it with
+   theme.pack: 'ledger' and gets new spacing, type, and radii as well as new
+   color, which is the point of the scale living in the pack.
+
+   Base tokens ARE the petrol scheme, the family default: petrol carries no
+   [data-scheme] block. The other three presets override only the accent trio,
+   because a print theme's cast should not drift per preset. */
+
+:root {
+  --paper: #141310;
+  --surface: #1a1815;
+  --raised: #232019;
+  --ink: #eae5db;
+  --ink-soft: #9d968a;
+  --accent: #d0763f;
+  --accent-deep: #b25f2c;
+  --moss: #5c9a63;
+  --err: #cc5a4a;
+  --line: #2a2620;
+  --code-bg: #100f0c;
+  --nav-bg: rgba(20, 19, 16, 0.88);
+  --accent-contrast: #141310;
+
+  /* the compact rhythm: one step tighter than the default ladder */
+  --space-1: 1px; --space-2: 2px; --space-3: 3px; --space-4: 4px; --space-5: 5px; --space-6: 6px; --space-7: 7px; --space-8: 8px; --space-9: 9px;
+  --space-10: 10px; --space-11: 12px; --space-12: 14px; --space-13: 15px; --space-14: 16px; --space-15: 18px; --space-16: 20px; --space-17: 22px; --space-18: 24px;
+  --space-19: 26px; --space-20: 30px; --space-21: 32px; --space-22: 34px; --space-23: 38px; --space-24: 42px; --space-25: 50px; --space-26: 54px; --space-27: 64px;
+
+  --radius-1: 0; --radius-2: 2px; --radius-3: 3px; --radius-4: 4px;
+  --radius-5: 6px; --radius-6: 8px; --radius-7: 10px; --radius-8: 999px;
+
+  --text-1: 8px; --text-2: 9px; --text-3: 9.5px; --text-4: 10px; --text-5: 10.5px; --text-6: 11px; --text-7: 11.5px;
+  --text-8: 12px; --text-9: 12.5px; --text-10: 13px; --text-11: 14px; --text-12: 15px; --text-13: 16px; --text-14: 17px;
+  --text-15: 20px; --text-16: 22px; --text-17: 24px; --text-18: 27px; --text-19: 29px; --text-20: 42px;
+
+  --leading-tight: 1.1; --leading-snug: 1.18; --leading-normal: 1.45;
+  --leading-relaxed: 1.55; --leading-loose: 1.65;
+
+  --z-sticky: 10; --z-overlay: 40; --z-modal: 50; --z-tooltip: 60;
+  --dur-fast: 0.2s; --dur-base: 0.24s;
+  --ease-out: ease;
+
+  --measure: 600px; --measure-tight: 230px;
+  --icon-sm: 15px; --icon-md: 19px; --icon-lg: 26px;
+  --shadow-1: 0 14px 36px rgba(0, 0, 0, 0.42);
+  --scrim: rgba(8, 7, 5, 0.64);
+}
+
+html[data-theme="light"] {
+  --paper: #f8f5ef;
+  --surface: #fffdf8;
+  --raised: #efe9dd;
+  --ink: #1c1914;
+  --ink-soft: #6d6559;
+  --accent: #a2532a;
+  --accent-deep: #84411f;
+  --moss: #2f7a45;
+  --err: #a63d31;
+  --line: #ded6c7;
+  --code-bg: #f0eade;
+  --nav-bg: rgba(248, 245, 239, 0.88);
+  --accent-contrast: #fffdf8;
+}
+
+html[data-scheme="golden"] { --accent: #e0a44e; --accent-deep: #c88a34; --accent-contrast: #1a1408; }
+html[data-scheme="golden"][data-theme="light"] { --accent: #8a5a10; --accent-deep: #734a0d; --accent-contrast: #fffdf8; }
+
+html[data-scheme="jade"] { --accent: #4fae7a; --accent-deep: #3d9264; --accent-contrast: #0f1410; }
+html[data-scheme="jade"][data-theme="light"] { --accent: #2b7a52; --accent-deep: #226343; --accent-contrast: #fffdf8; }
+
+html[data-scheme="bestiary"] { --accent: #c96f5a; --accent-deep: #ad5a47; --accent-contrast: #150e0c; }
+html[data-scheme="bestiary"][data-theme="light"] { --accent: #96452f; --accent-deep: #7c3825; --accent-contrast: #fffdf8; }

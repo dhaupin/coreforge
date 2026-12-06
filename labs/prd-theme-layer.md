@@ -104,7 +104,7 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - **R7** a11y/utility: skip link, `.sr-only`, reduced-motion, contrast/forced-colors, print, logical props + `check-a11y`.
 - **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`). **Decided 2026-12-05** - generated `docs/assets/docs-theme.css` from the pack; see Round 6.
 
-- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`. **Slice 1 landed 2026-12-05** (resolver + `check-pack`); slice 2 (a second pack with a different scale) and slice 3 (`create` flags) remain.
+- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`. **Slices 1 and 2 landed 2026-12-05** (resolver + `check-pack`; the `ledger` pack and the swap law); slice 3 (`create --theme/--layout/--profile`) remains.
 - **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`).
 
 ## 5. Gates and acceptance
@@ -148,6 +148,16 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
+
+### Round 9 — R9 slice 2: a second pack proves the swap (2026-12-05)
+
+`packs/public/themes/ledger/` is the registry's first real pack, and its job is to prove the acceptance line the PRD wrote in section 5: a theme swap changes color AND rhythm. Ledger is print-derived: warm paper and graphite with a rust accent, a compact space ladder (one step tighter than default at most indices), smaller type steps, squarer radii (0/2/3/4 instead of 2/4/5/6), a 600px measure, and shorter durations. The four scheme presets stay (petrol is the base, the other three override only the accent trio), because a print theme's cast should not drift per preset.
+
+`tests/theme-swap.test.cjs` is the teeth: the token name sets must be equal (a swap keeps the contract), at least fifteen of the thirty-plus rhythm steps must differ (the pack retunes the rhythm, not only the paint), the paper must differ, ledger must pass `check-theme-pack --pack ledger` with scale coverage, and a copy that drops `--space-7`, a token the layout reads, must be refused. The last case is the one that keeps the gate honest: the token is only load-bearing because the layout uses it.
+
+`check-pack` grew a registry pass: every directory under `packs/public/themes/` is validated (manifest plus `check-theme-pack`), so a broken shipped pack reds the battery even when the site has not selected it. That is the difference between a registry and a folder.
+
+**Next in R9:** slice 3, `create --theme/--layout/--profile`. The resolver, the manifest, and a second pack are in place, so the flags write a name that already has somewhere to resolve.
 
 ### Round 8 — R9 slice 1: the resolver and check-pack (2026-12-05)
 

@@ -532,6 +532,11 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 
 ### Added
 
+### Added: a second pack, and the swap law (theme layer R9, slice 2)
+
+`packs/public/themes/ledger/` ships as the registry's first real pack: warm paper and graphite, a rust accent, and a compact rhythm (a tighter space ladder, smaller type steps, squarer radii, a 600px measure). It is the same token names as `default`, a different design language, which is what makes the scale worth carrying in the pack. `tests/theme-swap.test.cjs` pins the law: both packs declare the same token names, at least fifteen of the thirty-plus rhythm steps differ, the paper differs too, and a copy that drops `--space-7` (a token the layout reads) is refused. `check-pack` now validates every pack under `packs/public/themes/`, not only the one the site picked, so a broken shipped pack reds the battery even when nobody selected it.
+
+
 ### Added: a pack name must resolve (theme layer R9, slice 1)
 
 `site.config.theme.pack` was a name nobody validated. A typo, a renamed pack, or a pack that was never shipped made `sync` skip its generated surfaces silently, so the site shipped with no `active.css` and every gate stayed green. `lib/theme-pack.mjs` now resolves a pack through three layers in order: the site's own `web/src/themes/<name>.css`, then `packs/public/themes/<name>/`, then an installed `node_modules/<name>/`. A pack directory may carry a `pack.json`, and the manifest is validated (schemaVersion 1, kebab name matching its directory, dotted semver, an entry inside the pack that exists). The new `check-pack` gate runs first in `theme:check` and refuses a name that resolves to nothing, naming every path it tried. `layout.kit` resolves against `packs/public/layouts/<name>/`, with `default` read as the shell's own layout the way petrol is the base scheme. `sync` still skips a missing pack, but it says so loudly now, and the gate is the refusal.

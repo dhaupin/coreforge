@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "ledger",
+  "version": "1.0.0",
+  "description": "A print-derived theme: warm paper and graphite with a rust accent, and a compact rhythm (tighter space ladder, smaller type steps, squarer radii, a 600px measure). It proves the pack contract is a design language and not a palette: the same token names, a different rhythm.",
+  "entry": "theme.css",
+  "implements": "packstruct@1"
+}
