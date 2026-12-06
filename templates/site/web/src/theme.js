@@ -1,9 +1,10 @@
 /**
  * src/theme.js
  * The two theme axes as data (issue #20): light/dark and the paint scheme.
- * Shared by ThemeSwitch + SchemeSwitch and mirrored by index.html's pre-paint
- * bootstrap and the docs layout - keep the key names and the paper map in
- * sync with all three (the no-flash bootstrap reads the same keys).
+ * Shared by ThemeSwitch + SchemeSwitch. The paper map is GENERATED from the
+ * theme pack (theme-paper.js), and so is the pre-paint boot that reads the
+ * same localStorage keys (web/public/theme-boot.js): there is nothing to keep
+ * in sync by hand.
  */
 
 import site from './site.js'
@@ -21,12 +22,9 @@ export const DEFAULT_MODE = site.theme.defaultMode || 'light'
 
 // Each scheme's paper value per half - the one place a scheme touches the
 // browser chrome (the theme-color meta / mobile URL bar).
-const PAPER = {
-  petrol: { dark: '#0a1113', light: '#edf3f2' },
-  golden: { dark: '#121011', light: '#f6f1e7' },
-  jade:   { dark: '#121011', light: '#f6f1e7' },
-  bestiary: { dark: '#12100e', light: '#f4efe6' },
-}
+// The paper map is GENERATED from the pack (web/src/theme-paper.js) so a pack
+// swap moves the switches with the CSS.
+import { PAPER } from './theme-paper.js'
 
 export function paperFor(name, light) {
   return (PAPER[name] || PAPER.petrol)[light ? 'light' : 'dark']

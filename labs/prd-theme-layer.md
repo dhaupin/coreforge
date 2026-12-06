@@ -149,6 +149,16 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
 
+### Round 12 — R10 slice 2: one paper, derived (2026-12-05)
+
+T11's audit was worse than duplication: the hand-written `PAPER` map was wrong. `theme.js` gave `jade` the golden paper (`#121011`/`#f6f1e7`), but the pack's jade block overrides no `--paper`, so the cascade paints the base one (`#0a1113`/`#edf3f2`). Nothing could catch that, because the map was a copy and the copy was the only record.
+
+`lib/theme-paper.mjs` resolves the effective `--paper` per scheme and per theme by walking the pack's blocks in document order, treating a block with no `[data-scheme]` as the base that applies to every scheme. `sync` generates two surfaces: `web/src/theme-paper.js`, the module the switches import, and `web/public/theme-boot.js`, a synchronous pre-paint script that applies the persisted theme and scheme and creates-or-updates the `theme-color` meta. The static meta and the inline map are gone from `index.html`, which now loads the boot; `check-theme-boot` re-derives both files, refuses drift, and refuses the two retired shapes if they come back.
+
+The ledger pack derives its own warm paper (`#141310` dark, `#f8f5ef` light), so a swap now moves the first frame and the meta along with the CSS. `tests/theme-boot.test.cjs` pins the cascade, the live derivation, the two absences in `index.html`, the import, the ledger values, and the gate's refusal of a drifted file and a returning static meta.
+
+**Remaining in R10:** the ownership list matching what the template ships, and the docs-lane generation beyond the token projection.
+
 ### Round 11 — R10 slice 1: the apps menu styled once (2026-12-05)
 
 The audit found the drift T10 predicted, and worse than duplication: the docs copy was pre-tokenization. `web/src/styles.css` styled `.apps-menu__link` with `var(--space-9) var(--space-10)`, `var(--radius-5)`, `var(--text-10)`; `docs/_includes/apps-menu.html` styled the same classes with `10px 12px`, `8px`, `14px`, `12.5px`. So the docs menu did not follow a pack swap at all, which means the ledger pack would have shipped a web surface with one rhythm and a docs surface with another.

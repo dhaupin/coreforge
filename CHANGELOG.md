@@ -327,6 +327,11 @@ Google Search Console showed the family's properties under a breadcrumbs enhance
 
 ### Changed
 
+### Changed: the paper is derived from the pack, and the boot with it (theme layer R10)
+
+The theme-color paper was spelled three times: `theme.js`'s `PAPER` map, the inline pre-paint in `web/index.html`, and a static `<meta name="theme-color">`. A pack swap moved the CSS and left the boot on the old paper, and the hand-written map had a real error (`jade` carried golden's paper, though the pack gives it the base one). `lib/theme-paper.mjs` now resolves the effective `--paper` per scheme and theme from the pack's cascade, and `sync` generates `web/src/theme-paper.js` (imported by the switches) and `web/public/theme-boot.js` (the synchronous pre-paint that owns the meta). `web/index.html` loads the boot and carries neither a map nor a static meta; `check-theme-boot` refuses both if they return, and refuses a drifted generated file.
+
+
 ### Changed: the suite launcher's CSS lives once (theme layer R10)
 
 The apps menu was styled twice: tokenized in `web/src/styles.css` for the React Popover, and hand-copied into `docs/_includes/apps-menu.html`'s `<style>` block with hardcoded 10px, 14px, and 12.5px values that never followed a pack swap. The rules now live in `web/src/apps-menu.css`, imported by the web entry and projected by `sync` into `docs/assets/apps-menu.css`, which the include links. The docs shell (toggle, grid, pane) is scoped to `details.apps-menu`, so the web build ignores it, and every shared value is a token, so one pack swap retunes both surfaces.

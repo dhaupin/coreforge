@@ -260,10 +260,11 @@ test('the theme fill tokens resolve from the site config', async () => {
   assert.equal(out, 'k2 k1 jade dark')
 })
 
-test('the template carries the theme fill tokens', () => {
+test('the template loads the generated boot instead of carrying the theme tokens', () => {
   const html = fs.readFileSync(path.join(OUT, 'web/index.html'), 'utf8')
+  assert.match(html, /theme-boot\.js/)
   for (const tok of ['__SCHEME_KEY__', '__THEME_KEY__', '__DEFAULT_SCHEME__', '__DEFAULT_MODE__']) {
-    assert.match(html, new RegExp(tok))
+    assert.doesNotMatch(html, new RegExp(tok))
   }
   const cfg = fs.readFileSync(path.join(OUT, 'site.config.js'), 'utf8')
   assert.match(cfg, /__SCHEME_KEY__/)

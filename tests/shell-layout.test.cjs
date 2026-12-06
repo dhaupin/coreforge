@@ -74,10 +74,10 @@ test('the web styles keep the launcher left of the burger', () => {
   }
 })
 
-test('the template web bootstrap carries the theme fill tokens', () => {
+test('the template web bootstrap is the generated boot, not an inline token map', () => {
   const tpl = fs.readFileSync('templates/site/web/index.html', 'utf8')
-  for (const tok of ['__SCHEME_KEY__', '__THEME_KEY__', '__DEFAULT_SCHEME__', '__DEFAULT_MODE__']) {
-    assert.match(tpl, new RegExp(tok))
-  }
+  assert.match(tpl, /theme-boot\.js/)
+  assert.doesNotMatch(tpl, /var\s+paper\s*=\s*\{/, 'the paper map is generated per site by sync')
+  assert.doesNotMatch(tpl, /__SCHEME_KEY__|__THEME_KEY__/, 'the boot carries the real keys, generated')
 })
 
