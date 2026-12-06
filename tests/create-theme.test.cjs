@@ -1,0 +1,78 @@
+// `create --theme/--layout/--profile` (theme layer R9, slice 3).
+//
+// The flags are only worth having if the site they stamp is born consistent:
+// the chosen pack is vendored into the site's own slot, the config names it,
+// the generated surfaces carry it, and the battery passes before the first
+// edit. The refusals matter as much: a name that resolves to nothing must fail
+// before a file is written, not on the adopter's first `npm run check`.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { execFileSync } = require('node:child_process')
+
+const REPO = path.join(__dirname, '..')
+const CLI = path.join(REPO, 'bin', 'coreforge.mjs')
+const dirs = []
+const tmp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-create-')); dirs.push(d); return d }
+test.after(() => { for (const d of dirs) fs.rmSync(d, { recursive: true, force: true }) })
+
+const answers = ['--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme']
+function create(extra = []) {
+  const dir = path.join(tmp(), 'site')
+  try {
+    const out = execFileSync(process.execPath, [CLI, 'create', dir, ...answers, ...extra], { cwd: REPO, encoding: 'utf8' })
+    return { dir, code: 0, out }
+  } catch (e) {
+    return { dir, code: e.status ?? 1, out: (e.stdout || '') + (e.stderr || '') }
+  }
+}
+const cfg = (dir) => fs.readFileSync(path.join(dir, 'site.config.js'), 'utf8')
+
+test('create --theme ledger vendors the pack and the site is born consistent', () => {
+  const r = create(['--theme', 'ledger'])
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /create: vendored packs\/public\/themes\/ledger\/ \(2 file\(s\)\)/)
+  assert.ok(fs.existsSync(path.join(r.dir, 'packs/public/themes/ledger/pack.json')), 'the pack is the site\'s own copy')
+  assert.match(cfg(r.dir), /pack: 'ledger'/)
+  const active = fs.readFileSync(path.join(r.dir, 'web/src/themes/active.css'), 'utf8')
+  assert.match(active, /#141310/, 'the generated active.css must carry the chosen pack')
+  const docsTheme = fs.readFileSync(path.join(r.dir, 'docs/assets/docs-theme.css'), 'utf8')
+  assert.match(docsTheme, /#141310/, 'the docs lane must follow the pack too')
+  const gate = execFileSync(process.execPath, [path.join(REPO, 'lib', 'gates', 'check-pack.mjs'), '--root', r.dir], { encoding: 'utf8' })
+  assert.match(gate, /PACK: PASS \(theme\.pack "ledger" resolves to packs[\\/]public[\\/]themes[\\/]ledger \(pack\)/)
+})
+
+test('create with no flags stays on the default pack and vendors nothing', () => {
+  const r = create()
+  assert.equal(r.code, 0, r.out)
+  assert.match(cfg(r.dir), /pack: 'default'/)
+  assert.equal(fs.existsSync(path.join(r.dir, 'packs/public/themes/default')), false)
+  const active = fs.readFileSync(path.join(r.dir, 'web/src/themes/active.css'), 'utf8')
+  assert.doesNotMatch(active, /#141310/)
+})
+
+test('create --theme with a name that resolves to nothing refuses before writing', () => {
+  const r = create(['--theme', 'nope'])
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /create: FAIL \(the site choices do not resolve/)
+  assert.match(r.out, /theme "nope" does not resolve/)
+  assert.match(r.out, /packs[\\/]public[\\/]themes[\\/]nope/)
+  assert.equal(fs.existsSync(path.join(r.dir, 'site.config.js')), false, 'no tree may be written on a refused choice')
+})
+
+test('create --layout with a kit that resolves to nothing refuses', () => {
+  const r = create(['--layout', 'ledger'])
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /layout "ledger" does not resolve under packs\/public\/layouts\//)
+})
+
+test('create --profile refuses a profile the stamped routes cannot satisfy', () => {
+  const bad = create(['--profile', 'app'])
+  assert.equal(bad.code, 1, bad.out)
+  assert.match(bad.out, /profile "app": profile "app" requires docs\.enabled: false \(known: landing, content, docs, app\)/)
+  const ok = create(['--profile', 'content'])
+  assert.equal(ok.code, 0, ok.out)
+  assert.match(cfg(ok.dir), /profile: 'content'/)
+})

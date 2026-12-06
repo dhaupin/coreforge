@@ -104,7 +104,7 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - **R7** a11y/utility: skip link, `.sr-only`, reduced-motion, contrast/forced-colors, print, logical props + `check-a11y`.
 - **R8** docs-lane parity: the docs layout reads the same tokens/pack (or a `docs-theme` surface), killing the three-copy drift (`styles.css`, `theme.js` PAPER, `docs/_layouts`). **Decided 2026-12-05** - generated `docs/assets/docs-theme.css` from the pack; see Round 6.
 
-- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`. **Slices 1 and 2 landed 2026-12-05** (resolver + `check-pack`; the `ledger` pack and the swap law); slice 3 (`create --theme/--layout/--profile`) remains.
+- **R9** pack/kit registry: `packs/public/themes`/`layouts`, the resolvers, `create --theme/--layout/--profile`, `check-pack`. **Landed 2026-12-05**: slices 1 and 2 (resolver + `check-pack`; the `ledger` pack and the swap law) and slice 3 (`create --theme/--layout/--profile`). R9 is complete.
 - **R10** docs-lane generation + the paper/theme-color single source + the ownership/template hygiene + the theme testing (`check-docs-theme`, `check-theme-boot`).
 
 ## 5. Gates and acceptance
@@ -148,6 +148,16 @@ The pack stays CSS-only and site-owned; the primitives are shell-owned and slot-
 - The `theme-color` meta is static light paper; it does not follow dark mode or the scheme, though `paperFor()` exists.
 - The font loading is a manual "add your font imports here" comment, not a `fonts.css`/preload convention.
 - The docs lane is a full copy, so a scheme change needs four edits and `theme-parity` only proves the copies agree, not that they derive from one source.
+
+### Round 10 — R9 slice 3: create selects the layers (2026-12-05)
+
+`coreforge create` gained the three flags the contract names. `--theme <pack>` resolves the name against the tool, then vendors a pack directory into the site's own `packs/public/themes/<name>/` and writes `theme.pack`. Vendoring is the decision worth recording: a stamped site owns its visual layer, so a retune is a local edit, a rollback is a name change, and `update` never touches the pack because it is not a shell file. A pack that lives only in the tool's own tree (`default`) is not copied, because the template already ships it.
+
+Validation happens before a single file is written, the way the identity is: an unresolvable pack refuses and names the three paths it tried, an installed npm pack refuses with a reason (create cannot vendor what npm will install), and a `--layout` kit that is not under `packs/public/layouts/` refuses. `--profile` is checked with `checkProfile` against the route set the template actually ships, so `landing` and `content` stamp today and `docs`/`app` refuse with the gate's own reasons; when the routes work lands, the flag starts accepting them without a code change here.
+
+`tests/create-theme.test.cjs` runs the real CLI five times: ledger vendored (two files), the config naming it, `active.css` and `docs-theme.css` carrying its paper, `check-pack --root` passing on the newborn site, no flags staying on `default` with nothing vendored, and the three refusals (bad theme naming all three paths and writing no tree, bad kit, unsatisfiable profile).
+
+**R9 is complete.** The registry resolves, validates every shipped pack, proves a swap changes rhythm, and stamps a site that owns its layer. Next in the theme lane is R10: the apps-menu CSS living once, the paper/theme-color single source, the ownership list, and the docs-lane generation beyond the token projection.
 
 ### Round 9 — R9 slice 2: a second pack proves the swap (2026-12-05)
 

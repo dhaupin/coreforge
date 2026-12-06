@@ -532,6 +532,11 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 
 ### Added
 
+### Added: create selects the pack, the kit, and the profile (theme layer R9, slice 3)
+
+`coreforge create` now takes `--theme <pack>`, `--layout <kit>`, and `--profile <name>`. A pack the tree carries under `packs/public/themes/` is vendored into the new site's own slot, so the site owns its visual layer: a retune is a local edit, a rollback is a name change, and `update` never touches it. The run refuses before writing anything when a name does not resolve, and the refusal names every path it tried. `--profile` is checked against the route set the template actually ships, so `landing` and `content` stamp today and `docs`/`app` refuse with the gate's own reasons until the routes work lands. `tests/create-theme.test.cjs` proves it end to end: the vendored pack, the config, the generated `active.css` and `docs-theme.css`, `check-pack` passing on the newborn site, and all three refusals.
+
+
 ### Added: a second pack, and the swap law (theme layer R9, slice 2)
 
 `packs/public/themes/ledger/` ships as the registry's first real pack: warm paper and graphite, a rust accent, and a compact rhythm (a tighter space ladder, smaller type steps, squarer radii, a 600px measure). It is the same token names as `default`, a different design language, which is what makes the scale worth carrying in the pack. `tests/theme-swap.test.cjs` pins the law: both packs declare the same token names, at least fifteen of the thirty-plus rhythm steps differ, the paper differs too, and a copy that drops `--space-7` (a token the layout reads) is refused. `check-pack` now validates every pack under `packs/public/themes/`, not only the one the site picked, so a broken shipped pack reds the battery even when nobody selected it.

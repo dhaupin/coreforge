@@ -49,7 +49,7 @@ export default {
   // --- docs ---------------------------------------------------------------
   // docsUrl is the full public docs URL; docsHost is the Jekyll `url` (the
   // freestruct layer reads host + path separately).
-  profile: 'landing',
+  profile: '__PROFILE__',
 
   mount: {
     path: '/',
@@ -69,11 +69,11 @@ export default {
   // the pre-paint bootstrap, both switches, and the docs layout - they are NOT
   // brand, so they stay stable across rebrands.
   layout: {
-    kit: 'default',
+    kit: '__LAYOUT_KIT__',
   },
 
   theme: {
-    pack: 'default',
+    pack: '__THEME_PACK__',
     themeKey: '__THEME_KEY__',
     schemeKey: '__SCHEME_KEY__',
     defaultMode: '__DEFAULT_MODE__',

@@ -18,12 +18,14 @@
 // site half travels by `create` (templates/site + templates/adopter). The
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
 import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
+import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
+import { checkProfile, profileNames } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 
@@ -67,10 +69,16 @@ create answers (flags or <dir>/site.json):
     "wordmarkAccent": "ac", "wordmarkRest": "me",
     "tagline": "Acme ships things.", "description": "Acme is a site built on the shell.",
     "version": "0.1.0" }
+
+create also selects the site-owned layers, and vendors a pack the site keeps:
+  --theme <pack>     a pack that resolves (packs/public/themes/<name>/ is copied in)
+  --layout <kit>     a layout kit under packs/public/layouts/<name>/
+  --profile <name>   landing | content | docs | app (checked against the stamped routes)
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
 const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
+  '--theme', '--layout', '--profile',
   '--tagline', '--description', '--keywords', '--badge', '--version',
   '--docsHost', '--docsUrl', '--docsBaseurl', '--makerLabel', '--orgName',
   '--wordmarkAccent', '--wordmarkRest', '--root', '--template'])
@@ -167,6 +175,9 @@ function readAnswers(root) {
     else if (a === '--orgName') flags.orgName = rest[++i]
     else if (a === '--wordmarkAccent') flags.wordmarkAccent = rest[++i]
     else if (a === '--wordmarkRest') flags.wordmarkRest = rest[++i]
+    else if (a === '--theme') flags.theme = rest[++i]
+    else if (a === '--layout') flags.layout = rest[++i]
+    else if (a === '--profile') flags.profile = rest[++i]
     else if (a === '--docs-only') flags.docsOnly = true
   }
   const answersFile = join(root, 'site.json')
@@ -201,6 +212,40 @@ function create(root) {
     return 1
   }
 
+  // The three site-owned choices are validated BEFORE a file is written, the
+  // way the identity is: a pack name that resolves to nothing would otherwise
+  // produce a site whose battery refuses on the first `npm run check`.
+  const themeName = answers.theme || 'default'
+  const pack = resolveThemePack(PKG_ROOT, themeName)
+  const layoutKit = answers.layout || 'default'
+  const kitDir = layoutKit === 'default' ? null : join(PKG_ROOT, 'packs', 'public', 'layouts', layoutKit)
+  const choiceErrors = []
+  if (!pack) {
+    choiceErrors.push(`theme "${themeName}" does not resolve. Looked in:\n${packSearchPaths(PKG_ROOT, themeName).map((p) => `    ${p}`).join('\n')}`)
+  } else if (pack.problems.length) {
+    choiceErrors.push(...pack.problems.map((p) => `theme "${themeName}": ${p}`))
+  } else if (pack.kind === 'npm') {
+    choiceErrors.push(`theme "${themeName}" resolves from node_modules; create vendors a pack the site owns - copy it into packs/public/themes/ first`)
+  }
+  if (kitDir && !existsSync(kitDir)) choiceErrors.push(`layout "${layoutKit}" does not resolve under packs/public/layouts/`)
+
+  // The profile is a contract over routes and docs, so it is checked against
+  // the route set the template actually ships. A profile whose contract the
+  // template cannot satisfy refuses now, with the gate's own reasons, instead
+  // of shipping a site that fails profile:check.
+  const profileName = answers.profile || 'landing'
+  const templateCfg = readFileSync(join(TEMPLATE, 'site.config.js'), 'utf8')
+  const templateRoutes = [...templateCfg.matchAll(/path:\s*'([^']+)'/g)].map((m) => ({ path: m[1] }))
+  const profileCheck = checkProfile({ profile: profileName, routes: templateRoutes, docs: { enabled: true }, docsOnly: Boolean(site.docsOnly) })
+  if (!profileCheck.ok) {
+    choiceErrors.push(...profileCheck.problems.map((p) => `profile "${profileName}": ${p} (known: ${profileNames().join(', ')})`))
+  }
+  if (choiceErrors.length) {
+    console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)
+    for (const e of choiceErrors) console.error('  ' + e)
+    return 1
+  }
+
   const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/'))
   const created = []
   const skipped = []
@@ -216,6 +261,35 @@ function create(root) {
     stampFiles[rel] = sha256(out)
     created.push(rel)
   }
+
+  // Vendor the chosen pack and kit into the site's own slot. A stamped site
+  // owns its visual layer: a retune is a local edit, a rollback is a name
+  // change, and `update` never touches it (the pack is not a shell file).
+  const copyTree = (from, to, rel = '', out = []) => {
+    for (const e of readdirSync(from, { withFileTypes: true })) {
+      const src = join(from, e.name)
+      const dst = join(to, e.name)
+      const r = rel ? `${rel}/${e.name}` : e.name
+      if (e.isDirectory()) { copyTree(src, dst, r, out); continue }
+      if (existsSync(dst)) continue
+      mkdirSync(to, { recursive: true })
+      copyFileSync(src, dst)
+      out.push(r)
+    }
+    return out
+  }
+  const vendored = []
+  if (pack.kind === 'pack') {
+    const into = join(root, 'packs', 'public', 'themes', themeName)
+    const files = copyTree(pack.dir, into)
+    vendored.push(`packs/public/themes/${themeName}/ (${files.length} file(s))`)
+  }
+  if (kitDir) {
+    const into = join(root, 'packs', 'public', 'layouts', layoutKit)
+    const files = copyTree(kitDir, into)
+    vendored.push(`packs/public/layouts/${layoutKit}/ (${files.length} file(s))`)
+  }
+  for (const v of vendored) console.log(`create: vendored ${v}`)
 
   // Placeholder residue: a token that survived the fill (the answer set missed
   // a form) would ship a broken site. Refuse at cause, named.
