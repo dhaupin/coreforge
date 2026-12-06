@@ -48,7 +48,7 @@ A screenshot shows what a browser did with the markup; it does not show why. The
 
 ## Changing the theme
 
-Change the pack (`web/src/themes/default.css` and its schemes), then run the battery. The scales are the API: a new value gets a name before it gets a consumer, and a new consumer is what proves the name is needed. The docs surface paints from the same pack; `check-theme-parity` holds the two halves together.
+Change the pack (`web/src/themes/default.css` and its schemes), then run the battery. The scales are the API: a new value gets a name before it gets a consumer, and a new consumer is what proves the name is needed. The docs surface paints from the same pack; `check-theme-parity` holds the two halves together. `check-tooltip` holds the WCAG 1.4.13 tooltip contract, `check-apps` enforces a declared roster order, `check-pack` validates every shipped pack, `check-ownership` refuses an ownership entry that names no file, and `check-docs-theme` plus `check-theme-boot` prove the docs lane and the browser's first paint derive from the same pack.
 
 ## The docs lane reads this pack
 
