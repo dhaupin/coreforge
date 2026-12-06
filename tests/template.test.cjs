@@ -133,10 +133,10 @@ test('the stamped battery carries the arm-gated eyestruct leg (issue #35)', () =
 
 test('the stamped battery audits the shipped tree (poststruct)', () => {
   const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(adopter, /poststruct@1\.3\.2/, 'the adopter battery must pin poststruct exactly')
+  assert.match(adopter, /poststruct@1\.4\.1/, 'the adopter battery must pin poststruct exactly')
   assert.match(adopter, /audit web\/dist/, 'the adopter battery must audit the baked tree')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(own, /poststruct@1\.3\.2/, 'the dogfood battery must pin poststruct exactly')
+  assert.match(own, /poststruct@1\.4\.1/, 'the dogfood battery must pin poststruct exactly')
   assert.match(own, /check-shipped\.cjs/, 'the dogfood runs the audit through the gate wrapper')
 })
 

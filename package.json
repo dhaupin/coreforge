@@ -1,6 +1,6 @@
 {
   "name": "coreforge",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "type": "module",
   "description": "coreforge - the shell the struct family ships sites from: a landing rig, a docs rig, and the CI/release plumbing, all driven from one brand file. Extracted with receipts from the deployed crashtest web/docs engine.",
   "files": [
@@ -72,6 +72,6 @@
     "js-yaml": "^5.5.0"
   },
   "devDependencies": {
-    "poststruct": "1.3.2"
+    "poststruct": "1.4.1"
   }
 }

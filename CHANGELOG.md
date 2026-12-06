@@ -6,9 +6,27 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Fixed: the dogfood's og card and two short descriptions (post-1.3.0 dogfood)
+## [1.3.1] - 2026-12-06
+
+The audit reads the body. 1.3.0 gave the theme a language; this patch points the shipped-tree gate at the text a reader sees, and the dogfood found the gate's own defects first.
+
+An adopter moving to 1.3.1 gets a stricter audit and a cleaner page. Move your own poststruct pin to `poststruct@1.4.1` and run `coreforge check`: the prose pack and the six body-text rules arm from the pin, so a filename left in prose, a template tail in a sentence, or a stutter now reports. Nothing in the shell's behavior changes.
+
+### Fixed: the og card's companions and two short descriptions
 
 Building the dogfood with prestruct 1.6.0 reported six warnings and no failures: every baked page was missing `og:image:width/height/alt`, and the terms and privacy descriptions sat below the 70-character floor. `web/ssr.config.js` now passes the object form (`url`, `type`, `width`, `height`, `alt`) so prestruct emits the companions, and the two descriptions say what the pages actually do. The audit is at zero warnings, and the baked HTML carries all five og tags.
+
+### Fixed: the shipped gate now finds the pack it arms
+
+`toolPackageDir()` treated `node_modules/.bin/poststruct` as a directory and walked up to `node_modules`, where no pack has ever lived. The gate therefore reported core rules only while poststruct 1.4.x was arming the prose pack itself, and its note told a reader the pack was missing. It resolves the bin symlink now, so the note names the pack it armed. Found by the dogfood, not by a fixture: the gate's own report was the only thing wrong with it.
+
+### Changed: the dogfood's copy names its files in `code`
+
+`language/code-residue` reads a filename in prose as a renderer that forgot its `code`. The home page named `site.config.js`, `site.json`, `MANIFEST.md`, `npm run check`, `web/`, and `docs/` as plain text, and the apps menu named `index.html`; both now use `code`, or a phrase that does not need one. The audit is at zero fails and zero warns.
+
+### Changed: poststruct 1.4.1 is the pinned audit
+
+The pin moves 1.3.2 to 1.4.1 in `package.json` and in the CI install step. 1.4.0 armed the prose pack and the six body-text rules; 1.4.1 stopped the extractor inventing the defects it looks for, which the dogfood found within minutes of 1.4.0 (six spaces before punctuation, all of them markup).
 
 ## [1.3.0] - 2026-12-06
 

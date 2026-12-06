@@ -112,7 +112,7 @@ jobs:
       # shell emits all of it, so a stamped site starts clean; a hand-edit that
       # drops a tag dies here instead of in a scraper. PINNED to npm 1.3.2.
       - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.3.2
+        run: npm install --no-save --no-audit --no-fund poststruct@1.4.1
 
       - name: poststruct audit web/dist (the shipped tree)
         run: node node_modules/poststruct/bin/cli.mjs audit web/dist
