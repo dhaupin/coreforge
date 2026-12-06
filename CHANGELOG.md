@@ -532,6 +532,11 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 
 ### Added
 
+### Added: the shipped audit arms the prose pack
+
+`check-shipped` now arms poststruct's `prose` pack (no emoji, AI cliches, caps shout, straight double quotes, filler words) whenever the resolved poststruct ships it, so the pin bump to 1.4.0 is the only switch left. The pack is armed from a throwaway config directory with an absolute audit target, because poststruct reads its config from the cwd and a gate must not write the repo root. The tree audits clean today: five baked pages, zero FAILs, with the core rules (dashes, lorem, whitespace, leaked markup) as before.
+
+
 - `site.config.js` (root) - THE site identity, authored once, read everywhere (Phase 0 of `labs/prd-flowforge.md`). Holds name, wordmark, tagline, description, url, repo, author, maker, org, docs block, theme block (the two axes as protocol constants), nav vocabulary, footer extras, routes, and the 404 copy. Named for the CONCERN, not the tool (PRD 5.1): a product-named config would force prestruct and freestruct to depend on flowforge, inverting the engine-to-shell dependency. Added to `package.json` `files` so adopters get it.
 - `web/src/site.js` - the web bundle's single accessor for the identity (re-exports the root config + a `routeMeta(path)` helper), so the deep relative path appears exactly once and every surface imports one module.
 - `scripts/flowforge-sync.mjs` + `npm run sync` / `npm run sync:check` - fan the identity out to the surfaces that cannot import it: `docs/_config.yml`, `docs/freestruct.config.yml`, `web/public/robots.txt`, `web/public/site.webmanifest`. Deterministic (same config -> same bytes, no wall clock); `--check` refuses a drifted file; YAML scalars are quoted when unsafe (a colon+space in a value made `docs/_config.yml` unparseable and Jekyll refused the whole config - caught by CI on the first Phase 0 push, fixed same-session) and every YAML target is parsed before it is written, so the generator fails at cause. Wired into `npm run check`.
