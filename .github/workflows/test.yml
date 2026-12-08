@@ -73,10 +73,11 @@ jobs:
         run: npm run build --prefix web && node lib/gates/check-head.cjs
 
       # poststruct audits the bytes that shipped (the source gates cannot see
-      # a tag that is present but commented out). PINNED to npm 1.4.1; a bump
-      # moves the MANIFEST.md row in the same commit.
+      # a tag that is present but commented out). PINNED to npm 1.5.0: the
+      # gate arms the prose pack and holds the warn count at zero, so the
+      # voice rules gate here exactly as they do for an adopter.
       - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.4.1
+        run: npm install --no-save --no-audit --no-fund poststruct@1.5.0
 
       - name: poststruct audit web/dist (the shipped tree)
         run: node lib/gates/check-shipped.cjs

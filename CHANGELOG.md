@@ -6,6 +6,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-08
+
+The voice half gates. 1.3.1 armed the prose pack, and every rule in it reported at `warn`: a tree could clean its filler words once and never notice the next seven. poststruct 1.5.0 adds `--max-warnings`, and this release spends it.
+
+### Changed: the shipped-tree gate holds the rendered text at zero
+
+`lib/gates/check-shipped.cjs` passes `--max-warnings 0` and prints the budget it spent, so a filler word, a filename left in prose, or an AI cliche fails the gate the same way a missing canonical does. The flag rides only when the installed poststruct has it (`>= 1.5.0`): an older CLI would read the budget as the audit directory, so the gate checks the version rather than trusting the pin to be fresh.
+
+A repo-level `poststruct.config.json` is merged rather than replaced: its `checks` map, `language` profile, and `scope` survive, and the family voice pack is appended to whatever packs it already declares. A tree that disagrees with one rule demotes that rule by id instead of raising the budget, which would hide every other regression with it.
+
+### Changed: the adopter template spends the same budget
+
+`templates/adopter/.github/workflows/test.yml` installs `poststruct@1.5.0`, writes the pack arm into a config in the run (never a committed file that can dangle before an install), and audits with `--max-warnings 0`. The comment above the step said "PINNED to npm 1.3.2" for two releases after the pin moved; it names the version and the budget now.
+
+### Action for adopters
+
+Bump your workflow's poststruct install to `poststruct@1.5.0`. If you want the voice rules to gate, add `--max-warnings 0` and arm `node_modules/poststruct/packs/public/prose`; if you want them to keep reporting only, change nothing - the default is still unlimited. Nothing in the shell's behavior changes, and no stamped site gains a new required field.
+
 ## [1.3.1] - 2026-12-06
 
 The audit reads the body. 1.3.0 gave the theme a language; this patch points the shipped-tree gate at the text a reader sees, and the dogfood found the gate's own defects first.

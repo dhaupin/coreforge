@@ -108,14 +108,19 @@ jobs:
         run: npm run build --prefix web
 
       # poststruct audits the bytes that shipped, not the source that produced
-      # them: head tags, canonical, sitemap, JSON-LD, one-h1, skip link. The
-      # shell emits all of it, so a stamped site starts clean; a hand-edit that
-      # drops a tag dies here instead of in a scraper. PINNED to npm 1.3.2.
+      # them: head tags, canonical, sitemap, JSON-LD, one-h1, skip link, and
+      # the rendered text (the prose pack). The shell emits all of it, so a
+      # stamped site starts clean; a hand-edit that drops a tag or leaves a
+      # filename in prose dies here instead of in a scraper. PINNED to npm
+      # 1.5.0, and the budget is zero: the voice rules report as warns by
+      # default, and this lane is where they become errors.
       - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.4.1
+        run: npm install --no-save --no-audit --no-fund poststruct@1.5.0
 
       - name: poststruct audit web/dist (the shipped tree)
-        run: node node_modules/poststruct/bin/cli.mjs audit web/dist
+        run: |
+          printf '{"packs":["node_modules/poststruct/packs/public/prose"]}\n' > poststruct.config.json
+          node node_modules/poststruct/bin/cli.mjs audit web/dist --max-warnings 0
 
       - name: Setup Ruby
         uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
