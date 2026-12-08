@@ -1,6 +1,6 @@
 # PRD: coreforge shell contracts (the content-agnostic pass)
 
-**Status:** draft - 2026-12-05 · Owner: dhaupin · **Role:** forge - the site rig.
+**Status:** shipped in 1.2.0 (2026-12-05) - kept as the design record · Owner: dhaupin · **Role:** forge - the site rig.
 **Depends on:** coreforge 1.1.7 (the six site-owned hooks) and 1.1.8 (the update docs tree + the SEO route list).
 **Extends:** [prd-flowforge.md](./prd-flowforge.md) (the rig/site split). This PRD adds the contracts that let any site shape use the shell without a fork.
 **Core law:** the shell is a host. A site type is a **profile** plus a **theme**, never a shell fork. A capability that cannot be expressed as config, a slot, a hook file, or a data module is a **contract gap**; fix it in coreforge, never in a per-site copy.

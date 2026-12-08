@@ -1,6 +1,6 @@
 # PRD: coreforge theme layer (the design-system pass)
 
-**Status:** draft - 2026-12-05 · Owner: dhaupin · **Role:** forge - the site rig.
+**Status:** shipped in 1.3.0 (2026-12-06) - kept as the design record · Owner: dhaupin · **Role:** forge - the site rig.
 **Depends on:** coreforge 1.2.0 (the shell contracts: theme pack, route table, mount, build, docs, layout slots, performance, profiles).
 **Extends:** [prd-shell-contracts.md](./prd-shell-contracts.md) (the host/contracts pass) and [prd-flowforge.md](./prd-flowforge.md) (the rig/site split).
 **Core law:** a theme is a **design language**, not a palette. It is tokens (color **and** non-color scales) plus a small set of primitives the shell ships and the site overrides. A visual or interaction capability that cannot be expressed as a token, a primitive, a slot, or a hook is a **contract gap**; fix it in coreforge, never in a per-site copy.

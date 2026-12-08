@@ -781,3 +781,26 @@ Asked for a sweep before the next tag. Ran it as five lenses; the findings that 
 - **`lib/gates/check-stamp-receipt.cjs` is the memory.** Fails when `stamp.coreforge` != `package.json` version (naming both and the remedy), fails when the shell carries no receipt at all, and skips a tree with no `MANIFEST.md` (a stamped site's receipt is between it and its own update). Four fixtures. Wired into `npm run check` and `doctor`.
 - **Protocol line added** to AGENTS.md: a release now = bump both + README Status + CHANGELOG + refresh the receipt + tag.
 - No cut: the owner is holding for another coreforge version. `[Unreleased]` carries the toolchain bump, the manifest-pin gate, the concurrency change, and this.
+
+### 2026-12-08 - the prose cruise (docs, web, root, labs)
+
+Asked to sweep the prose surfaces for fiction, gaps, and drift, so the tree reads as 1.3.2 everywhere rather than as whatever release each page was written in. Seven claims did not survive contact with the code. Each fix names the source that wins.
+
+- **`docs/cli.md` said the CLI has "five site verbs"** and then listed six in its own table (`create`, `sync`, `build`, `update`, `check`, `doctor`). Six now.
+- **`docs/cli.md` and the CLI's own help text both said `build` does "prestruct prerender plus the 404 repair".** `lib/build.mjs` has no repair step - it runs the prebuild hooks, `npm run build:web`, then `check-head` and `check-shipped`, with `--check`/`--verify` adding the site's hooks. `test.yml` has said "the repair-404.cjs workaround is retired and no repair step runs here" since 2026-11-04. Both surfaces now describe what runs.
+- **`bin/coreforge.mjs`'s header** listed `create / sync / build / check / doctor` - `update` was missing from the file that implements it. The header now carries it and names the release verbs.
+- **`docs/discussions/index.md` still said "staged for npm" beside 1.3.2.** It shipped the same day. The cell reads `2026-12-08 on npm` - the class the family law warns about, because nothing in CI can see that a staging note went stale.
+- **`docs/theme.md` undercounted two scales**: radius "1..5" where the pack declares 1..8, type "1..12" where it declares 1..20. Space (1..27), the nine color names, four schemes, two halves, three icon sizes, and the pack search order all checked out. The declaration count ("293, the last time it ran") is now numberless on purpose - the gate prints it (290 today) and the page no longer keeps a number that moves whenever the layout does.
+- **`AGENTS.md` carried three stale things**: "Version protocol (1.1.8 today)" three releases late; a gate list naming eight of the 33; and "`src/styles.css` - the ENTIRE design system - semantic tokens only", which stopped being true at 1.3.0, when the tokens moved into the pack and `styles.css` became the layout that consumes them (it declares no token at all).
+- **`README.md`'s `npm ci` line called js-yaml a devDep.** It is the one *runtime* dep (the birth-gate parser travels to adopters); `poststruct` is the one devDep. The `lib/` row's gate list also stopped at the 2026-11 set and now points at MANIFEST.md for the table.
+
+Two gaps rather than fictions:
+
+- **Both labs PRDs said "draft".** `prd-shell-contracts.md` shipped as 1.2.0 ("the shell becomes a host"), `prd-theme-layer.md` as 1.3.0 ("the theme layer"). They now say so and stay as the design record. `prd-flowforge.md` keeps its filename - eight references and the log's frozen receipts point at it, and its title already says "formerly flowforge".
+- **`Kit.jsx` promised "Every primitive, on one page"** while importing only `AspectBox` and `Figure`; `Video`, `Audio` and `Embed` ship and were absent. Rather than fake a media file on a page adopters inherit, the claim narrowed: "The primitives, on one page", with the header stating that the three need a real source and the frames are the substrate they ride.
+
+Clean, with receipts: `docs/index.md`'s six site-owned hooks all exist and are wired (`routes`/`nav`/`shell`/`seo`/`pages.css`/`head.html`); `docs/theme.md`'s a11y claim matches `check-a11y` line for line; the manager's two-packs claim matches `packs/public/` + `web/src/themes/`; MANIFEST's head and the docs nav are current.
+
+The cut sequence is now written down in DEPLOY.md ("The cut, in order"), because its ordering is load-bearing: the receipt records the version it reads from `package.json` and hashes the template's bytes, so a bump after the adopt, or a template regeneration after it, leaves a receipt that lies. `template:check` proved the point during this pass by naming exactly the three files edited here - `docs/cli.md`, `docs/theme.md`, `Kit.jsx` travel to adopters, so the fixes reach them at the next cut rather than never.
+
+No cut: the owner is holding for another coreforge version. Gates after the pass: `npm test` 294/294, `npm run check`, `npm run lint:docs` (20 files), `npm run build` (5 baked pages, poststruct at zero warnings), receipt "up to date".

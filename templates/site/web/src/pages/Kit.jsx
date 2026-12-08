@@ -1,9 +1,13 @@
 /**
  * pages/Kit.jsx - the style guide.
  *
- * Every primitive the shell ships, on one page, so a change to the theme can
- * be seen instead of inferred. It is the page that keeps the CSS honest: if a
- * class is not good enough to put here, it is not good enough to ship.
+ * Every primitive the shell ships that renders without a real asset, on one
+ * page, so a change to the theme can be seen instead of inferred. Video, Audio
+ * and Embed need a source of their own; the frames here are the substrate they
+ * ride, which is why this page shows the frame rather than faking a file.
+ *
+ * It is the page that keeps the CSS honest: if a class is not good enough to
+ * put here, it is not good enough to ship.
  *
  * Site-owned: `update` never overwrites this file.
  */
@@ -36,7 +40,7 @@ export default function Kit() {
       <section className="section">
         <div className="wrap">
           <p className="eyebrow">the style guide</p>
-          <h1>Every primitive, on one page.</h1>
+          <h1>The primitives, on one page.</h1>
           <p className="lede">
             The theme is a contract, not a mood board. This page renders each class the pack
             ships so a change is something you can look at. The gates read the same surfaces:
@@ -177,7 +181,7 @@ export default function Kit() {
         <div className="wrap">
           <h2 className="section-title">Media</h2>
           <p className="sub">A frame holds its shape before the bytes arrive.</p>
-          <Figure caption="A 16:9 frame. Swap the placeholder for Video, Embed, or an image.">
+          <Figure caption="A 16:9 frame. Swap the placeholder for Video, Embed, or an image; Audio sits inline and needs a source of its own.">
             <AspectBox ratio="16x9">
               <div className="kit-placeholder">16:9</div>
             </AspectBox>
