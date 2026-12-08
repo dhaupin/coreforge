@@ -741,3 +741,13 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - Captures need a browser: `EYESTRUCT_BROWSER=/usr/bin/chromium` (chromium 156 is in the container; eyestruct's own clone needed `npm install` for puppeteer-core). The gate does not.
 - **Finding: `prefers-color-scheme` does nothing.** light and dark captures are byte-identical (md5 `4712952b...` on home). The four schemes are class-driven off the ThemeSwitch, and no CSS reads the OS preference. So the manifest carries one theme row per route; when the shell honors the preference, add the dark rows and cut again.
 - CI: the eyestruct slot is armed (pin 1.4.0 -> 1.5.0, the version that cut the canon; `if:` guards removed).
+
+### 2026-12-08 - v1.3.2: the voice gate
+
+- **`--max-warnings 0` in the shipped-tree gate.** 1.3.1 armed the prose pack, whose rules report at `warn`; nothing held the backlog at zero. poststruct 1.5.0 added the budget, and the gate spends it and prints it: `SHIPPED: prose pack armed from ... (max-warnings 0)`.
+- **The flag rides on a version check, not on the pin.** An older poststruct reads `--max-warnings 0` as `audit <dir> --max-warnings` with `0` as the directory, so the gate parses the resolved tool's `package.json` and passes the flag only at `>= 1.5.0`. Verified both paths: 1.4.1 installed (flag omitted, PASS), 1.5.0 installed (flag passed, PASS).
+- **A repo config merges instead of being replaced.** `poststruct.config.json` at the repo root keeps its `checks`, `language`, and `scope`; the family pack is appended to its `packs`. Demote by id, not by budget - a raised budget hides every other regression with it.
+- **The fixture proves the budget both ways.** `tests/shipped.test.cjs` copies the live `web/dist`, injects `We actually shipped it.`, and asserts rc 1 with `1 warning(s) over the --max-warnings budget of 0`; the same tree at `--max-warnings 1` passes. A lone-page fixture was tried first and failed for missing sitemap/404 - the copy is what makes the assertion about the budget and nothing else.
+- **The adopter template arms the pack.** The step writes `poststruct.config.json` inside the run (never a committed path that dangles before `npm install`), installs `poststruct@1.5.0`, and audits at zero. Its comment had said "PINNED to npm 1.3.2" for two releases after the pin moved.
+- **Stale pin in prose, fixed:** the gate's SKIP message hardcoded `poststruct@1.3.2`; it reads the pin from `package.json` now.
+- Gates: `npm test` green, `npm run check` green (census, sync:check, template:check, shipped with the budget), `npm run lint:docs` green.
