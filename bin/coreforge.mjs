@@ -112,6 +112,7 @@ function checkTree(root) {
     ['gates/check-theme-parity.cjs', 'theme parity'],
     ['gates/check-language.cjs', 'language'],
     ['gates/check-birth-gate.cjs', 'birth-gate'],
+    ['gates/check-manifest-pins.cjs', 'manifest pins'],
     ['gates/check-brand-census.mjs', 'brand census'],
   ]
   const active = docsOnly

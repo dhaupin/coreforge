@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: a gate that keeps MANIFEST.md's pin table honest
+
+House rule 4 says a pin bump moves the MANIFEST row in the same commit, and nothing enforced it. The table had drifted from every engine it named: `packstruct` said 1.1.0 while the lane installed 1.1.4, `eyestruct` said 1.4.0 against 1.5.0, `freestruct` said 1.3.0 against the 1.5.0 the lane passes, and `crashtest` said 1.3.0 while the adopter template - the lane every stamped site gets - installed 1.4.0. `poststruct` had no row at all.
+
+`lib/gates/check-manifest-pins.cjs` derives both sides from source and names file:line on each: the lanes are parsed for `npm install <engine>@<version>` and the docs lane's `freestruct-version`, the table is parsed for its rows, and a disagreement fails. It also fails when two lanes install the same engine at different versions, which is the shape that lets the dogfood pass while adopters get another tool. Wired into `npm run check` and `coreforge doctor`; `tests/manifest-pins.test.cjs` proves all four failure shapes.
+
+The pins themselves move to family head in the same commit: `crashtest` 1.3.0 -> 1.4.0 and `packstruct` 1.1.4 -> 1.1.5 in the shell's lane and the adopter template.
+
+### Changed: the battery lanes stop stacking runs
+
+`test.yml` cancels a superseded run on the same ref, so a fast sequence of pushes no longer queues batteries that can only report on a commit nobody is looking at. `publish.yml` serializes per ref and never cancels: a release run killed halfway leaves a tag with no release object, and the verify leg would judge a half-finished cut.
+
 ### Changed: one pinned bump for the toolchain Actions
 
 `actions/upload-artifact` v4 -> v7.0.2, `actions/download-artifact` v4 -> v8.0.2, `actions/setup-node` v7.1.0 -> v7.2.0, `ruby/setup-ruby` v1.345.0 -> v1.348.0, across the shell's lanes and both template copies. The artifact majors are runtime (Node 24) and packaging changes, not input changes: this tree passes `name`, `path`, `if-no-files-found`, and `retention-days`, and reads the artifact back by name. v8 also makes a digest mismatch an error, which is the posture the release lane already wants.
