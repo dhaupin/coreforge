@@ -11,7 +11,7 @@ Status: **1.3.2, the voice gate.** A theme is a design language, not a palette: 
 | `bin/`           | the CLI: `coreforge create` / `sync` / `build` / `check` / `doctor` / `update` (PRD 6) plus the release verbs (`verify-release`, `release-notes`, `lint-packs`) the family's `publish.yml` calls. `doctor` is the truth battery - generated green is never shipped. |
 | `web/`           | the landing shell: prestruct-prerendered React/Vite app, light/dark theme switch (no-flash bootstrap, icon-as-action), tokens-only palette (dark + light), nav/sidebar/footer from one vocabulary file, island engine, placeholder pages + a highlighted terminal block |
 | `docs/`          | the Jekyll rig: fixed header (search > GitHub icon > theme switch > menu), slide-out sidebar, pagefind modal search (Cmd+K), Rouge token colors shared with the landing, freestruct SEO layer, sample page proving frontmatter + highlighting |
-| `lib/`           | the TOOL, versioned once and imported by adopters: `gates/` (frontmatter, links (doubled-baseurl trap), style/voice, fiction signatures, the single-arg Liquid filter trap, theme parity, brand census, birth-gate), the `sync` fan-out, the `template` builder, the packstruct wrapper, and the release ladder (`release-notes`, `verify-release`) |
+| `lib/`           | the TOOL, versioned once and imported by adopters: `gates/` (frontmatter, links (doubled-baseurl trap), style/voice, fiction signatures, the single-arg Liquid filter trap, theme parity, brand census, birth-gate, and the newer theme/shipped/receipt legs - MANIFEST.md has the table), the `sync` fan-out, the `template` builder, the packstruct wrapper, and the release ladder (`release-notes`, `verify-release`) |
 | `scripts/`       | the family-canon tools that travel by COPY: `ship-from-download.cjs`, the phone publish lane (product-agnostic, so every sibling vendors it verbatim at `scripts/`) |
 | `templates/site/` | the copy source `coreforge create` stamps - GENERATED from the dogfood by `lib/template.mjs` (`npm run template`), tokenized (`__NAME__`, `__SITE_URL__`, ...) the way monoforge tokenizes its blocks. Carries the site half (`web/` + `docs/` + `site.config.js`), the `.gitignore`, the `packs/` slot, and the standalone CI plumbing (the thin docs caller + the staging fast-forward); the two tool-coupled workflows (the publish ladder + the dogfood test battery) are excluded until `create` stamps an adopter's own |
 | `templates/adopter/` | the `coreforge create` adopter half: the CI lanes (`test.yml` + `publish.yml`), the package manifest, and the repo scaffolding (README, CHANGELOG, DEPLOY, LICENSE, AGENTS, labs), wired to the installed `coreforge` package rather than the dogfood's `lib/` |
@@ -39,7 +39,7 @@ Status: **1.3.2, the voice gate.** A theme is a design language, not a palette: 
 ## Verify before shipping (the same gates the family runs)
 
 ```bash
-npm ci                                   # hermetic - one root devDep (js-yaml, the birth-gate parser)
+npm ci                                   # hermetic - js-yaml (the birth-gate parser) is the one runtime dep, poststruct the one devDep
 npm test                                 # version-truth census + ship-lane behavior tests
 npm run check                            # node --check the gates + birth-gate + sync:check + template:check + brand census
 npm run lint:docs                        # frontmatter, links, style, fiction signatures, liquid trap, theme parity

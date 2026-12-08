@@ -21,9 +21,12 @@ And there are no breaks in the sense of rest - there is no between-turns state t
 
 ```text
 site.config.js          THE site identity - the ONE file a rebrand edits
-bin/coreforge.mjs       the CLI: create / sync / build / check / doctor (+ the release verbs)
+bin/coreforge.mjs       the CLI: create / sync / build / update / check / doctor (+ the release verbs)
 lib/                    the TOOL (versioned once, imported by adopters)
-  gates/                the check-*.cjs family (frontmatter/links/style/fiction/liquid/theme/language/birth/census)
+  gates/                the check-*.cjs family - docs (frontmatter/links/style/fiction/liquid), theme
+                        (parity/pack/contrast/tokens/forms/feedback/overlays/a11y/media/icons/tooltip),
+                        shipped (head/shipped/performance), and the receipts (birth-gate, release-lane,
+                        action pins, manifest pins, stamp receipt). MANIFEST.md has the full table.
   root.cjs / root.mjs   resolve the SITE root (walk up to site.config.js)
   identity.mjs          validates site.config.js's shape (url/docs.host/docs.url/docs.baseurl)
   sync.mjs              fans the identity out to the non-JS surfaces
@@ -42,7 +45,8 @@ templates/site/         the copy source `coreforge create` stamps (GENERATED - n
 templates/adopter/      the two CI lanes `create` stamps INTO an adopter (test.yml + publish.yml),
                         wired to the installed `coreforge` package (not the dogfood's lib/)
 web/                    the prestruct landing shell (React/Vite, prerendered) - the dogfood
-  src/styles.css        the ENTIRE design system - semantic tokens only
+  src/styles.css        the layout + primitives CSS; it CONSUMES the pack's tokens and declares none
+                        (the tokens live in web/src/themes/<pack>.css, copied from packs/public/<name>/)
   src/site.js           the web bundle's accessor for site.config.js
   src/components/       Nav / Footer / ThemeSwitch / navItems (one nav vocabulary)
   src/pages/            placeholder pages - replace, keep route shape
@@ -94,6 +98,6 @@ cd docs && bundle exec jekyll build                      # optional locally; CI 
 
 `prepublishOnly` = `npm test && npm run check && npm run lint:docs && npm run lint:pins`, so the publish ladder cannot mint a tarball from a red battery (the gate in `publish.yml` additionally refuses 0.x and a tag that disagrees with the packaged version, then attaches the served tarball to the release and runs the post-publish trust ladder in `lib/verify-release.cjs`).
 
-## Version protocol (1.1.8 today)
+## Version protocol (1.3.2 today)
 
 Version surfaces: `package.json` and `web/package.json` - kept EQUAL by a same-commit bump, and held there by the version-truth census leg (`npm test`, issue #28) so a release commit physically cannot move one without the others. A release = bump both + the README Status line + a CHANGELOG entry + refresh the dogfood's own receipt (`npm run template`, then `coreforge update --adopt` - the receipt must name the version the tree is at, and `check-stamp-receipt` fails the battery until it does) + tag `vX.Y.Z` + push the tag; the release workflow publishes to npm via Trusted Publishing (OIDC - no publish tokens anywhere) and its gate refuses 0.x and a tag that disagrees with the packaged version (issue #23/#29). The retry ritual lives in [DEPLOY.md](./DEPLOY.md). Pack manifests are OUTSIDE this protocol - their semver is theirs.

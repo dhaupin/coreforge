@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: the prose stops overclaiming
+
+Seven surfaces described a coreforge that had moved on. `docs/cli.md` counted five site verbs and listed six, and both it and `--help` said `build` repairs the 404 (retired 2026-11-04; it now runs the web build plus the head and shipped-tree audits). The CLI's own header omitted `update`. `docs/theme.md` undercounted radius (1..8) and type (1..20), and now leaves the declaration count to the gate that reads it. `AGENTS.md` was three releases late on its version heading, naming eight of 33 gates, and still calling `styles.css` "the entire design system" (the tokens moved into the pack at 1.3.0). `README.md` called `js-yaml` a devDep (it is the one runtime dep; `poststruct` is the devDep), and the discussions index still said 1.3.2 was "staged for npm". The two shipped PRDs no longer call themselves drafts, and `Kit.jsx` no longer promises a primitive it does not render.
+
+Adopters inherit three of these at the next cut (`cli.md`, `theme.md`, `Kit.jsx` are template files); the rest are this tree's own. The cut sequence now lives in DEPLOY.md, in the order that keeps the stamp receipt true.
+
 ### Fixed: the dogfood's own receipt was four releases stale
 
 `.coreforge/stamp.json` said `1.1.8` while the tree was at 1.3.2, so `coreforge doctor` on the shell's own tree advised an update on every run - and that update reported 24 "conflicts" (the shell's own evolution, indistinguishable from a site's edits) and wrote nothing. A receipt that lies is worse than none: it teaches the reader to skip the line.
