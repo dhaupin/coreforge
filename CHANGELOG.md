@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the dogfood's own receipt was four releases stale
+
+`.coreforge/stamp.json` said `1.1.8` while the tree was at 1.3.2, so `coreforge doctor` on the shell's own tree advised an update on every run - and that update reported 24 "conflicts" (the shell's own evolution, indistinguishable from a site's edits) and wrote nothing. A receipt that lies is worse than none: it teaches the reader to skip the line.
+
+The receipt is refreshed at 1.3.2, and refreshing it is now part of the cut: `npm run template`, then `coreforge update --adopt`, in the version-bump commit. `lib/gates/check-stamp-receipt.cjs` is the memory - it fails the battery when the receipt names another version than `package.json`, and names the remedy. Measured, not assumed: on a copy of the tree, `--adopt` followed by `--check` reports "up to date" with zero conflicts, because `--adopt` hashes the template bytes filled with this site's identity and the dogfood is the tree the template is generated from.
+
 ### Added: a gate that keeps MANIFEST.md's pin table honest
 
 House rule 4 says a pin bump moves the MANIFEST row in the same commit, and nothing enforced it. The table had drifted from every engine it named: `packstruct` said 1.1.0 while the lane installed 1.1.4, `eyestruct` said 1.4.0 against 1.5.0, `freestruct` said 1.3.0 against the 1.5.0 the lane passes, and `crashtest` said 1.3.0 while the adopter template - the lane every stamped site gets - installed 1.4.0. `poststruct` had no row at all.
