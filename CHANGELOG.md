@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: one pinned bump for the toolchain Actions
+
+`actions/upload-artifact` v4 -> v7.0.2, `actions/download-artifact` v4 -> v8.0.2, `actions/setup-node` v7.1.0 -> v7.2.0, `ruby/setup-ruby` v1.345.0 -> v1.348.0, across the shell's lanes and both template copies. The artifact majors are runtime (Node 24) and packaging changes, not input changes: this tree passes `name`, `path`, `if-no-files-found`, and `retention-days`, and reads the artifact back by name. v8 also makes a digest mismatch an error, which is the posture the release lane already wants.
+
+`@vitejs/plugin-react` 6.3.0 -> 6.3.1 in `web/`, with `templates/site/` regenerated in the same commit: the site template carries a copy of `web/package.json`, so a dependency bump that skips the template reds `template:check`.
+
+The docs-lane ref's comment said `# main` while the pin was the freestruct v1.5.0 tag; it says so now, which is what `check-action-pins.cjs --verify-tags` reads.
+
 ## [1.3.2] - 2026-12-08
 
 The voice half gates. 1.3.1 armed the prose pack, and every rule in it reported at `warn`: a tree could clean its filler words once and never notice the next seven. poststruct 1.5.0 adds `--max-warnings`, and this release spends it.
