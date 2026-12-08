@@ -18,14 +18,14 @@ Every pack declares these, and `check-theme-pack` refuses a layout that reads a 
 | ----- | -------- | -------------- |
 | color | `--paper`, `--surface`, `--raised`, `--ink`, `--ink-soft`, `--accent`, `--moss`, `--err`, `--line` | nine semantic names, four schemes, two halves. Nothing names a hue. |
 | space | `--space-1` … `--space-27` | padding, margin, gap. A layout never writes a pixel. |
-| radius | `--radius-1` … `--radius-5` | corners. |
-| type | `--text-1` … `--text-12` | font sizes, plus `--leading-*` for the rhythm. |
+| radius | `--radius-1` … `--radius-8` | corners. |
+| type | `--text-1` … `--text-20` | font sizes, plus `--leading-*` for the rhythm. |
 | measure | `--measure`, `--measure-tight` | the line length a paragraph is allowed. |
 | motion | `--dur-fast`, `--dur-base`, `--ease-out` | the only durations and easings. |
 | layering | `--z-sticky`, `--z-overlay`, `--z-modal`, `--z-tooltip` | who sits above whom. |
 | icons | `--icon-sm`, `--icon-md`, `--icon-lg` | the three icon sizes. |
 
-`check-tokens` reads the stylesheets and refuses a literal in any of those properties - 293 declarations, zero literals, the last time it ran. A literal that slips in is a value no theme can retune.
+`check-tokens` reads the stylesheets and refuses a literal in any of those properties, and it prints the declaration count it read - a number this page does not keep, because the count moves whenever the layout does. A literal that slips in is a value no theme can retune.
 
 ## The primitives
 

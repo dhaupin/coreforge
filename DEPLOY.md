@@ -56,6 +56,45 @@ The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `
 
 - One-time setup per account: link your npm package to the repo under npmjs.com -> package Settings -> Publishing access (or npm trusted publishing config) - the OIDC flow needs that mapping to mint credentials.
 - If a run fails, re-run the failed jobs: `gh run rerun <run-id> --failed`. The publish job is idempotent (it skips a version the registry already has), and the release job re-attaches the same artifact. To re-judge a cut that already landed, dispatch the verify-only ladder: `gh workflow run publish.yml -f mode=verify-only`.
+### The cut, in order (the exact sequence)
+
+Written down because the order is load-bearing: the receipt records the version it reads from `package.json`, and it hashes the template's bytes, so a bump after the adopt or a template regeneration after the adopt leaves a receipt that lies and `check-stamp-receipt` reds the battery.
+
+```bash
+# 0. main == staging, battery green, the release's reason written under [Unreleased]
+git checkout main && git pull --ff-only && npm test && npm run check
+
+# 1. bump BOTH version surfaces (same commit)
+#    package.json + web/package.json -> X.Y.Z
+
+# 2. regenerate the template if any shell file changed since the last cut
+npm run template
+
+# 3. refresh the dogfood's own receipt - AFTER the bump and AFTER the template
+node bin/coreforge.mjs update . --adopt
+node bin/coreforge.mjs update . --check        # must print "up to date"
+
+# 4. the prose the version owns
+#    README Status line -> X.Y.Z
+#    CHANGELOG: fold [Unreleased] under ## [X.Y.Z] - <date>, leave an empty [Unreleased] on top
+#    docs/discussions/announcing-vX.Y.Z.md + its row in docs/discussions/index.md
+
+# 5. the gates, once more (prepublishOnly runs the first three anyway)
+npm test && npm run check && npm run lint:docs && npm run check:pack
+
+# 6. ship the branch: PR -> staging -> merge -> PR -> main -> merge
+#    (staging is a fast-forward mirror; never tag on a branch)
+
+# 7. the owner gate
+git tag vX.Y.Z && git push origin vX.Y.Z
+
+# 8. the receipt, from the registry rather than the ledger row
+npm view coreforge version && npm view coreforge time
+#    then, in railyard: node scripts/check-npm-tracking.cjs --live
+```
+
+Two traps this sequence exists to close. **The announcement row's "live" column** is a claim about npm, so write the date only after step 8 confirms the version, or leave it numberless - a row saying "staged for npm" outlives the staging and then lies. **The sign-off after a cut** is the byte-identical comparison `verify-release` does (`--npm` against `--gh --tag`), because two tarballs that merely both install are not the same tarball.
+
 - The workflow cuts the GitHub release from the tag itself: the body is extracted from the changelog's `[version]` section (an empty extraction refuses), and the asset is the tarball the publish job packed.
 
 ## 5. Local checks before any push
