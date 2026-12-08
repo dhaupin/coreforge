@@ -113,6 +113,7 @@ function checkTree(root) {
     ['gates/check-language.cjs', 'language'],
     ['gates/check-birth-gate.cjs', 'birth-gate'],
     ['gates/check-manifest-pins.cjs', 'manifest pins'],
+    ['gates/check-stamp-receipt.cjs', 'stamp receipt'],
     ['gates/check-brand-census.mjs', 'brand census'],
   ]
   const active = docsOnly
