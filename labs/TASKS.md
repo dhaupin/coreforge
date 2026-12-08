@@ -751,3 +751,12 @@ Owner directive: coreforge's landing was a placeholder; build the real lander (w
 - **The adopter template arms the pack.** The step writes `poststruct.config.json` inside the run (never a committed path that dangles before `npm install`), installs `poststruct@1.5.0`, and audits at zero. Its comment had said "PINNED to npm 1.3.2" for two releases after the pin moved.
 - **Stale pin in prose, fixed:** the gate's SKIP message hardcoded `poststruct@1.3.2`; it reads the pin from `package.json` now.
 - Gates: `npm test` green, `npm run check` green (census, sync:check, template:check, shipped with the budget), `npm run lint:docs` green.
+
+### 2026-12-08 - the toolchain bump (four dependabot PRs, one pinned commit)
+
+- **Four PRs, one commit.** #130 (github-actions group), #131 (upload-artifact), #133 (download-artifact) all edit `publish.yml`, and #132 (plugin-react) cannot pass alone. Landed as #134 -> staging, #135 -> main (`b1d7342`); the four are closed pointing at #134.
+- **The majors are runtime, not input.** upload-artifact v7 = Node 24 + opt-in direct uploads; download-artifact v8 = Node 24, ESM, and a digest mismatch now *errors*. This tree passes `name`/`path`/`if-no-files-found`/`retention-days` and reads the artifact back by name, so no surface moved. v8's digest default is the posture the release lane already wants.
+- **#132 was red for a reason worth keeping.** `templates/site/` carries a copy of `web/package.json`, so a dependency bump that skips `npm run template` reds `template:check`. That is the gate working: a stamped site must not ship a different dep set than the shell.
+- **The docs-lane comment was a lie that could never age true.** The ref was pinned at `733c0fe` - the freestruct **v1.5.0** tag - but commented `# main`. `check-action-pins --verify-tags` resolves a comment as a ref, so `# main` fails the moment main moves (it had, to `c87c144`). The comment names the tag now.
+- **MANIFEST.md's action row was stale before this PR**: it named `upload-pages-artifact` and `deploy-pages`, which left the tree when docs-deploy became a thin caller of the one freestruct lane, and `ruby/setup-ruby` v1.335.0 while the workflow carried v1.345.0. Derived from the tree now, in the same commit as the bump (house rule 4).
+- Gates: `npm test`, `npm run check`, `npm run lint:docs`, `npm run template:check`, `check-action-pins --verify-tags` (22 tags verified against upstream), and a full `web` build.
