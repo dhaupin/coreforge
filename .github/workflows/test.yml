@@ -32,6 +32,13 @@ on:
 permissions:
   contents: read
 
+# A superseded push has nothing to prove: cancel the older run instead of
+# letting a queue of them hold runners. Grouped per ref so a PR and main never
+# cancel each other - the promotion needs its own run to be the receipt.
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   battery:
     runs-on: ubuntu-latest
@@ -108,7 +115,7 @@ jobs:
       # ladder (0.9.x manual, 1.0.0+ tag-published), and bumps move the
       # MANIFEST.md row in the same commit.
       - name: Install packstruct (pinned)
-        run: npm install --no-save --no-audit --no-fund packstruct@1.1.4
+        run: npm install --no-save --no-audit --no-fund packstruct@1.1.5
 
       - name: packstruct lint packs/ (wrapper verb)
         run: npm run lint:packs
@@ -120,7 +127,7 @@ jobs:
       # the same commit. Remove the `if:` lines the day a config lands.
       - name: Install crashtest (pinned, parked until the config lands)
         if: ${{ hashFiles('crashtest.config.js') != '' }}
-        run: npm install --no-save --no-audit --no-fund crashtest@1.3.0
+        run: npm install --no-save --no-audit --no-fund crashtest@1.4.0
 
       - name: Crashtest the shell
         if: ${{ hashFiles('crashtest.config.js') != '' }}
