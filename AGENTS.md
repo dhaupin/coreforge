@@ -81,6 +81,10 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 10. **A test that mutates a shipped tree plants atomically.** `node --test` runs test FILES in parallel, so one file can be packing a tree (`npm pack`) while another rewrites a file inside it. A truncating `writeFileSync` leaves a window where the reader sees a half-written file - it killed a CI run on `templates/site/web/public/icon-512.png` with `npm pack` EOF while the same commit passed on the other branch. Plant a fixture by writing a sibling temp file and `fs.renameSync` over the target: the reader opens either the old inode or the new one, never a torn one.
 9. **Prose flow.** Living prose never hard-wraps at commit time: paragraphs flow, and `lib/unwrap-prose.cjs` joins hard-wrapped prose without touching frontmatter, fences, indented code, tables, headings, thematic breaks, or HTML blocks. Dated history keeps its era wording.
 
+## What the rig does not do (and where the seam is)
+
+The rig stamps a shell: React/Vite landing plus the Jekyll docs lane. A site whose output an external generator owns (Python, Rust, Go) does not get a profile, a bridge, or a scaffold - it gets the two output-only audits, which read any dir: `check-head` and `check-shipped` with `--root . --dist <dir>`. Edge functions are not stamped either; the routing rules that bite (`_routes.json`, no SPA fallback, the CSP's `connect-src 'self'`) live in DEPLOY.md. Choose the shell when you want the shell; choose the audits when you only want the grades.
+
 ## The /packs ecosystem (the family contract)
 
 `packs/` is where optional extension packs live: `packs/public/<name>/` (tracked, shipped) and `packs/local/<name>/` (gitignored, private). A pack is a `pack.json` manifest plus its entry module. The manifest grammar is SPEC 1 - [packs/README.md](./packs/README.md) links the spec, the two profile reference implementations (crashtest: `scenario`, poststruct: `check`), and the lint tool (packstruct). Empty in the shell on purpose.
