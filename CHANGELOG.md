@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the audits read any output dir
+
+`check-head` and `check-shipped` take `--dist` (relative to `--root`, absolute paths work, default `web/dist`), so a tree whose output an external generator owns can be audited where it actually ships. The skip message now names the dir it looked for instead of assuming `web/dist`. Nothing changes for the shell's own build unless the flag is passed, and `create` still stamps the shell - no profile was added, because a profile that stamps no shell is a doc, not a stamp.
+
+DEPLOY gains "When your output is generated elsewhere" (the Pages settings, the generator + `git diff --exit-code` drift gate, the two invocations, and an explicit list of what the mode does not give you) and "Edge functions: documented, not shipped" (the `_routes.json` rule that keeps static pages off Functions, why `_redirects` has no catch-all, and the CSP line that already permits a same-origin call).
+
 ### Changed: the prose stops overclaiming
 
 Seven surfaces described a coreforge that had moved on. `docs/cli.md` counted five site verbs and listed six, and both it and `--help` said `build` repairs the 404 (retired 2026-11-04; it now runs the web build plus the head and shipped-tree audits). The CLI's own header omitted `update`. `docs/theme.md` undercounted radius (1..8) and type (1..20), and now leaves the declaration count to the gate that reads it. `AGENTS.md` was three releases late on its version heading, naming nine of the 34 gates, and still calling `styles.css` "the entire design system" (the tokens moved into the pack at 1.3.0). `README.md` called `js-yaml` a devDep (it is the one runtime dep; `poststruct` is the devDep), and the discussions index still said 1.3.2 was "staged for npm". The two shipped PRDs no longer call themselves drafts, and `Kit.jsx` no longer promises a primitive it does not render.

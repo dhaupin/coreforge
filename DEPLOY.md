@@ -20,6 +20,39 @@ A capital `W` fails before the build starts (`Cannot find cwd: /opt/buildhome/re
 
 Healthy = the build's last line reads `N/N pages rendered` with N equal to your routes, and no `screen/style` bloat errors. That is the same gate the family's CI runs.
 
+### When your output is generated elsewhere
+
+The rig assumes the shell builds `web/` into `web/dist`. If a generator outside the shell owns the output (a Python script, a Rust or Go binary, an SSG the family does not ship), two things change and nothing else does.
+
+Cloudflare Pages: leave the build command empty, set the build output directory to the committed output dir (usually `web`), and leave the root empty so Pages serves the repo as-is. Pages does not run your generator - the output is committed, so the deploy is a push, and the build minutes go to your CI instead.
+
+The drift gate is what replaces "the build is the build": run the generator and refuse a tree that disagrees with its source.
+
+```bash
+python -m <your.generator>
+git diff --exit-code -- web
+```
+
+If that diff is noisy, the generator is nondeterministic (timestamps, absolute paths, hash-ordered JSON) - fix the generator rather than skipping the gate, because the committed bytes are the deploy.
+
+The audits need no shell, so they read your output directly. Both take `--root` and `--dist`; `--dist` is relative to `--root`, absolute paths work, and it defaults to `web/dist`:
+
+```bash
+node node_modules/coreforge/lib/gates/check-head.cjs --root . --dist web
+node node_modules/coreforge/lib/gates/check-shipped.cjs --root . --dist web
+```
+
+`check-head` proves the baked head is still a head (no comment swallowed the `</head>` prestruct anchors at). `check-shipped` hands the tree to poststruct, which grades the bytes that shipped: the skip link, one h1, the canonical, the JSON-LD, the og tags, and the prose voice pack. A finding is a refusal, so run both on the same commit that commits the output.
+
+Two checks no gate can make for you, because only you know what your generator is supposed to emit - the host's two special files, and a path leak from a build that ran on someone else's machine:
+
+```bash
+test -f web/index.html && test -f web/404.html
+! grep -rInE 'file://|/Users/|/home/[a-z]' web
+```
+
+What this mode deliberately does not give you: `create` and `update` (there is no stamp, so there is nothing to stamp or update), the shell gates (`check-theme-parity`, `check-brand-census`, the docs gates - they read `site.config.js`, the theme pack, or a Jekyll tree), and `coreforge build` (it runs `npm run build:web`; call your generator and then the two audits above). Two files worth copying by hand if you want them: `web/public/_headers` (CSP, HSTS, nosniff, frame denial) and `web/public/_redirects` (the no-SPA-fallback rule, with the loop it prevents written beside it).
+
 **Brand art ships as a neutral placeholder.** The icon (`web/public/icon.svg` + the PNG ladder), the OG card (`web/public/og-image.png`), the docs icon (`docs/icon.svg`), and `web/scripts/brand-mark.json` are placeholders - the shell's own mark is never stamped. Replace them with your own art:
 
 ```bash
@@ -160,4 +193,16 @@ The repo's own `prepublishOnly` gate still rules; the ship script only gets the 
 ## 7. What is deliberately NOT in this runbook
 
 - Pack publication, the pack lint lane, and SPEC receipts: packs are a family contract explained in [packs/README.md](./packs/README.md), not part of the shell's own deploy story.
-- Server work: there is none. If your project needs a backend, that is a feature of YOUR project, not of this rig.
+- Server work: the rig has none. If your project needs a backend, that is a feature of YOUR project - the one edge case worth writing down (a bounded Pages Function) is documented below so you do not have to rediscover the routing rules.
+
+### Edge functions: documented, not shipped
+
+The rig stamps a static site and no `functions/` directory, and it will not: a stamped function is shell-owned code that `update` would have to maintain forever, for a feature this rig says it does not have. If your project needs a tiny API at the edge, it is your project's code sitting beside the output, and these are the facts that bite:
+
+- `functions/api/<name>.js` answers `/api/<name>`. Pages runs Functions ahead of static assets, so a function route shadows a file of the same path - name it under `/api/` and leave the pages alone.
+- Write `_routes.json` into the output dir with `{ "version": 1, "include": ["/api/*"] }`. Once a project has Functions, every request invokes one by default (static requests stop being free), and `include` is what keeps your pages on the static path. Pages auto-generates the file when it detects `functions/`; authoring it explicitly is how you control the split.
+- `/api/*` is not swallowed by `_redirects`, because the shell deliberately omits the SPA fallback (`/* /index.html 200`) - with prerendered routes it causes an infinite redirect loop. Do not add it back to "fix" a 404.
+- The shipped `_headers` CSP already allows a same-origin call (`connect-src 'self'`), so a function on your own origin needs no CSP change. A function that fetches a third party does.
+- Local preview: `npx wrangler pages dev <output-dir>`.
+
+The boundary the family keeps: edge validation only - bounded input, data-only, no secrets, no persistence, no command execution, and no Python or numpy, because Workers is JS/TS with tight CPU and size limits. Heavy work belongs in a batch worker; the edge returns a receipt, the batch job does the reproduction. See the Cloudflare routing page for the `_routes.json` grammar (`include`/`exclude`, wildcards, and the 100-rule limit).
