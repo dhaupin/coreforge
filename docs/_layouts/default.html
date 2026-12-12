@@ -173,6 +173,10 @@
         .doc-footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line);
             color: var(--ink-light); font-size: 13px; }
         .doc-footer a { color: var(--ink-soft); }
+        .doc-updated { margin-left: 12px; color: var(--ink-light); }
+        .heading-anchor { margin-left: .4em; color: var(--ink-light); text-decoration: none; opacity: 0; }
+        h2:hover .heading-anchor, h3:hover .heading-anchor,
+        .heading-anchor:focus-visible { opacity: 1; }
 
         /* Search modal (vant shape) */
         .search-modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 1000;
@@ -285,8 +289,27 @@
             <a href="{{ site.site_url }}/privacy">Privacy</a>
             {% if site.npm_url %}<a href="{{ site.npm_url }}" target="_blank" rel="noopener">npm</a>{% endif %}
             <a href="{{ site.site_url }}">Web</a>
+            {%- if site.edit_url %}
+            <a class="doc-edit" href="{{ site.edit_url }}/{{ page.path }}" target="_blank" rel="noopener">Edit this page</a>
+            {%- endif %}
+            {%- assign doc_updated = site.data.updated[page.path] %}
+            {%- if doc_updated %}<span class="doc-updated">Last updated {{ doc_updated }}</span>{% endif %}
         </div>
     </main>
+
+    <script>
+        // Heading permalinks: kramdown gives every heading an id; this turns the
+        // id into a link you can copy. Guarded on the id, so a heading that has
+        // none is left alone rather than given a dead anchor.
+        document.querySelectorAll('.main h2[id], .main h3[id]').forEach(function (h) {
+            var a = document.createElement('a');
+            a.className = 'heading-anchor';
+            a.href = '#' + h.id;
+            a.setAttribute('aria-label', 'Link to this section');
+            a.textContent = '#';
+            h.appendChild(a);
+        });
+    </script>
 
     <div class="search-modal" id="searchModal">
         <div class="search-modal-content">

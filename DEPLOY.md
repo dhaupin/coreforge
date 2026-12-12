@@ -73,6 +73,14 @@ The container is not optional. `AppLayout` renders page children as-is, so a pag
 
 ## 2. The docs (`docs/`, Jekyll + pagefind)
 
+### The docs footer and heading anchors
+
+The footer's "Edit this page" link is derived, not written: `sync` puts `edit_url` in `docs/_config.yml` from `site.repo` plus `/edit/main`, and the layout renders the link only when that value exists - a docs-only tree with no repo shows nothing rather than a dead link.
+
+"Last updated" is optional by design. Drop a `docs/_data/updated.yml` mapping page paths to dates (`index.md: 2026-12-05`) and the layout prints it beside the edit link; with no data file it prints nothing. That keeps the date the author's, not the build's - `site.time` would say every page changed on every deploy.
+
+Headings get a copyable `#` anchor on hover. The layout's script only touches `h2[id]` and `h3[id]`, so a heading without an id is left alone instead of getting a dead link.
+
 ### Where the docs live: three shapes, one rule
 
 `docs.host`, `docs.baseurl` and `docs.url` are three fields because the docs lane has three legitimate homes, and `docs.url` is what the footer and the nav link render:

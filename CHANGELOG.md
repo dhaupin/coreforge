@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the docs footer (edit link, last updated) and heading permalinks
+
+The docs layout now renders "Edit this page" from an `edit_url` that `sync` derives from `site.repo` (`<repo>/edit/main`) - guarded, so a docs-only tree with no repo shows nothing instead of a dead link. "Last updated" reads an optional `docs/_data/updated.yml` and prints nothing without it, which keeps the date the author's rather than the build's. Headings get a copyable `#` anchor on hover, and the script only touches `h2[id]`/`h3[id]` so a heading without an id is left alone.
+
+`tests/docs-rig.test.cjs` proves each guard, including that removing the edit-link guard makes the check fail.
+
+
 ### Added: `check-docs-url`, and the three docs shapes in DEPLOY
 
 `docs.url` is what the footer renders, and it was the one config field with no gate: a stamp created without docs flags assumed `docs.<domain>` while the site's docs answered on a Pages org domain, and the link shipped dead. `check-docs-url` is a tier-1 gate now - `docs.url` must equal `docs.host + docs.baseurl` (trailing slashes ignored), an empty url with docs enabled fails, and a host that is neither the site nor a `docs.` subdomain is reported as a note because the Pages shape is legitimate. DEPLOY gains a table of the three shapes with the exact flags. `tests/docs-url.test.cjs` proves a mismatch fails, a repair passes, and docs disabled stays clean.
