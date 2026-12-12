@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a same-origin worker was blocked by the shipped CSP
+
+`_headers` shipped `default-src 'none'` with no `worker-src`, so a page that started a `Worker` or `SharedWorker` from its own origin was blocked - and the failure surfaced as a JavaScript error, not a policy one. Both the dogfood and the template now declare `worker-src 'self'`, the comment block names the directive and why it is needed, and DEPLOY says which two cases still need an adopter edit (a worker served from a CDN, or a blob URL). `tests/headers-csp.test.cjs` reads both policies and fails if the directive disappears; it also proves a policy without it reads as missing, so the guard can actually bite.
+
 ### Added: the audits read any output dir
 
 `check-head` and `check-shipped` take `--dist` (relative to `--root`, absolute paths work, default `web/dist`), so a tree whose output an external generator owns can be audited where it actually ships. The skip message now names the dir it looked for instead of assuming `web/dist`. Nothing changes for the shell's own build unless the flag is passed, and `create` still stamps the shell - no profile was added, because a profile that stamps no shell is a doc, not a stamp.
