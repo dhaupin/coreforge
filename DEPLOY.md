@@ -63,7 +63,35 @@ node scripts/og-image.mjs                                  # redraw the OG card 
 
 The old card and icons are only placeholder bytes; `template:check` guarantees they are never the shell's own.
 
+### Styling your content: two layers, and a container
+
+`web/src/content.css` is the **base content layer**: element defaults for `pre`, `code`, `table`, `ul`, `p`, `a`, `blockquote`, and `hr`, so semantic HTML an adopter brings reads correctly with no classes. It is imported once, after the layout, and every selector sits in `:where()` - specificity 0,0,0. A site that already styles an element wins by default, with no `!important` and no reset; a site that wants none of it deletes the import. The docs lane reads a generated copy (`docs/assets/content.css`), so one source paints both surfaces, and `check-tokens` holds the layer to the same token-only standard as the layout.
+
+`styles.css` and `pages.css` carry the **primitives**: `.wrap`, `.hero`, `.section`, `.grid`, `.card`, `.btn`, `.code`, `.highlight`. Use them when you want the shell's look; the content layer is what you get when you don't ask.
+
+The container is not optional. `AppLayout` renders page children as-is, so a page that does not open with `<div className="wrap">` runs edge to edge - a 960px column of text at 0px inset. The shell's own pages each open with `.wrap`; do the same, or the padding you expect will not be there.
+
 ## 2. The docs (`docs/`, Jekyll + pagefind)
+
+### The docs footer and heading anchors
+
+The footer's "Edit this page" link is derived, not written: `sync` puts `edit_url` in `docs/_config.yml` from `site.repo` plus `/edit/main/docs` (Jekyll's `page.path` is relative to the docs source, so the prefix is what keeps GitHub from opening a 404), and the layout renders the link only when that value exists - a docs-only tree with no repo shows nothing rather than a dead link.
+
+"Last updated" is optional by design. Drop a `docs/_data/updated.yml` mapping page paths to dates (`index.md: 2026-12-05`) and the layout prints it beside the edit link; with no data file it prints nothing. That keeps the date the author's, not the build's - `site.time` would say every page changed on every deploy.
+
+Headings get a copyable `#` anchor on hover. The layout's script only touches `h2[id]` and `h3[id]`, so a heading without an id is left alone instead of getting a dead link.
+
+### Where the docs live: three shapes, one rule
+
+`docs.host`, `docs.baseurl` and `docs.url` are three fields because the docs lane has three legitimate homes, and `docs.url` is what the footer and the nav link render:
+
+| shape | host | baseurl | url |
+| --- | --- | --- | --- |
+| subdomain | `https://docs.acme.dev` | `/` | `https://docs.acme.dev` |
+| same origin | `https://acme.dev` | `/docs` | `https://acme.dev/docs` |
+| separate host + path | `https://docs.example.org` | `/acme` | `https://docs.example.org/acme` |
+
+The rule is `url === host + baseurl` (trailing slashes ignored), and `check-docs-url` enforces it - a footer link to a host nobody checked is exactly the bug the gate exists for. `create` takes `--docsHost`, `--docsBaseurl` and `--docsUrl`; without them it assumes `docs.<domain>`, which is only the first shape. A Pages org domain (`https://docs.example.org/<repo>`) is the third, and the gate reports the unfamiliar host as a note rather than a failure.
 
 GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `docs/_config.yml`'s `url` + `baseurl` to YOUR deploy location FIRST - the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter means the workflow only fires on `docs/**` changes, so landing edits never cost a docs deploy.
 
@@ -203,6 +231,7 @@ The rig stamps a static site and no `functions/` directory, and it will not: a s
 - Write `_routes.json` into the output dir with `{ "version": 1, "include": ["/api/*"] }`. Once a project has Functions, every request invokes one by default (static requests stop being free), and `include` is what keeps your pages on the static path. Pages auto-generates the file when it detects `functions/`; authoring it explicitly is how you control the split.
 - `/api/*` is not swallowed by `_redirects`, because the shell deliberately omits the SPA fallback (`/* /index.html 200`) - with prerendered routes it causes an infinite redirect loop. Do not add it back to "fix" a 404.
 - The shipped `_headers` CSP already allows a same-origin call (`connect-src 'self'`), so a function on your own origin needs no CSP change. A function that fetches a third party does.
+- The CSP also carries `worker-src 'self'`, so a page may start a `Worker` or `SharedWorker` from your own origin. Without that directive `default-src 'none'` blocks the worker, and the failure looks like a JS bug rather than a policy. A worker served from a CDN or a blob URL needs the directive widened.
 - Local preview: `npx wrangler pages dev <output-dir>`.
 
 The boundary the family keeps: edge validation only - bounded input, data-only, no secrets, no persistence, no command execution, and no Python or numpy, because Workers is JS/TS with tight CPU and size limits. Heavy work belongs in a batch worker; the edge returns a receipt, the batch job does the reproduction. See the Cloudflare routing page for the `_routes.json` grammar (`include`/`exclude`, wildcards, and the 100-rule limit).

@@ -9,6 +9,7 @@ import './themes/active.css'
 import './styles.css'
 import './apps-menu.css'
 import './pages.css'
+import './content.css'
 
 const root = document.getElementById('root')
 

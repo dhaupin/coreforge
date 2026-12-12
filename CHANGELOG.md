@@ -6,6 +6,43 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `create` normalizes the repo and slugifies the derived docs path
+
+The tiered gate surfaced two create-time bugs on a real fresh stamp. `--repo owner/name` was accepted as a slug and written through untouched, so the header, JSON-LD and docs edit link all rendered a relative href (`dhaupin/x`) - poststruct reported it as a broken internal link on every page. The slug is now completed to `https://github.com/owner/name` once, at create. And a display name with a space ("Fresh Forge") leaked into the derived docs path as `/Fresh Forge`, which the identity validator refused, so the stamp died before writing anything; the path and the org fallback now derive from a slug. A fresh stamp with a realistic name and a slug repo stamps, builds, and passes `coreforge check` end to end.
+
+
+### Added: the docs footer (edit link, last updated) and heading permalinks
+
+The docs layout now renders "Edit this page" from an `edit_url` that `sync` derives from `site.repo` (`<repo>/edit/main/docs` - the docs prefix matters, because `page.path` is relative to the docs source) - guarded, so a docs-only tree with no repo shows nothing instead of a dead link. "Last updated" reads an optional `docs/_data/updated.yml` and prints nothing without it, which keeps the date the author's rather than the build's. Headings get a copyable `#` anchor on hover, and the script only touches `h2[id]`/`h3[id]` so a heading without an id is left alone.
+
+`tests/docs-rig.test.cjs` proves each guard, including that removing the edit-link guard makes the check fail.
+
+
+### Added: `check-docs-url`, and the three docs shapes in DEPLOY
+
+`docs.url` is what the footer renders, and it was the one config field with no gate: a stamp created without docs flags assumed `docs.<domain>` while the site's docs answered on a Pages org domain, and the link shipped dead. `check-docs-url` is a tier-1 gate now - `docs.url` must equal `docs.host + docs.baseurl` (trailing slashes ignored), an empty url with docs enabled fails, and a host that is neither the site nor a `docs.` subdomain is reported as a note because the Pages shape is legitimate. DEPLOY gains a table of the three shapes with the exact flags. `tests/docs-url.test.cjs` proves a mismatch fails, a repair passes, and docs disabled stays clean.
+
+
+### Changed: `coreforge check` runs the shipped gates in tiers
+
+`checkTree()` ran 11 of the 34 gates in `lib/gates/`, and `doctor` delegates to the same function - so routes, head, shipped, tokens, theme-pack, a11y, contrast, icons, forms, media, overlays, tooltip, feedback, apps, performance, theme-boot, mount, ownership, pack, profile, layout, birth-gate and the release lane had no adopter entry point. They now run in three tiers: the floor every stamped site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `coreforge check --all`. Every run prints how many gates ran and how many were skipped, so "green" is legible instead of assumed.
+
+Two gates are scoped to where they mean something. The release lane compares the shell's workflow with the stamped copy, so it runs only where `templates/adopter/` exists (the coreforge repo). A docs-only stamp has no web surface, so the web gates stay asleep there rather than failing on files it never had. `tests/check-tier.test.cjs` proves both halves: a fresh stamp passes the gate, and a planted route drift - invisible to the old 11 - now fails the run.
+
+
+### Added: a base content layer, so plain semantic HTML reads correctly
+
+`web/src/content.css` styles the HTML an adopter brings - `pre`, `code`, `table`, `ul`, `p`, `a`, `blockquote`, `hr` - with no classes required, imported once after the layout. Every selector sits in `:where()`, so its specificity is 0,0,0: a site that already styles an element wins by default, with no `!important` and no reset, and a site that wants none of it deletes the import. `DEPLOY` gains "Styling your content: two layers, and a container", which also states the `.wrap` contract - a page that does not open with it runs edge to edge.
+
+The layer carries the Rouge/Pygments token palette scoped to any `<pre>` (the shell's own rules only reach `.code` and `.highlight`, so highlighted code an adopter brings used to stay plain ink), `overflow-x` on `<pre>` plus `overflow-wrap` on prose and inline code so a long command cannot push the page wider than the viewport, and `.table-scroll`, which restores table columns while keeping the mobile scroll guard.
+
+The docs lane reads a generated copy (`docs/assets/content.css`, projected by `sync` like `apps-menu.css`), so one source paints both surfaces. `check-tokens` scans the layer, and `tests/content-layer.test.cjs` fails if a selector escapes `:where()`, if a colour or `!important` appears, or if the docs copy drifts from the source.
+
+
+### Fixed: a same-origin worker was blocked by the shipped CSP
+
+`_headers` shipped `default-src 'none'` with no `worker-src`, so a page that started a `Worker` or `SharedWorker` from its own origin was blocked - and the failure surfaced as a JavaScript error, not a policy one. Both the dogfood and the template now declare `worker-src 'self'`, the comment block names the directive and why it is needed, and DEPLOY says which two cases still need an adopter edit (a worker served from a CDN, or a blob URL). `tests/headers-csp.test.cjs` reads both policies and fails if the directive disappears; it also proves a policy without it reads as missing, so the guard can actually bite.
+
 ### Added: the audits read any output dir
 
 `check-head` and `check-shipped` take `--dist` (relative to `--root`, absolute paths work, default `web/dist`), so a tree whose output an external generator owns can be audited where it actually ships. The skip message now names the dir it looked for instead of assuming `web/dist`. Nothing changes for the shell's own build unless the flag is passed, and `create` still stamps the shell - no profile was added, because a profile that stamps no shell is a doc, not a stamp.
