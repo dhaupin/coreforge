@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `sync` no longer dies on a tree that has no launcher stylesheet
+
+`docs/assets/apps-menu.css` is generated from `web/src/apps-menu.css`, and the render read that source unconditionally. Nine family trees carry the launcher's include but never got the source - they adopted the docs shell before the launcher shipped - so their next coreforge bump killed `coreforge sync --check` with `ENOENT` and took the whole battery job with it. That is crashtest #164: a dependabot bump that was fine, failing on a file the tree was never given. The surface now returns nothing when the source is absent, the same guard `content.css` already used, so a tree without the launcher skips the asset instead of crashing. `tests/apps-menu.test.cjs` copies the tree to a temp dir, removes both files, and runs the real sync; it fails with the ENOENT above without the guard.
+
+Adopting the launcher itself - the source plus the include's `assets/apps-menu.css` link - is still per-tree work, and nine trees carry the old hand-written include with neither.
+
+
 ### Fixed: `create` normalizes the repo and slugifies the derived docs path
 
 The tiered gate surfaced two create-time bugs on a real fresh stamp. `--repo owner/name` was accepted as a slug and written through untouched, so the header, JSON-LD and docs edit link all rendered a relative href (`dhaupin/x`) - poststruct reported it as a broken internal link on every page. The slug is now completed to `https://github.com/owner/name` once, at create. And a display name with a space ("Fresh Forge") leaked into the derived docs path as `/Fresh Forge`, which the identity validator refused, so the stamp died before writing anything; the path and the org fallback now derive from a slug. A fresh stamp with a realistic name and a slug repo stamps, builds, and passes `coreforge check` end to end.
