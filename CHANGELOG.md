@@ -15,6 +15,11 @@ The new `static-profile` gate reads what shipped rather than what was configured
 `tests/static-profile.test.cjs` pins both directions: a static stamp carries `hydrate: false` and passes the gate with a stripped build, a landing stamp carries no key at all, and the gate fails each of the three broken outputs. Verified end to end on a fresh stamp: `create --profile static` -> `npm install` -> `npm run build` rendered 4/4 routes with no client entry, no `modulepreload`, and no bundle in `dist/assets`, while the same tree stamped with the default profile still emits `assets/index-*.js` and its module script.
 
 **Action item for adopters:** nothing changes unless you ask for the profile. A static site needs the engine release that carries the static mode; until your pin moves, the build ships the bundle and `static-profile` fails the check, which is the signal to bump the pin rather than ship the payload. DEPLOY.md carries the trade-off (full page loads, no SPA transitions, no islands).
+### Fixed: the launcher's stylesheet falls back to the shell's own copy (#166)
+
+The launcher's CSS is one source (`web/src/apps-menu.css`) rendered into `docs/assets/apps-menu.css`, and nine family trees carry the include that links it but adopted the docs shell before the source existed. Their menu rendered as a bare list, and #164 only stopped the crash. `sync` now emits the shell's own copy when the tree has the include and no source, with a header that says which one it is, so those trees get a styled launcher from `coreforge update` + `npm run sync` without hand-copying a stylesheet. A tree with neither the include nor the source still gets nothing: the include is the thing that asks for the asset.
+
+`tests/apps-menu.test.cjs` proves both shapes against the real sync: no include and no source writes nothing and passes `--check`; the include without the source writes the default verbatim and is current on the next check.
 
 
 ### Fixed: `sync` no longer dies on a tree that has no launcher stylesheet
