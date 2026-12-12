@@ -71,7 +71,7 @@ test('create --layout with a kit that resolves to nothing refuses', () => {
 test('create --profile refuses a profile the stamped routes cannot satisfy', () => {
   const bad = create(['--profile', 'app'])
   assert.equal(bad.code, 1, bad.out)
-  assert.match(bad.out, /profile "app": profile "app" requires docs\.enabled: false \(known: landing, content, docs, app\)/)
+  assert.match(bad.out, /profile "app": profile "app" requires docs\.enabled: false \(known: landing, content, docs, app, static\)/)
   const ok = create(['--profile', 'content'])
   assert.equal(ok.code, 0, ok.out)
   assert.match(cfg(ok.dir), /profile: 'content'/)

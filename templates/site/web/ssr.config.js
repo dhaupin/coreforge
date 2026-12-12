@@ -34,5 +34,12 @@ export default {
   robots: site.robots,
   routes: seoRoutes.length ? seoRoutes : site.routes,
   notFound: site.notFound,
+  // #151: a static-profile site ships the prerendered HTML and no client
+  // runtime. The decision is the identity file's (profile: 'static'), not a
+  // build flag, so `npm run build` is the same command for every site and a
+  // stamped site cannot forget which profile it is. Emitted ONLY for the static
+  // profile: an engine that predates the mode warns on an unknown key, and
+  // every other profile's build must stay byte-identical to today's.
+  ...(site.profile === 'static' ? { hydrate: false } : {}),
   ...seoRest,
 }

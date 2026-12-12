@@ -20,6 +20,14 @@ A capital `W` fails before the build starts (`Cannot find cwd: /opt/buildhome/re
 
 Healthy = the build's last line reads `N/N pages rendered` with N equal to your routes, and no `screen/style` bloat errors. That is the same gate the family's CI runs.
 
+### The static profile (no client bundle)
+
+`coreforge create --profile static` stamps the same shell with one difference: the build ships the prerendered HTML and no client runtime. The identity file carries `profile: 'static'`, the `web/ssr.config.js` adapter turns that into prestruct's `hydrate: false`, and the emitted pages carry no `<script type="module">` and no `modulepreload` - the bundle those tags named is deleted from `dist/assets`, while the stylesheet and the site's own `theme-boot.js` stay. `coreforge check` proves it after the fact: the `static-profile` gate reads the built output and refuses a client entry, a bundle, or a `<pre-island>` placeholder nothing can mount.
+
+The trade-off, stated rather than hidden: every navigation is a full page load, there are no SPA transitions, and islands do not run. Choose it for content that is read rather than operated on - marketing pages, docs, a generated viewer - where the 466 KB a content page used to carry bought nothing. The other profiles are unchanged: they still hydrate, and their `ssr.config.js` does not carry the key at all.
+
+The mode belongs to the engine (`prestruct build --static`, or `hydrate: false`). A site whose pinned prestruct predates it builds the bundle and the `static-profile` gate fails the check - that is the signal to move the pin, not to ship the payload.
+
 ### When your output is generated elsewhere
 
 The rig assumes the shell builds `web/` into `web/dist`. If a generator outside the shell owns the output (a Python script, a Rust or Go binary, an SSG the family does not ship), two things change and nothing else does.

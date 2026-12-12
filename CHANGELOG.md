@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the static profile (#151)
+
+A content site paid for a client bundle it never used: a prerendered page shipped 466 KB of JavaScript whose only job was to hydrate React and drive client-side routing. `coreforge create --profile static` now stamps the same shell with that runtime removed. The decision lives once, in the identity file (`profile: 'static'`); the `web/ssr.config.js` adapter derives prestruct's `hydrate: false` from it, so `npm run build` is the same command for every site and a stamped site cannot forget which profile it is. The key is emitted only for the static profile - every other profile's engine config is byte-identical to before, which matters because an engine that predates the mode warns on an unknown key.
+
+The new `static-profile` gate reads what shipped rather than what was configured: a static site that loads a client entry, ships an `index-*`/`vendor-*` bundle, or carries a `<pre-island>` placeholder nothing can mount fails `coreforge check`. That is the half the flag cannot prove by itself - the build can be run with the wrong config, and the page still looks right.
+
+`tests/static-profile.test.cjs` pins both directions: a static stamp carries `hydrate: false` and passes the gate with a stripped build, a landing stamp carries no key at all, and the gate fails each of the three broken outputs. Verified end to end on a fresh stamp: `create --profile static` -> `npm install` -> `npm run build` rendered 4/4 routes with no client entry, no `modulepreload`, and no bundle in `dist/assets`, while the same tree stamped with the default profile still emits `assets/index-*.js` and its module script.
+
+**Action item for adopters:** nothing changes unless you ask for the profile. A static site needs the engine release that carries the static mode; until your pin moves, the build ships the bundle and `static-profile` fails the check, which is the signal to bump the pin rather than ship the payload. DEPLOY.md carries the trade-off (full page loads, no SPA transitions, no islands).
+
+
 ### Fixed: `sync` no longer dies on a tree that has no launcher stylesheet
 
 `docs/assets/apps-menu.css` is generated from `web/src/apps-menu.css`, and the render read that source unconditionally. Nine family trees carry the launcher's include but never got the source - they adopted the docs shell before the launcher shipped - so their next coreforge bump killed `coreforge sync --check` with `ENOENT` and took the whole battery job with it. That is crashtest #164: a dependabot bump that was fine, failing on a file the tree was never given. The surface now returns nothing when the source is absent, the same guard `content.css` already used, so a tree without the launcher skips the asset instead of crashing. `tests/apps-menu.test.cjs` copies the tree to a temp dir, removes both files, and runs the real sync; it fails with the ENOENT above without the guard.
