@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: `coreforge check` runs the shipped gates in tiers
+
+`checkTree()` ran 11 of the 34 gates in `lib/gates/`, and `doctor` delegates to the same function - so routes, head, shipped, tokens, theme-pack, a11y, contrast, icons, forms, media, overlays, tooltip, feedback, apps, performance, theme-boot, mount, ownership, pack, profile, layout, birth-gate and the release lane had no adopter entry point. They now run in three tiers: the floor every stamped site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `coreforge check --all`. Every run prints how many gates ran and how many were skipped, so "green" is legible instead of assumed.
+
+Two gates are scoped to where they mean something. The release lane compares the shell's workflow with the stamped copy, so it runs only where `templates/adopter/` exists (the coreforge repo). A docs-only stamp has no web surface, so the web gates stay asleep there rather than failing on files it never had. `tests/check-tier.test.cjs` proves both halves: a fresh stamp passes the gate, and a planted route drift - invisible to the old 11 - now fails the run.
+
+
 ### Added: a base content layer, so plain semantic HTML reads correctly
 
 `web/src/content.css` styles the HTML an adopter brings - `pre`, `code`, `table`, `ul`, `p`, `a`, `blockquote`, `hr` - with no classes required, imported once after the layout. Every selector sits in `:where()`, so its specificity is 0,0,0: a site that already styles an element wins by default, with no `!important` and no reset, and a site that wants none of it deletes the import. `DEPLOY` gains "Styling your content: two layers, and a container", which also states the `.wrap` contract - a page that does not open with it runs edge to edge.

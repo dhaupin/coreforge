@@ -103,30 +103,72 @@ if (cmd === '--version') { console.log(pkg.version); process.exit(0) }
 // --- check: the gates over a tree -----------------------------------------
 // Each gate is a child run with --root <dir>; we keep going and report the
 // tally so one run names every failure (CI reads the exit code).
-function checkTree(root) {
+//
+// The gates are tiered, because a fresh stamp has no dist and a docs-only
+// tree has no web. Tier 1 is the floor every stamped site answers; tier 2
+// wakes when the surface it reads exists; tier 3 is opt-in behind --all (a
+// gate that needs a decision the site has not made yet, or a surface most
+// sites never grow). A gate that is skipped says so, so "green" is legible.
+function checkTree(root, opts = {}) {
+  const all = !!opts.all
+  const has = (rel) => existsSync(join(root, rel))
   const siteCfg = join(root, 'site.config.js')
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
+  const web = has('web/src') && !docsOnly
+  const dist = has('web/dist')
+  const docs = has('docs/_config.yml') || has('docs/index.md')
+
+  // [gate, name, tier, when]
   const legs = [
-    ['gates/check-docs-frontmatter.cjs', 'docs frontmatter'],
-    ['gates/check-docs-links.cjs', 'docs links'],
-    ['gates/check-docs-style.cjs', 'docs style'],
-    ['gates/check-fiction-signatures.cjs', 'fiction signatures'],
-    ['gates/check-jekyll-filters.cjs', 'Liquid filters'],
-    ['gates/check-theme-parity.cjs', 'theme parity'],
-    ['gates/check-language.cjs', 'language'],
-    ['gates/check-birth-gate.cjs', 'birth-gate'],
-    ['gates/check-manifest-pins.cjs', 'manifest pins'],
-    ['gates/check-stamp-receipt.cjs', 'stamp receipt'],
-    ['gates/check-brand-census.mjs', 'brand census'],
+    ['gates/check-tokens.cjs', 'tokens', 1, () => web],
+    ['gates/check-theme-pack.cjs', 'theme pack', 1, () => existsSync(siteCfg) && !docsOnly],
+    ['gates/check-contrast.cjs', 'contrast', 1, () => existsSync(siteCfg) && !docsOnly],
+    ['gates/check-a11y.cjs', 'a11y', 1, () => web],
+    ['gates/check-icons.cjs', 'icons', 1, () => has('web/public')],
+    ['gates/check-head.cjs', 'head', 1, () => dist],
+    ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
+    ['gates/check-performance.cjs', 'performance', 1, () => true],
+    ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
+    ['gates/check-docs-theme.mjs', 'docs theme', 2, () => docs && !docsOnly],
+    ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
+    ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
+    ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
+    ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
+    ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
+    ['gates/check-language.cjs', 'language', 2, () => true],
+    ['gates/check-fiction-signatures.cjs', 'fiction signatures', 2, () => has('docs/fiction')],
+    ['gates/check-forms.cjs', 'forms', 2, () => web],
+    ['gates/check-media.cjs', 'media', 2, () => web],
+    ['gates/check-overlays.cjs', 'overlays', 2, () => web],
+    ['gates/check-feedback.cjs', 'feedback', 2, () => web],
+    ['gates/check-tooltip.mjs', 'tooltip', 2, () => web],
+    ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css')],
+    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => has('web/public/theme-boot.js')],
+    // repo-level: it compares the shell's lane with the stamped copy, so it
+    // only means something in the coreforge repo itself.
+    ['gates/check-release-lane.cjs', 'release lane', 2, () => has('templates/adopter')],
+    ['gates/check-mount.cjs', 'mount', 2, () => web],
+    ['gates/check-ownership.mjs', 'ownership', 3, () => true],
+    ['gates/check-pack.mjs', 'pack', 3, () => has('packs')],
+    ['gates/check-profile.cjs', 'profile', 3, () => true],
+    ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
+    ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
+    ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
+    ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
+    ['gates/check-brand-census.mjs', 'brand census', 3, () => !docsOnly],
   ]
-  const active = docsOnly
-    ? legs.filter(([rel]) => !['gates/check-theme-parity.cjs', 'gates/check-brand-census.mjs'].includes(rel))
-    : legs
+
+  const active = legs.filter(([, , tier, when]) => {
+    if (tier === 3 && !all) return false
+    return when()
+  })
+  const skipped = legs.length - active.length
   let failed = 0
   for (const [rel, name] of active) {
     const r = spawnSync(process.execPath, [gate(rel), '--root', root], { stdio: 'inherit' })
     if (r.status !== 0) { console.error(`coreforge check: ${name} FAILED`); failed++ }
   }
+  console.log(`coreforge check: ${active.length} gate(s) ran, ${skipped} skipped${all ? '' : ' (tier 3 behind --all)'}`)
   return failed
 }
 
@@ -377,7 +419,7 @@ function doctor(root) {
 
 // --- dispatch --------------------------------------------------------------
 let code = 0
-if (cmd === 'check') code = checkTree(dir) ? 1 : 0
+if (cmd === 'check') code = checkTree(dir, { all: rest.includes('--all') }) ? 1 : 0
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
