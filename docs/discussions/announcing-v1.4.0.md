@@ -53,6 +53,8 @@ The trade-off is stated rather than hidden: every navigation is a full page load
 
 A gate reads the output afterwards - `static-profile` - because the flag states intent and the gate states what shipped. A static site that loads a client entry, ships an `index-*` or `vendor-*` bundle, or carries a `<pre-island>` placeholder nothing can mount fails `coreforge check`.
 
+The mode belongs to the engine, so this release also moves the prestruct pin to 1.7.0, the first version that carries it. Measured against the published tarball: a fresh static stamp renders 4/4 routes, logs `static: no client runtime; removed 3 orphaned asset(s)`, leaves only the stylesheet in `dist/assets`, and passes `coreforge check` with `STATIC-PROFILE: PASS (static profile: 5 page(s) with no client entry, no island placeholder, no bundle)`. The same tree stamped with the default profile still emits its bundle and one module script.
+
 ## What an adopter does
 
 Nothing, unless you want one of these.
@@ -61,4 +63,4 @@ If you bring your own markup, the content layer is already in your stamp after `
 
 `coreforge check` runs more gates than it did. A site that was green on 11 may find a real gap on 34 - that is the tier doing its job, and the run names what ran.
 
-For the static profile, `coreforge create --profile static` is the whole instruction, and DEPLOY.md carries the trade-off. The mode belongs to the engine, so a site whose pinned prestruct predates it builds the bundle and the `static-profile` gate says so instead of shipping the payload quietly.
+For the static profile, `coreforge create --profile static` is the whole instruction, and DEPLOY.md carries the trade-off. The pin this release carries is the engine release that implements it; a site that stays on an older prestruct builds the bundle and the `static-profile` gate says so instead of shipping the payload quietly.
