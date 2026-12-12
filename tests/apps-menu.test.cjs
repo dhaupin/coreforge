@@ -54,3 +54,31 @@ test('the shared rules are tokenized, so a pack swap retunes both surfaces', () 
 test('main.jsx imports the sheet, so the web surface gets it too', () => {
   assert.match(read('web/src/main.jsx'), /import '\.\/apps-menu\.css'/)
 })
+
+// A consumer that adopted the docs shell before the launcher shipped has the
+// include's markup but no `web/src/apps-menu.css` (nine trees on 1.1.6). The
+// surface used to read the source unconditionally, so `coreforge sync --check`
+// died with ENOENT and took the consumer's battery with it - crashtest #164.
+// The fixture is the real thing: a hardlinked copy of this tree with the source
+// removed, so the guard is proven by running sync, not by grepping it.
+test('sync skips the launcher asset when the tree has no web/src/apps-menu.css', () => {
+  const os = require('node:os')
+  const { execFileSync } = require('node:child_process')
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-sync-'))
+  try {
+    for (const rel of ['lib', 'packs', 'docs', 'web', 'site.config.js', 'package.json']) {
+      fs.cpSync(path.join(REPO, rel), path.join(tmp, rel), { recursive: true })
+    }
+    fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(tmp, 'node_modules'))
+    fs.rmSync(path.join(tmp, 'web', 'src', 'apps-menu.css'))
+    fs.rmSync(path.join(tmp, 'docs', 'assets', 'apps-menu.css'))
+    const out = execFileSync(process.execPath, [path.join(tmp, 'lib', 'sync.mjs'), '--check'], {
+      cwd: tmp,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    assert.match(out, /sync:check: PASS/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
