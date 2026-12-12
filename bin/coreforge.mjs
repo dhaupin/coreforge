@@ -245,6 +245,13 @@ function create(root) {
     console.error('  (the interactive prompt lands in a later pass; the answers file is the scriptable contract today)')
     return 1
   }
+  // `--repo` takes owner/name as happily as a URL, and everything downstream
+  // renders it as a link (header, JSON-LD, the docs edit_url). A slug must be
+  // completed once, here - otherwise a relative href bakes into every page and
+  // poststruct reports it as a broken internal link.
+  const rawRepo = String(answers.repo).trim().replace(/\.git$/, '').replace(/\/+$/, '')
+  if (/^[\w.-]+\/[\w.-]+$/.test(rawRepo)) answers.repo = `https://github.com/${rawRepo}`
+
   const site = siteFromAnswers(answers, pkg.version)
 
   // Validate the identity BEFORE writing anything: a bad docs.host (missing

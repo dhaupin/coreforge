@@ -19,9 +19,9 @@ function run(args) {
   return spawnSync(process.execPath, args, { cwd: REPO, encoding: 'utf8' });
 }
 
-function stamp() {
+function stamp(name = 'urlprobe', repo = 'dhaupin/urlprobe') {
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-docsurl-'));
-  const r = run([CLI, 'create', '--dir', dir, '--name', 'urlprobe', '--url', 'https://urlprobe.example.com', '--repo', 'dhaupin/urlprobe']);
+  const r = run([CLI, 'create', '--dir', dir, '--name', name, '--url', 'https://urlprobe.example.com', '--repo', repo]);
   assert.equal(r.status, 0, `create failed: ${r.stderr || r.stdout}`);
   return dir;
 }
@@ -67,6 +67,31 @@ test('docs disabled is a clean pass', () => {
     const r = gate(dir);
     assert.equal(r.status, 0, r.stderr || r.stdout);
     assert.match(r.stdout, /docs disabled/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a repo slug is completed into an absolute URL, once', () => {
+  const dir = stamp('urlprobe', 'dhaupin/sluggy');
+  try {
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8');
+    assert.match(cfg, /repo: 'https:\/\/github\.com\/dhaupin\/sluggy'/);
+    const docs = readFileSync(join(dir, 'docs/_config.yml'), 'utf8');
+    assert.match(docs, /^edit_url: https:\/\/github\.com\/dhaupin\/sluggy\/edit\/main$/m);
+    assert.equal(gate(dir).status, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a display name with a space does not leak into a URL path', () => {
+  const dir = stamp('Fresh Forge', 'dhaupin/freshforge');
+  try {
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8');
+    assert.match(cfg, /baseurl: '\/fresh-forge'/);
+    assert.doesNotMatch(cfg, /\/Fresh Forge/);
+    assert.equal(gate(dir).status, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

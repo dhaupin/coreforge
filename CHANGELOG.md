@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `create` normalizes the repo and slugifies the derived docs path
+
+The tiered gate surfaced two create-time bugs on a real fresh stamp. `--repo owner/name` was accepted as a slug and written through untouched, so the header, JSON-LD and docs edit link all rendered a relative href (`dhaupin/x`) - poststruct reported it as a broken internal link on every page. The slug is now completed to `https://github.com/owner/name` once, at create. And a display name with a space ("Fresh Forge") leaked into the derived docs path as `/Fresh Forge`, which the identity validator refused, so the stamp died before writing anything; the path and the org fallback now derive from a slug. A fresh stamp with a realistic name and a slug repo stamps, builds, and passes `coreforge check` end to end.
+
+
 ### Added: the docs footer (edit link, last updated) and heading permalinks
 
 The docs layout now renders "Edit this page" from an `edit_url` that `sync` derives from `site.repo` (`<repo>/edit/main`) - guarded, so a docs-only tree with no repo shows nothing instead of a dead link. "Last updated" reads an optional `docs/_data/updated.yml` and prints nothing without it, which keeps the date the author's rather than the build's. Headings get a copyable `#` anchor on hover, and the script only touches `h2[id]`/`h3[id]` so a heading without an id is left alone.
