@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: `check-docs-url`, and the three docs shapes in DEPLOY
+
+`docs.url` is what the footer renders, and it was the one config field with no gate: a stamp created without docs flags assumed `docs.<domain>` while the site's docs answered on a Pages org domain, and the link shipped dead. `check-docs-url` is a tier-1 gate now - `docs.url` must equal `docs.host + docs.baseurl` (trailing slashes ignored), an empty url with docs enabled fails, and a host that is neither the site nor a `docs.` subdomain is reported as a note because the Pages shape is legitimate. DEPLOY gains a table of the three shapes with the exact flags. `tests/docs-url.test.cjs` proves a mismatch fails, a repair passes, and docs disabled stays clean.
+
+
 ### Changed: `coreforge check` runs the shipped gates in tiers
 
 `checkTree()` ran 11 of the 34 gates in `lib/gates/`, and `doctor` delegates to the same function - so routes, head, shipped, tokens, theme-pack, a11y, contrast, icons, forms, media, overlays, tooltip, feedback, apps, performance, theme-boot, mount, ownership, pack, profile, layout, birth-gate and the release lane had no adopter entry point. They now run in three tiers: the floor every stamped site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `coreforge check --all`. Every run prints how many gates ran and how many were skipped, so "green" is legible instead of assumed.

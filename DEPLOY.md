@@ -73,6 +73,18 @@ The container is not optional. `AppLayout` renders page children as-is, so a pag
 
 ## 2. The docs (`docs/`, Jekyll + pagefind)
 
+### Where the docs live: three shapes, one rule
+
+`docs.host`, `docs.baseurl` and `docs.url` are three fields because the docs lane has three legitimate homes, and `docs.url` is what the footer and the nav link render:
+
+| shape | host | baseurl | url |
+| --- | --- | --- | --- |
+| subdomain | `https://docs.acme.dev` | `/` | `https://docs.acme.dev` |
+| same origin | `https://acme.dev` | `/docs` | `https://acme.dev/docs` |
+| separate host + path | `https://docs.example.org` | `/acme` | `https://docs.example.org/acme` |
+
+The rule is `url === host + baseurl` (trailing slashes ignored), and `check-docs-url` enforces it - a footer link to a host nobody checked is exactly the bug the gate exists for. `create` takes `--docsHost`, `--docsBaseurl` and `--docsUrl`; without them it assumes `docs.<domain>`, which is only the first shape. A Pages org domain (`https://docs.example.org/<repo>`) is the third, and the gate reports the unfamiliar host as a note rather than a failure.
+
 GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `docs/_config.yml`'s `url` + `baseurl` to YOUR deploy location FIRST - the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter means the workflow only fires on `docs/**` changes, so landing edits never cost a docs deploy.
 
 The docs lane is **one canonical reusable workflow**, owned by `dhaupin/freestruct` (`.github/workflows/docs-lane.yml`). It carries the runbook once - Jekyll, the hardened pagefind scrape, the pinned freestruct post-build layer, the optional crashtest dogfood campaign, the Pages artifact upload - with inputs (`docs-path` / `ruby-version` / `node-version` / `pagefind-version` / `freestruct-version` / `freestruct-cmd` / `strict` / `crashtest-ref`) and a `pagefind-version` output. Each repo keeps only a thin caller that sets its own inputs, permissions, concurrency group, and deploy job. A caller pins the lane by SHA: `uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@<sha>`; the caller must grant `pages: write` + `id-token: write` for the deploy half.

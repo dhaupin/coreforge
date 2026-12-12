@@ -120,6 +120,7 @@ function checkTree(root, opts = {}) {
 
   // [gate, name, tier, when]
   const legs = [
+    ['gates/check-docs-url.cjs', 'docs url', 1, () => existsSync(siteCfg)],
     ['gates/check-tokens.cjs', 'tokens', 1, () => web],
     ['gates/check-theme-pack.cjs', 'theme pack', 1, () => existsSync(siteCfg) && !docsOnly],
     ['gates/check-contrast.cjs', 'contrast', 1, () => existsSync(siteCfg) && !docsOnly],
