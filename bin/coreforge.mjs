@@ -76,7 +76,8 @@ create answers (flags or <dir>/site.json):
 create also selects the site-owned layers, and vendors a pack the site keeps:
   --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
   --layout <kit>     a layout kit under packs/public/layouts/<name>/
-  --profile <name>   landing | content | docs | app (checked against the stamped routes)
+  --profile <name>   landing | content | docs | static | app (checked against the stamped routes)
+                     static ships the prerendered HTML with no client bundle (#151)
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
@@ -144,6 +145,8 @@ function checkTree(root, opts = {}) {
     ['gates/check-feedback.cjs', 'feedback', 2, () => web],
     ['gates/check-tooltip.mjs', 'tooltip', 2, () => web],
     ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css')],
+    // reads the shipped output, so it wakes once there is a build to read.
+    ['gates/check-static-profile.cjs', 'static profile', 2, () => has('web/dist')],
     ['gates/check-theme-boot.mjs', 'theme boot', 2, () => has('web/public/theme-boot.js')],
     // repo-level: it compares the shell's lane with the stamped copy, so it
     // only means something in the coreforge repo itself.
