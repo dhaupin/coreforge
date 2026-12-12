@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-12
+
+The content layer. Until this release the shell styled what it rendered and left an adopter's own markup alone: a `pre`, a `table`, or a `code` span brought from an older site kept the browser's defaults, so a page could be correct and unreadable. `web/src/content.css` is a base layer for that markup, every selector inside `:where()` so a site's own rules win with no `!important` and no reset, and the docs lane reads a generated copy so one source paints both surfaces. Around it, `coreforge check` stopped running a third of its gates: it now runs the floor every site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `--all`, printing what ran and what slept so green is legible instead of assumed. `create` gained a static profile that ships the prerendered HTML with no client runtime, and stopped writing relative hrefs from a slug repo. Two gaps the tiered check exposed are gated now - `docs.url` must agree with `docs.host + docs.baseurl`, and the MANIFEST pin table is read rather than trusted - and the launcher's stylesheet falls back to the shell's own copy, so the nine trees that carry the include without the source stop rendering a bare list. Every entry below is battery-pinned.
+
 ### Added: the static profile (#151)
 
 A content site paid for a client bundle it never used: a prerendered page shipped 466 KB of JavaScript whose only job was to hydrate React and drive client-side routing. `coreforge create --profile static` now stamps the same shell with that runtime removed. The decision lives once, in the identity file (`profile: 'static'`); the `web/ssr.config.js` adapter derives prestruct's `hydrate: false` from it, so `npm run build` is the same command for every site and a stamped site cannot forget which profile it is. The key is emitted only for the static profile - every other profile's engine config is byte-identical to before, which matters because an engine that predates the mode warns on an unknown key.
