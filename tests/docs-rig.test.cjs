@@ -36,7 +36,7 @@ test('edit_url is derived from the repo', () => {
   assert.ok(repo, 'the docs config no longer carries repo:');
   const edit = CONFIG.match(/^edit_url:\s*"?([^"\n]*)"?$/m);
   assert.ok(edit, 'the docs config no longer carries edit_url:');
-  assert.equal(edit[1], `${repo[1].replace(/\.git$/, '').replace(/\/+$/, '')}/edit/main`);
+  assert.equal(edit[1], `${repo[1].replace(/\.git$/, '').replace(/\/+$/, '')}/edit/main/docs`);
 });
 
 test('heading permalinks only touch headings with an id', () => {
@@ -55,7 +55,7 @@ test('a repo slug still yields an absolute edit link', () => {
     const cfg = readFileSync(join(dir, 'docs/_config.yml'), 'utf8');
     const edit = cfg.match(/^edit_url:\s*"?([^"\n]*)"?$/m);
     assert.ok(edit, 'no edit_url in the generated docs config');
-    assert.equal(edit[1], 'https://github.com/dhaupin/slugprobe/edit/main');
+    assert.equal(edit[1], 'https://github.com/dhaupin/slugprobe/edit/main/docs');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

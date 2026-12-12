@@ -78,7 +78,7 @@ test('a repo slug is completed into an absolute URL, once', () => {
     const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8');
     assert.match(cfg, /repo: 'https:\/\/github\.com\/dhaupin\/sluggy'/);
     const docs = readFileSync(join(dir, 'docs/_config.yml'), 'utf8');
-    assert.match(docs, /^edit_url: https:\/\/github\.com\/dhaupin\/sluggy\/edit\/main$/m);
+    assert.match(docs, /^edit_url: https:\/\/github\.com\/dhaupin\/sluggy\/edit\/main\/docs$/m);
     assert.equal(gate(dir).status, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });

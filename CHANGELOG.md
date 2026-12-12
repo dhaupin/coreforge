@@ -13,7 +13,7 @@ The tiered gate surfaced two create-time bugs on a real fresh stamp. `--repo own
 
 ### Added: the docs footer (edit link, last updated) and heading permalinks
 
-The docs layout now renders "Edit this page" from an `edit_url` that `sync` derives from `site.repo` (`<repo>/edit/main`) - guarded, so a docs-only tree with no repo shows nothing instead of a dead link. "Last updated" reads an optional `docs/_data/updated.yml` and prints nothing without it, which keeps the date the author's rather than the build's. Headings get a copyable `#` anchor on hover, and the script only touches `h2[id]`/`h3[id]` so a heading without an id is left alone.
+The docs layout now renders "Edit this page" from an `edit_url` that `sync` derives from `site.repo` (`<repo>/edit/main/docs` - the docs prefix matters, because `page.path` is relative to the docs source) - guarded, so a docs-only tree with no repo shows nothing instead of a dead link. "Last updated" reads an optional `docs/_data/updated.yml` and prints nothing without it, which keeps the date the author's rather than the build's. Headings get a copyable `#` anchor on hover, and the script only touches `h2[id]`/`h3[id]` so a heading without an id is left alone.
 
 `tests/docs-rig.test.cjs` proves each guard, including that removing the edit-link guard makes the check fail.
 
