@@ -63,6 +63,14 @@ node scripts/og-image.mjs                                  # redraw the OG card 
 
 The old card and icons are only placeholder bytes; `template:check` guarantees they are never the shell's own.
 
+### Styling your content: two layers, and a container
+
+`web/src/content.css` is the **base content layer**: element defaults for `pre`, `code`, `table`, `ul`, `p`, `a`, `blockquote`, and `hr`, so semantic HTML an adopter brings reads correctly with no classes. It is imported once, after the layout, and every selector sits in `:where()` - specificity 0,0,0. A site that already styles an element wins by default, with no `!important` and no reset; a site that wants none of it deletes the import. The docs lane reads a generated copy (`docs/assets/content.css`), so one source paints both surfaces, and `check-tokens` holds the layer to the same token-only standard as the layout.
+
+`styles.css` and `pages.css` carry the **primitives**: `.wrap`, `.hero`, `.section`, `.grid`, `.card`, `.btn`, `.code`, `.highlight`. Use them when you want the shell's look; the content layer is what you get when you don't ask.
+
+The container is not optional. `AppLayout` renders page children as-is, so a page that does not open with `<div className="wrap">` runs edge to edge - a 960px column of text at 0px inset. The shell's own pages each open with `.wrap`; do the same, or the padding you expect will not be there.
+
 ## 2. The docs (`docs/`, Jekyll + pagefind)
 
 GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `docs/_config.yml`'s `url` + `baseurl` to YOUR deploy location FIRST - the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter means the workflow only fires on `docs/**` changes, so landing edits never cost a docs deploy.

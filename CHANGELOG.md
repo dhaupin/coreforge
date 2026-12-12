@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: a base content layer, so plain semantic HTML reads correctly
+
+`web/src/content.css` styles the HTML an adopter brings - `pre`, `code`, `table`, `ul`, `p`, `a`, `blockquote`, `hr` - with no classes required, imported once after the layout. Every selector sits in `:where()`, so its specificity is 0,0,0: a site that already styles an element wins by default, with no `!important` and no reset, and a site that wants none of it deletes the import. `DEPLOY` gains "Styling your content: two layers, and a container", which also states the `.wrap` contract - a page that does not open with it runs edge to edge.
+
+The layer carries the Rouge/Pygments token palette scoped to any `<pre>` (the shell's own rules only reach `.code` and `.highlight`, so highlighted code an adopter brings used to stay plain ink), `overflow-x` on `<pre>` plus `overflow-wrap` on prose and inline code so a long command cannot push the page wider than the viewport, and `.table-scroll`, which restores table columns while keeping the mobile scroll guard.
+
+The docs lane reads a generated copy (`docs/assets/content.css`, projected by `sync` like `apps-menu.css`), so one source paints both surfaces. `check-tokens` scans the layer, and `tests/content-layer.test.cjs` fails if a selector escapes `:where()`, if a colour or `!important` appears, or if the docs copy drifts from the source.
+
+
 ### Fixed: a same-origin worker was blocked by the shipped CSP
 
 `_headers` shipped `default-src 'none'` with no `worker-src`, so a page that started a `Worker` or `SharedWorker` from its own origin was blocked - and the failure surfaced as a JavaScript error, not a policy one. Both the dogfood and the template now declare `worker-src 'self'`, the comment block names the directive and why it is needed, and DEPLOY says which two cases still need an adopter edit (a worker served from a CDN, or a blob URL). `tests/headers-csp.test.cjs` reads both policies and fails if the directive disappears; it also proves a policy without it reads as missing, so the guard can actually bite.
