@@ -7,8 +7,10 @@
 //   - heading permalinks must only touch headings that already have an id.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { readFileSync, mkdtempSync, rmSync } = require('node:fs');
 const { join, dirname, resolve } = require('node:path');
+const { tmpdir } = require('node:os');
+const { spawnSync } = require('node:child_process');
 
 const REPO = resolve(dirname(__filename), '..');
 const LAYOUT = readFileSync(join(REPO, 'docs/_layouts/default.html'), 'utf8');
@@ -41,4 +43,20 @@ test('heading permalinks only touch headings with an id', () => {
   assert.match(LAYOUT, /h2\[id\], \.main h3\[id\]/);
   assert.match(LAYOUT, /a\.href = '#' \+ h\.id/);
   assert.match(LAYOUT, /\.heading-anchor/);
+});
+
+test('a repo slug still yields an absolute edit link', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-edit-'));
+  try {
+    const r = spawnSync(process.execPath, [join(REPO, 'bin/coreforge.mjs'), 'create', '--dir', dir,
+      '--name', 'slugprobe', '--url', 'https://slugprobe.example.com', '--repo', 'dhaupin/slugprobe'],
+      { cwd: REPO, encoding: 'utf8' });
+    assert.equal(r.status, 0, `create failed: ${r.stderr || r.stdout}`);
+    const cfg = readFileSync(join(dir, 'docs/_config.yml'), 'utf8');
+    const edit = cfg.match(/^edit_url:\s*"?([^"\n]*)"?$/m);
+    assert.ok(edit, 'no edit_url in the generated docs config');
+    assert.equal(edit[1], 'https://github.com/dhaupin/slugprobe/edit/main');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
