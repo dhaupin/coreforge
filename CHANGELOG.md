@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a generated asset nobody loads, and a warning nobody can clear
+
+`sync` wrote three docs assets on the assumption that every shell links them. Nine of the family's trees do not: their layout carries a `<style>` block and no `<link>`, so `docs/assets/apps-menu.css` was generated, committed, and never fetched - and the tree got a `theme.pack "default" does not resolve` warning on every run, for a pack that only the unread file needed. A warning that can never be cleared is a warning people learn to skip, which is worse than no warning at all.
+
+The consumer is now the test. `sync` emits a docs asset only when the shell asks for it by quoting its path in a link (`'<asset>'` or `'/<asset>'`); a comment that merely names the path does not count. Coreforge's own shell links all three and is unaffected, and a tree on the inline shell gets no assets and no pack warning.
+
+`tests/docs-assets.test.cjs` reproduces the inline shell - docsOnly, no pack, links stripped - and asserts both halves: nothing written, and no `WARN theme.pack` on stderr.
+
 ## [1.4.1] - 2026-12-13
 
 The install lane. Every test in this repo runs against the checkout, and the checkout has two things a published package does not: a `web/` directory, and a `node_modules` that carries the devDependencies. Five defects lived in exactly that difference, and four of them sat between `npm install` and a green build - `create` refused its own default theme, `build` could not find its own gates, `check-shipped` looked for poststruct where npm never installs it, and a fresh site failed its first build on a package it never declared. The fifth was on a phone: every form control was 26px wider than its parent. The fixes are small and the receipts are the point - each one carries a fixture that reproduces the consumer's shape, packing the tarball and stamping from the extracted tree, and the release itself was proved by installing into an empty directory and running `create`, `build`, and `doctor` to 0 fails.
@@ -49,18 +57,15 @@ The launcher's CSS is one source (`web/src/apps-menu.css`) rendered into `docs/a
 
 `tests/apps-menu.test.cjs` proves both shapes against the real sync: no include and no source writes nothing and passes `--check`; the include without the source writes the default verbatim and is current on the next check.
 
-
 ### Fixed: `sync` no longer dies on a tree that has no launcher stylesheet
 
 `docs/assets/apps-menu.css` is generated from `web/src/apps-menu.css`, and the render read that source unconditionally. Nine family trees carry the launcher's include but never got the source - they adopted the docs shell before the launcher shipped - so their next coreforge bump killed `coreforge sync --check` with `ENOENT` and took the whole battery job with it. That is crashtest #164: a dependabot bump that was fine, failing on a file the tree was never given. The surface now returns nothing when the source is absent, the same guard `content.css` already used, so a tree without the launcher skips the asset instead of crashing. `tests/apps-menu.test.cjs` copies the tree to a temp dir, removes both files, and runs the real sync; it fails with the ENOENT above without the guard.
 
 Adopting the launcher itself - the source plus the include's `assets/apps-menu.css` link - is still per-tree work, and nine trees carry the old hand-written include with neither.
 
-
 ### Fixed: `create` normalizes the repo and slugifies the derived docs path
 
 The tiered gate surfaced two create-time bugs on a real fresh stamp. `--repo owner/name` was accepted as a slug and written through untouched, so the header, JSON-LD and docs edit link all rendered a relative href (`dhaupin/x`) - poststruct reported it as a broken internal link on every page. The slug is now completed to `https://github.com/owner/name` once, at create. And a display name with a space ("Fresh Forge") leaked into the derived docs path as `/Fresh Forge`, which the identity validator refused, so the stamp died before writing anything; the path and the org fallback now derive from a slug. A fresh stamp with a realistic name and a slug repo stamps, builds, and passes `coreforge check` end to end.
-
 
 ### Added: the docs footer (edit link, last updated) and heading permalinks
 
@@ -68,18 +73,15 @@ The docs layout now renders "Edit this page" from an `edit_url` that `sync` deri
 
 `tests/docs-rig.test.cjs` proves each guard, including that removing the edit-link guard makes the check fail.
 
-
 ### Added: `check-docs-url`, and the three docs shapes in DEPLOY
 
 `docs.url` is what the footer renders, and it was the one config field with no gate: a stamp created without docs flags assumed `docs.<domain>` while the site's docs answered on a Pages org domain, and the link shipped dead. `check-docs-url` is a tier-1 gate now - `docs.url` must equal `docs.host + docs.baseurl` (trailing slashes ignored), an empty url with docs enabled fails, and a host that is neither the site nor a `docs.` subdomain is reported as a note because the Pages shape is legitimate. DEPLOY gains a table of the three shapes with the exact flags. `tests/docs-url.test.cjs` proves a mismatch fails, a repair passes, and docs disabled stays clean.
-
 
 ### Changed: `coreforge check` runs the shipped gates in tiers
 
 `checkTree()` ran 11 of the 34 gates in `lib/gates/`, and `doctor` delegates to the same function - so routes, head, shipped, tokens, theme-pack, a11y, contrast, icons, forms, media, overlays, tooltip, feedback, apps, performance, theme-boot, mount, ownership, pack, profile, layout, birth-gate and the release lane had no adopter entry point. They now run in three tiers: the floor every stamped site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `coreforge check --all`. Every run prints how many gates ran and how many were skipped, so "green" is legible instead of assumed.
 
 Two gates are scoped to where they mean something. The release lane compares the shell's workflow with the stamped copy, so it runs only where `templates/adopter/` exists (the coreforge repo). A docs-only stamp has no web surface, so the web gates stay asleep there rather than failing on files it never had. `tests/check-tier.test.cjs` proves both halves: a fresh stamp passes the gate, and a planted route drift - invisible to the old 11 - now fails the run.
-
 
 ### Added: a base content layer, so plain semantic HTML reads correctly
 
@@ -88,7 +90,6 @@ Two gates are scoped to where they mean something. The release lane compares the
 The layer carries the Rouge/Pygments token palette scoped to any `<pre>` (the shell's own rules only reach `.code` and `.highlight`, so highlighted code an adopter brings used to stay plain ink), `overflow-x` on `<pre>` plus `overflow-wrap` on prose and inline code so a long command cannot push the page wider than the viewport, and `.table-scroll`, which restores table columns while keeping the mobile scroll guard.
 
 The docs lane reads a generated copy (`docs/assets/content.css`, projected by `sync` like `apps-menu.css`), so one source paints both surfaces. `check-tokens` scans the layer, and `tests/content-layer.test.cjs` fails if a selector escapes `:where()`, if a colour or `!important` appears, or if the docs copy drifts from the source.
-
 
 ### Fixed: a same-origin worker was blocked by the shipped CSP
 
@@ -264,7 +265,6 @@ The theme-color paper was spelled three times: `theme.js`'s `PAPER` map, the inl
 
 The apps menu was styled twice: tokenized in `web/src/styles.css` for the React Popover, and hand-copied into `docs/_includes/apps-menu.html`'s `<style>` block with hardcoded 10px, 14px, and 12.5px values that never followed a pack swap. The rules now live in `web/src/apps-menu.css`, imported by the web entry and projected by `sync` into `docs/assets/apps-menu.css`, which the include links. The docs shell (toggle, grid, pane) is scoped to `details.apps-menu`, so the web build ignores it, and every shared value is a token, so one pack swap retunes both surfaces.
 
-
 - **The eyestruct arm is wired into the stamped lanes (issue #35).** Eyestruct 1.0.0 froze the contract and ships `eyestruct gate` (browserless, read-only over `labs/.eyes/`, exit 1 on unexplained drift), so the one family arm the rig did not compose is no longer theater to wire. The dogfood battery (`test.yml`) and the stamped adopter battery (`templates/adopter/.github/workflows/test.yml`) now carry an ARM-GATED row (pinned `eyestruct@1.1.0`, gated on `labs/.eyes/manifest.yml` existing) that runs the gate - an unseeded site stays parked instead of fake-red. Canon stays CI-cut (eyestruct's own ratify lane); the push battery only refuses drift. `MANIFEST.md` gains the engine-pin row. Fixture: `tests/template.test.cjs`.
 - **The docs-deploy caller triggers on `site.config.js` (issue #49).** The docs identity (`docs/_config.yml`, `docs/freestruct.config.yml`) is DERIVED from `site.config.js`, so an identity-only edit is a real docs change - but the path filter named only `docs/**`, so a name/description/url edit never fired a rebuild unless the author also committed the regenerated files. The caller's `paths` now names `site.config.js` (and, in the dogfood, the sync entrypoint `lib/sync.mjs`). The stamped caller names ONLY `site.config.js` - an adopter syncs with the `coreforge sync` CLI, not a repo file - so `lib/template.mjs` gained a token that strips the dogfood sync path from the copy. Fixture: `tests/template.test.cjs`.
 - **The rename's in-repo half: living surfaces drop `flowforge` (issue #36).** The package/workflow/brand surfaces were already `coreforge`; what remained was prose and citation drift. `MANIFEST.md`'s title (`# flowforge MANIFEST` -> `# coreforge MANIFEST`) and its living-surface rows (`flowforge create` -> `coreforge create`; `flowforge-theme` -> `site-theme`; `flowforge-paint-scheme` -> `site-paint-scheme`) are corrected, and the `flowforge#NN` issue citations in `test.yml` / `check-birth-gate.cjs` / `lint-packs.cjs` / `adopt-icons.mjs` / `census.test.cjs` become `coreforge#NN`. Dated era rows (`labs/prd-flowforge.md`, the `2026-10-25 flowforge round` history) keep the old name by design - lawful era wording, never rewritten. The YARD half (railyard's `mounts/state.json` + the `railyard_ferry`) and the govstruct roster flip are cross-repo and tracked on railyard.
@@ -289,7 +289,6 @@ The apps menu was styled twice: tokenized in `web/src/styles.css` for the React 
 ### Fixed: the ownership list named files the shell had stopped shipping (theme layer R10, T12)
 
 `lib/ownership.mjs` listed `web/src/fonts.css`, `web/src/consent.js`, `web/src/lexicon.js`, and four components (`ConsentBanner`, `Email`, `Inline`, `ShareButton`) that the tree does not contain, so `update` carried rules for files nobody had and `web/head.html` promised hooks with no file behind them. The dead entries are gone, `head.html` now says to add those extras yourself, and `check-ownership` refuses any explicit site-owned or shell-owned path that does not exist (prefixes and docs-only trees excepted). `check-docs-theme` also landed: it re-derives `docs/assets/docs-theme.css` from the pack and refuses a hand-copied palette in the docs layout.
-
 
 - **The template `.gitignore` missed the in-tree Jekyll + pagefind products (issue #48).** `npm run docs` builds IN-TREE (unlike the issue #22 scratch-copy recipe), so Jekyll drops `docs/.jekyll-cache/` and `docs/.jekyll-metadata` beside the source and pagefind drops `docs/pagefind/`. The belt-and-suspenders block ignored only `docs/_site/`, so a local build showed up as untracked noise (gamestruct had to add all four lines by hand). The root `.gitignore` and the generated `templates/site/.gitignore` now carry them. Fixture: `tests/template.test.cjs`.
 - **The docs-preview recipe never named the `PermissionError` trap (issue #47).** A no-sudo sandbox with a ruby already on the box dies at `bundle install` with `Bundler::PermissionError` (Bundler defaulted its path to the SYSTEM gem dir even though a user gem dir was on `PATH`), and DEPLOY.md §5 walked only the fully-unpacked-ruby path. §5 now leads with the `bundle config set --local path 'vendor/bundle'` one-liner (naming the error it cures), with the full recipe kept for the no-ruby case.
@@ -493,7 +492,6 @@ The package was on npm but the shell's own docs never said so. The npm URL is no
 
 `docs/discussions/announcing-v1.0.0.md` carried a dotted, slashless permalink (`permalink: discussions/announcing-v1.0.0`). Jekyll reads the `.0` as a file extension and emits the page EXTENSIONLESS on disk; freestruct's page scanner matches only `.html`/`.htm`, so the post was invisible to the post-build layer - no sitemap `<loc>`, no og/canonical - though it served 200. The post was not in the live sitemap. The trailing-slash form (`permalink: discussions/announcing-v1.0.0/`) emits `<slug>/index.html` and is seen. The index's "staged for the v1.0.0 tag" marker is corrected (1.0.0 is on npm, 2026-11-13). Two biting tests in `tests/docs-post-permalinks.test.cjs`. Ported from eyestruct (the same bug, fixed there first).
 
-
 ### 2026-11-13 - the /web family matrix (React 19 + Vite 8, prestruct ^1.5.0)
 
 The landing site moves onto the matrix prestruct 1.5.0 published: `react`/`react-dom` `^18.3.1 -> ^19.3.1`, `vite` `^5.4.0 -> ^8.3.7`, `@vitejs/plugin-react` `^4.3.1 -> ^6.3.0`, `prestruct` `^1.3.0 -> ^1.5.0`. The site bakes 3/3 pages with a clean audit on the new matrix.
@@ -502,7 +500,6 @@ The landing site moves onto the matrix prestruct 1.5.0 published: `react`/`react
 - **The web lane declares a Node floor** (`web/package.json` `engines.node >=20.19`, vite 8's floor). The repo's own battery still runs on Node 18/20; only the site build needs the newer floor.
 
 No version bump; the repo's own landing site, not the shipped surface.
-
 
 ## [1.0.0] - 2026-11-12
 
@@ -531,7 +528,6 @@ Owner directive: the family defaults to light. The product sites and docs sites 
 - `templates/site/` - regenerated (`npm run template`), so a stamped site is light-first (`web/index.html`, `docs/_layouts/default.html`, `site.config.js`).
 - Receipts: `npm test` 129/129; `npm run check` green (theme-parity, template:check, brand census, docs-lint).
 
-
 ### 2026-11-03 - breadcrumbs on (engine + this site)
 
 Google Search Console showed the family's properties under a breadcrumbs enhancement with 0 results. Recon split the fleet: the docs sites run freestruct (auto BreadcrumbList since 1.1.0); the product sites run prestruct, whose `buildJsonLd()` is site-wide by contract and could never emit a per-route trail. prestruct gained engine-level `breadcrumb: true` (injectMeta owns the route path), and this repo turned the discovery surface on in its configs.
@@ -540,7 +536,6 @@ Google Search Console showed the family's properties under a breadcrumbs enhance
 - `web/ssr.config.js` + `templates/site/web/ssr.config.js` - `breadcrumb: true`, so every stamped site inherits it.
 - Receipts: docs config validates against the pinned engine; docs sync:check PASS where generated.
 - No version bump; a discovery-surface opt-in.
-
 
 ### Changed
 
@@ -562,7 +557,6 @@ Google Search Console showed the family's properties under a breadcrumbs enhance
 - **The phone publish lane sat at `lib/`, out of step with the family.** `ship-from-download.cjs` is the one family tool that travels by COPY, not `npm install`: every one of the twelve siblings vendors it at `scripts/ship-from-download.cjs`, and the file's own header names that path - but Phase 1's `scripts/` -> `lib/` move had carried it along, so the tool's own header and its location disagreed (and, being under `lib/`, it rode the npm tarball, which the family's own `verify-release.cjs` forbids: `scripts/` is a repo-local tool dir and never ships). It moves back to `scripts/` (the family convention), `MANIFEST.md` / `AGENTS.md` / `README.md` / `DEPLOY.md` (which never documented the lane) follow, and `package.json`'s `check` + `tests/ship-from-download.test.cjs`'s require path follow the move.
 
 - **The release ladder's `verify` job no longer races `release`.** `verify` now declares `needs: [publish, release]`, so it waits for the GH release object and its attached tarball before judging them. A bare `needs: publish` ran `verify` CONCURRENTLY with `release`: on a fresh cut the registry read replicas had not settled and the asset was not yet attached, so a publish that in fact succeeded failed red and needed a manual re-run (the packstruct 1.1.0 first cut). `verify` still stands alone in verify-only mode (`publish` and `release` both skipped). The propagation poll budgets also widened: the release-attach poll 120s -> 300s, and the registry poll in `lib/verify-release.cjs` 120s -> 360s. `tests/release-verify.test.cjs` pins the dependency so a regression fails by name.
-
 
 ### The Jekyll filter gate refuses unknown Liquid tags (2026-11-04)
 
@@ -745,7 +739,6 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 ### Added: the shipped audit arms the prose pack
 
 `check-shipped` now arms poststruct's `prose` pack (no emoji, AI cliches, caps shout, straight double quotes, filler words) whenever the resolved poststruct ships it, so the pin bump to 1.4.0 is the only switch left. The pack is armed from a throwaway config directory with an absolute audit target, because poststruct reads its config from the cwd and a gate must not write the repo root. The tree audits clean today: five baked pages, zero FAILs, with the core rules (dashes, lorem, whitespace, leaked markup) as before.
-
 
 - `site.config.js` (root) - THE site identity, authored once, read everywhere (Phase 0 of `labs/prd-flowforge.md`). Holds name, wordmark, tagline, description, url, repo, author, maker, org, docs block, theme block (the two axes as protocol constants), nav vocabulary, footer extras, routes, and the 404 copy. Named for the CONCERN, not the tool (PRD 5.1): a product-named config would force prestruct and freestruct to depend on flowforge, inverting the engine-to-shell dependency. Added to `package.json` `files` so adopters get it.
 - `web/src/site.js` - the web bundle's single accessor for the identity (re-exports the root config + a `routeMeta(path)` helper), so the deep relative path appears exactly once and every surface imports one module.
