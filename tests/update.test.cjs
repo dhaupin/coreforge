@@ -156,6 +156,30 @@ test('update moves an unmodified shell, conflicts a modified one, and never clob
   }
 })
 
+test('a shell file already at the new content converges instead of conflicting', () => {
+  const dir = tmp('coreforge-upd-converge-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'convergeforge')
+    const rel = ['site', 'web', 'src', 'components', 'Footer.jsx']
+    appendFileSync(join(nt.templates, ...rel), '\n// shell fix\n')
+    // The site hand-applied the same fix (a cherry-pick, or a re-stamp by hand).
+    appendFileSync(join(dir, 'web', 'src', 'components', 'Footer.jsx'), '\n// shell fix\n')
+
+    const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.doesNotMatch(up.stdout, /conflicts:/)
+    assert.ok(!existsSync(join(dir, '.coreforge', 'updates')), 'an already-current file is not a conflict')
+    assert.match(readFileSync(join(dir, '.coreforge', 'stamp.json'), 'utf8'), /Footer\.jsx/)
+
+    const after = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
+    assert.equal(after.status, 0, after.stdout + after.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
+
 test('update migrates the shell\'s old build script and adds build:web', () => {
   const dir = tmp('coreforge-upd-build-')
   const nt = newTemplate()
