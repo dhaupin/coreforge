@@ -28,6 +28,14 @@ Adopting the shell as a docs-only tree (railyard's shape) turned up four defects
 
 `tests/docs-assets.test.cjs`, `tests/adopter-edges.test.cjs`, and `tests/update-docs-only.test.cjs` hold the three shapes: an inline shell, a CommonJS identity, and a docs-only update.
 
+### Added: `theme.overrides`, the seam a re-stamp leaves alone
+
+A pack is shared across the family, so a site that wants its own palette had no move but to fork the layout - and a fork is exactly what a re-stamp has to clobber or keep forever. `site.config.js` now takes `theme.overrides`, a map of CSS custom properties that `sync` appends after the pack in **both** generated surfaces (`web/src/themes/active.css` and `docs/assets/docs-theme.css`), so the web and the docs agree and the site's tokens win by source order.
+
+The map is a render contract and is validated as one: keys must be `--name`, values may not carry `;`, `{` or `}`. A site that needs more than tokens owns a stylesheet; an override is a declaration, never a rule.
+
+`tests/theme-overrides.test.cjs` holds both halves: the override lands after the pack in both files, and a malformed map is refused by name.
+
 ## [1.4.1] - 2026-12-13
 
 The install lane. Every test in this repo runs against the checkout, and the checkout has two things a published package does not: a `web/` directory, and a `node_modules` that carries the devDependencies. Five defects lived in exactly that difference, and four of them sat between `npm install` and a green build - `create` refused its own default theme, `build` could not find its own gates, `check-shipped` looked for poststruct where npm never installs it, and a fresh site failed its first build on a package it never declared. The fifth was on a phone: every form control was 26px wider than its parent. The fixes are small and the receipts are the point - each one carries a fixture that reproduces the consumer's shape, packing the tarball and stamping from the extracted tree, and the release itself was proved by installing into an empty directory and running `create`, `build`, and `doctor` to 0 fails.
