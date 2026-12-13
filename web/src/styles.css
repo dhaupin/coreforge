@@ -428,6 +428,10 @@ table.attacks td .why { color: var(--ink-soft); font-size: var(--text-7); }
 
 .field__control,
 .control {
+  /* width: 100% plus 24px of padding plus a 2px border overflows its parent
+     by 26px under the default content-box; the select escapes it only because
+     the UA gives a select its own intrinsic width. */
+  box-sizing: border-box;
   font: inherit;
   font-size: var(--text-10);
   color: var(--ink);

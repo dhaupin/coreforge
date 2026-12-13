@@ -274,12 +274,17 @@ function create(root) {
   // way the identity is: a pack name that resolves to nothing would otherwise
   // produce a site whose battery refuses on the first `npm run check`.
   const themeName = answers.theme || 'default'
-  const pack = resolveThemePack(PKG_ROOT, themeName)
+  // The site-owned theme lives in the template the stamp copies, not at the
+  // package root: `check:pack` keeps `web/` out of the tarball, so a resolver
+  // rooted only at PKG_ROOT finds the theme in a checkout and never from npm.
+  // Package root first (a checkout), then the template (the tarball).
+  const pack = resolveThemePack(PKG_ROOT, themeName) || resolveThemePack(TEMPLATE, themeName)
   const layoutKit = answers.layout || 'default'
   const kitDir = layoutKit === 'default' ? null : join(PKG_ROOT, 'packs', 'public', 'layouts', layoutKit)
   const choiceErrors = []
   if (!pack) {
-    choiceErrors.push(`theme "${themeName}" does not resolve. Looked in:\n${packSearchPaths(PKG_ROOT, themeName).map((p) => `    ${p}`).join('\n')}`)
+    const looked = [...packSearchPaths(PKG_ROOT, themeName), ...packSearchPaths(TEMPLATE, themeName)]
+    choiceErrors.push(`theme "${themeName}" does not resolve. Looked in:\n${looked.map((p) => `    ${p}`).join('\n')}`)
   } else if (pack.problems.length) {
     choiceErrors.push(...pack.problems.map((p) => `theme "${themeName}": ${p}`))
   } else if (pack.kind === 'npm') {
