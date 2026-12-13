@@ -50,6 +50,21 @@ A screenshot shows what a browser did with the markup; it does not show why. The
 
 Change the pack (`web/src/themes/default.css` and its schemes), then run the battery. The scales are the API: a new value gets a name before it gets a consumer, and a new consumer is what proves the name is needed. The docs surface paints from the same pack; `check-theme-parity` holds the two halves together. `check-tooltip` holds the WCAG 1.4.13 tooltip contract, `check-apps` enforces a declared roster order, `check-pack` validates every shipped pack, `check-ownership` refuses an ownership entry that names no file, and `check-docs-theme` plus `check-theme-boot` prove the docs lane and the browser's first paint derive from the same pack.
 
+## A site's own tokens: `theme.overrides`
+
+A pack is shared, so a site that wants its own inks does not edit it and does not fork the layout. It declares the delta:
+
+```js
+theme: {
+  pack: 'default',
+  overrides: { '--paper': '#0a1113', '--accent': '#8894f4' },
+},
+```
+
+`sync` appends that map as a `:root` block after the pack in **both** generated surfaces - `web/src/themes/active.css` and `docs/assets/docs-theme.css` - so the web and the docs cannot disagree, and the override wins by source order. This is the seam a re-stamp leaves alone: the shell is replaced, the pack stays the pack, and the site's palette lives in its own config.
+
+The map is validated at the authoring point: keys must be CSS custom properties (`--name`), and values may not carry `;`, `{` or `}` - an override is a declaration, never a rule. A site that needs more than tokens (new components, a different skeleton) owns a stylesheet, not an override.
+
 ## The docs lane reads this pack
 
 `docs/assets/docs-theme.css` is generated from the pack by `__NAME__ sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.
