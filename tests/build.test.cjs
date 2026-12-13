@@ -1,0 +1,66 @@
+'use strict'
+
+// tests/build.test.cjs - `coreforge build` runs the shell's own gates from an
+// installed package. The adopter root has no lib/; the gates live beside the
+// build orchestrator in node_modules/coreforge/lib.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
+const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { join, dirname, resolve } = require('node:path')
+
+const ROOT = resolve(dirname(__filename), '..')
+const BUILD = join(ROOT, 'lib', 'build.mjs')
+
+const PAGE = `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fixture page for the build gate</title>
+<meta name="description" content="A fixture page with a description long enough for the shipped-tree audit to accept it without a warning." />
+<link rel="canonical" href="https://example.com/" />
+<meta property="og:title" content="Fixture page for the build gate" />
+<meta property="og:description" content="A fixture page with a description long enough for the shipped-tree audit to accept it without a warning." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://example.com/" />
+<meta property="og:site_name" content="Fixture" />
+<meta property="og:locale" content="en_US" />
+<meta property="og:image" content="https://example.com/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="Fixture social card" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Fixture page for the build gate" />
+<meta name="twitter:description" content="A fixture page with a description long enough for the shipped-tree audit to accept it without a warning." />
+<meta name="twitter:image" content="https://example.com/og.png" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Fixture","url":"https://example.com/"}</script>
+</head>
+<body><a class="skip-link" href="#main">Skip to content</a><main id="main"><h1>Fixture page</h1></main></body></html>
+`
+
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-build-'))
+  mkdirSync(join(root, 'web', 'dist'), { recursive: true })
+  writeFileSync(join(root, 'web', 'dist', 'index.html'), PAGE)
+  writeFileSync(join(root, 'web', 'dist', 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n')
+  writeFileSync(join(root, 'web', 'dist', 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc><lastmod>2026-12-12</lastmod></url></urlset>\n')
+  writeFileSync(join(root, 'site.config.js'), 'export default { build: {}, performance: {} }\n')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({
+    name: 'fixture',
+    private: true,
+    scripts: { 'build:web': 'node -e "process.stdout.write(\'web build\\n\')"' },
+  }, null, 2) + '\n')
+  return root
+}
+
+test('build runs the gates beside the installed package, not from the adopter root', () => {
+  const root = fixture()
+  const res = spawnSync(process.execPath, [BUILD, '--root', root], { encoding: 'utf8' })
+  rmSync(root, { recursive: true, force: true })
+  const out = `${res.stdout}${res.stderr}`
+  assert.equal(res.status, 0, out)
+  assert.match(out, /HEAD: PASS/)
+  assert.match(out, /SHIPPED: PASS/)
+  assert.doesNotMatch(out, /Cannot find module/)
+})
