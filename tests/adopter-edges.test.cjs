@@ -1,0 +1,107 @@
+// The edges a docs-only adopter meets on the way in.
+//
+// Three shapes railyard found in practice, none of which the shell's own tree
+// exercises: a CommonJS site.config.js (a repo with no "type": "module"), a
+// stray web/public asset with no React shell behind it, and an identity field
+// left out. The first two must work; the third must fail by name, not with a
+// TypeError from inside the write loop.
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+
+const REPO = path.join(__dirname, '..')
+
+function fixture(mutate) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-edges-'))
+  for (const rel of ['bin', 'lib', 'packs', 'docs', 'web', 'templates', 'site.config.js', 'package.json']) {
+    fs.cpSync(path.join(REPO, rel), path.join(tmp, rel), { recursive: true })
+  }
+  fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(tmp, 'node_modules'))
+  // The adopter's manifest shape, not the shell's: coreforge is ESM, and a
+  // tree like railyard has no "type": "module", so its site.config.js is CJS.
+  const pkgPath = path.join(tmp, 'package.json')
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+  delete pkg.type
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+  if (mutate) mutate(tmp)
+  return tmp
+}
+
+const run = (tmp, script, ...args) =>
+  spawnSync(process.execPath, [path.join(tmp, script), ...args], { cwd: tmp, encoding: 'utf8' })
+
+// railyard's shape: no "type": "module", so the identity is CommonJS and
+// coreforge's `import()` hands back module.exports as the default.
+const CJS_CONFIG = `module.exports = {
+  name: 'railprobe',
+  wordmark: { accent: 'rail', rest: 'probe' },
+  description: 'A docs-only probe of the CommonJS identity shape.',
+  url: 'https://railprobe.example.org',
+  docsOnly: true,
+  repo: 'https://github.com/example/railprobe',
+  npm: 'https://www.npmjs.com/package/railprobe',
+  author: 'example',
+  maker: { label: 'Example', url: 'https://example.org' },
+  org: { name: 'Example', url: 'https://example.org' },
+  docs: {
+    enabled: true,
+    title: 'railprobe docs',
+    url: 'https://docs.example.org/railprobe',
+    host: 'https://docs.example.org',
+    baseurl: '/railprobe',
+  },
+  theme: { themeKey: 'site-theme', schemeKey: 'site-paint-scheme', defaultMode: 'light', defaultScheme: 'petrol' },
+  apps: [],
+}
+`
+
+test('a CommonJS site.config.js is a first-class identity', () => {
+  const tmp = fixture((dir) => fs.writeFileSync(path.join(dir, 'site.config.js'), CJS_CONFIG))
+  try {
+    const sync = run(tmp, 'lib/sync.mjs')
+    assert.equal(sync.status, 0, sync.stderr)
+    const cfg = fs.readFileSync(path.join(tmp, 'docs', '_config.yml'), 'utf8')
+    assert.match(cfg, /^brand_accent: rail$/m)
+    assert.match(cfg, /^brand_rest: probe$/m)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a docs-only tree with a public asset is not asked for a React icon shell', () => {
+  const tmp = fixture((dir) => {
+    fs.writeFileSync(path.join(dir, 'site.config.js'), CJS_CONFIG)
+    fs.mkdirSync(path.join(dir, 'web', 'public'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'web', 'public', 'logo.png'), 'png')
+    fs.writeFileSync(
+      path.join(dir, 'docs', 'index.md'),
+      '---\ntitle: Home\ndescription: The probe.\nlayout: default\npermalink: /\n---\n\n# Home\n',
+    )
+  })
+  try {
+    const doctor = run(tmp, 'bin/coreforge.mjs', 'doctor', '--root', tmp)
+    assert.doesNotMatch(doctor.stdout + doctor.stderr, /icons FAILED/, 'no React shell, so no icon gate')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a missing identity field fails by name, not with a TypeError', () => {
+  const tmp = fixture((dir) => {
+    fs.writeFileSync(
+      path.join(dir, 'site.config.js'),
+      CJS_CONFIG.replace(/\n  wordmark: \{[^}]*\},/, ''),
+    )
+  })
+  try {
+    const sync = run(tmp, 'lib/sync.mjs')
+    assert.equal(sync.status, 1, 'a malformed identity refuses before writing')
+    assert.match(sync.stderr, /wordmark\.accent is required/)
+    assert.doesNotMatch(sync.stderr, /TypeError/, 'the render must never be the validator')
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
