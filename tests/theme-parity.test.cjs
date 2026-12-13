@@ -28,7 +28,7 @@ function runGate(scriptPath) {
   }
 }
 
-// Build a minimal fixture tree: theme.js + the two surfaces, overridable.
+// Build a minimal fixture tree: theme-paper.js + the two surfaces, overridable.
 function fixture({ schemes, styles, docs }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-parity-'))
   fs.mkdirSync(path.join(dir, 'web', 'src'), { recursive: true })
@@ -36,7 +36,7 @@ function fixture({ schemes, styles, docs }) {
   fs.mkdirSync(path.join(dir, 'lib', 'gates'), { recursive: true })
   fs.copyFileSync(path.join(ROOT, 'lib', 'root.cjs'), path.join(dir, 'lib', 'root.cjs'))
   fs.copyFileSync(GATE, path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs'))
-  fs.writeFileSync(path.join(dir, 'web', 'src', 'theme.js'),
+  fs.writeFileSync(path.join(dir, 'web', 'src', 'theme-paper.js'),
     `export const SCHEMES = [${schemes.map((s) => `'${s}'`).join(', ')}]\n`)
   fs.writeFileSync(path.join(dir, 'web', 'src', 'styles.css'), styles)
   fs.writeFileSync(path.join(dir, 'docs', '_layouts', 'default.html'), docs)

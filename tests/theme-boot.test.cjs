@@ -10,6 +10,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const vm = require('node:vm')
 
 const REPO = path.join(__dirname, '..')
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8')
@@ -51,6 +52,17 @@ test('both generated surfaces are exactly a fresh render of the live pack', asyn
   assert.equal(read('web/public/theme-boot.js'), renderThemeBoot(site, css))
 })
 
+test('the generated scheme list keeps petrol first and includes a custom pack scheme', async () => {
+  const { renderThemePaper } = await paper()
+  const css = `
+    :root { --paper: #000; }
+    html[data-theme="light"] { --paper: #fff; }
+    html[data-scheme="ocean"] { --paper: #111; }
+    html[data-scheme="ocean"][data-theme="light"] { --paper: #eee; }
+  `
+  assert.match(renderThemePaper(css), /export const SCHEMES = \['petrol', 'ocean'\]/)
+})
+
 test('the boot honors theme.defaultScheme when storage is empty', async () => {
   const { renderThemeBoot } = await paper()
   const { readThemePack } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
@@ -59,7 +71,49 @@ test('the boot honors theme.defaultScheme when storage is empty', async () => {
     { ...site, theme: { ...site.theme, defaultScheme: 'bestiary' } },
     readThemePack(REPO, site.theme.pack),
   )
-  assert.match(boot, /localStorage\.getItem\('site-paint-scheme'\) \|\| 'bestiary'/)
+  assert.match(boot, /var fallback = 'bestiary'/)
+  assert.match(boot, /localStorage\.getItem\('site-paint-scheme'\) \|\| fallback/)
+})
+
+test('the boot validates a stored scheme and clears a stale static scheme', async () => {
+  const { renderThemeBoot } = await paper()
+  const { readThemePack } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
+  const site = (await import(path.join(REPO, 'site.config.js'))).default
+  const css = readThemePack(REPO, site.theme.pack)
+  const bootFor = (defaultScheme) =>
+    renderThemeBoot({ ...site, theme: { ...site.theme, defaultScheme } }, css)
+  const run = (boot, { stored, staticScheme, storedTheme }) => {
+    const el = { dataset: {} }
+    if (staticScheme !== undefined) el.dataset.scheme = staticScheme
+    const attrs = {}
+    const meta = { setAttribute: (k, v) => { attrs[k] = v } }
+    const document = {
+      documentElement: el,
+      querySelector: () => meta,
+      createElement: () => ({ setAttribute() {} }),
+      head: { appendChild() {} },
+    }
+    const store = { 'site-paint-scheme': stored, 'site-theme': storedTheme }
+    const localStorage = { getItem: (k) => store[k] ?? null }
+    vm.runInNewContext(boot, { document, localStorage })
+    return { scheme: el.dataset.scheme, theme: el.dataset.theme, color: attrs.content }
+  }
+
+  // A stale static scheme must not survive an invalid stored value.
+  assert.deepEqual(run(bootFor('petrol'), { stored: 'bogus', staticScheme: 'bestiary' }), {
+    scheme: undefined, theme: 'light', color: '#edf3f2',
+  })
+  // The default wins when the stored scheme is unknown.
+  assert.deepEqual(run(bootFor('bestiary'), { stored: 'bogus', staticScheme: 'golden' }), {
+    scheme: 'bestiary', theme: 'light', color: '#f4efe6',
+  })
+  // Petrol is the base, so it clears the attribute instead of spelling it.
+  assert.deepEqual(run(bootFor('bestiary'), { stored: 'petrol', staticScheme: 'bestiary' }), {
+    scheme: undefined, theme: 'light', color: '#edf3f2',
+  })
+  assert.deepEqual(run(bootFor('bestiary'), { stored: 'golden', staticScheme: 'bestiary', storedTheme: 'dark' }), {
+    scheme: 'golden', theme: 'dark', color: '#121011',
+  })
 })
 
 test('index.html has no static meta and no inline map; it loads the generated boot', () => {
@@ -69,10 +123,12 @@ test('index.html has no static meta and no inline map; it loads the generated bo
   assert.match(html, /<script src="%BASE_URL%theme-boot\.js"><\/script>/)
 })
 
-test('theme.js imports the generated map instead of carrying one', () => {
+test('theme.js imports the generated map and scheme list instead of carrying them', () => {
   const js = read('web/src/theme.js')
-  assert.match(js, /import \{ PAPER \} from '\.\/theme-paper\.js'/)
+  assert.match(js, /import \{ PAPER, SCHEMES \} from '\.\/theme-paper\.js'/)
   assert.doesNotMatch(js, /const PAPER = \{/)
+  assert.doesNotMatch(js, /const SCHEMES = \[/)
+  assert.match(read('web/src/theme-paper.js'), /export const SCHEMES = \['petrol', 'golden', 'jade', 'bestiary'\]/)
 })
 
 test('the ledger pack derives its own warm paper, so a swap moves the boot too', async () => {
