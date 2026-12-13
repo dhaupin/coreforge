@@ -46,10 +46,14 @@ test('the configured theme defaults reach both surfaces', () => {
   for (const s of docs) {
     assert.match(s, /site\.default_scheme/)
     assert.match(s, /site\.default_mode/)
+    assert.match(s, /<html lang="en" data-theme="\{\{ site\.default_mode \| default: 'light' \}\}" data-scheme="\{\{ site\.default_scheme \| default: 'petrol' \}\}" data-schemes="\{\{ site\.schemes \| join: ' ' \}\}">/)
+    assert.match(s, /\{% for scheme in site\.schemes %\}<option value="\{\{ scheme \}\}">/)
+    assert.doesNotMatch(s, /<option value="golden">/, 'the docs scheme list is generated, not hardcoded')
   }
   const cfg = fs.readFileSync('docs/_config.yml', 'utf8')
   assert.match(cfg, /^default_scheme: petrol$/m)
   assert.match(cfg, /^default_mode: light$/m)
+  assert.match(cfg, /^schemes: \[bestiary, golden, jade, petrol\]$/m)
 })
 
 test('the docs title falls back to the site title without an empty pipe', () => {
