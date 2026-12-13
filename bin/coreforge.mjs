@@ -126,7 +126,9 @@ function checkTree(root, opts = {}) {
     ['gates/check-theme-pack.cjs', 'theme pack', 1, () => existsSync(siteCfg) && !docsOnly],
     ['gates/check-contrast.cjs', 'contrast', 1, () => existsSync(siteCfg) && !docsOnly],
     ['gates/check-a11y.cjs', 'a11y', 1, () => web],
-    ['gates/check-icons.cjs', 'icons', 1, () => has('web/public')],
+    // reads web/src/components/Icon.jsx: a docs-only tree with a stray public
+    // asset (a logo) has no React shell to answer, and must not be asked for one.
+    ['gates/check-icons.cjs', 'icons', 1, () => web],
     ['gates/check-head.cjs', 'head', 1, () => dist],
     ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
     ['gates/check-performance.cjs', 'performance', 1, () => true],

@@ -14,6 +14,20 @@ The consumer is now the test. `sync` emits a docs asset only when the shell asks
 
 `tests/docs-assets.test.cjs` reproduces the inline shell - docsOnly, no pack, links stripped - and asserts both halves: nothing written, and no `WARN theme.pack` on stderr.
 
+### Fixed: four edges an adopter meets on the way in
+
+Adopting the shell as a docs-only tree (railyard's shape) turned up four defects that the shell's own tree cannot see, because its own tree has a React rig, a published package, and an identity that was authored rather than migrated.
+
+**`doctor` demanded a React icon shell from a docs-only tree.** The icons gate woke on `web/public` alone, but it reads `web/src/components/Icon.jsx`. A docs-only tree with one public asset - a logo - failed a gate it had no way to satisfy short of growing a whole landing rig. It now wakes on `web/src`, like every other React gate.
+
+**The frontmatter gate named a sibling's path.** Its permalink rule tested for the literal string `crashtest`, so a tree that baked *its own* baseurl into a permalink passed, and the refusal told every adopter the site composes `/crashtest/<permalink>`. The rule now reads `docs/_config.yml`'s `baseurl` and speaks the site's own path, which also catches the case it was written for.
+
+**A missing identity field crashed the render.** `sync` interpolates `wordmark.accent` and friends unguarded, so omitting one surfaced as a `TypeError` from inside the write loop with a stack trace and no field name. `validateRenderable` now refuses first, naming every missing field. It is deliberately separate from `validateIdentity`, which `create` calls with the narrower shape it was handed; `wordmark.rest` may be empty (a one-word brand), and `npm` is optional - a fresh site has no package yet, and an empty `npm_url` used to render a dead npm link, so the key is now omitted instead.
+
+**`update` grew a web rig on a docs-only tree.** `sync` skips every `web/*` target when `docsOnly` is true; `update` did not, so adopting a docs-only site and updating it materialized a landing rig, and `update --check` listed those files as `added` on a tree with no `web/` at all. `update` now filters the same way, in the adopt baseline and the diff alike.
+
+`tests/docs-assets.test.cjs`, `tests/adopter-edges.test.cjs`, and `tests/update-docs-only.test.cjs` hold the three shapes: an inline shell, a CommonJS identity, and a docs-only update.
+
 ## [1.4.1] - 2026-12-13
 
 The install lane. Every test in this repo runs against the checkout, and the checkout has two things a published package does not: a `web/` directory, and a `node_modules` that carries the devDependencies. Five defects lived in exactly that difference, and four of them sat between `npm install` and a green build - `create` refused its own default theme, `build` could not find its own gates, `check-shipped` looked for poststruct where npm never installs it, and a fresh site failed its first build on a package it never declared. The fifth was on a phone: every form control was 26px wider than its parent. The fixes are small and the receipts are the point - each one carries a fixture that reproduces the consumer's shape, packing the tarball and stamping from the extracted tree, and the release itself was proved by installing into an empty directory and running `create`, `build`, and `doctor` to 0 fails.
