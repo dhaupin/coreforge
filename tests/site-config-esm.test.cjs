@@ -31,7 +31,12 @@ test('the generated ESM view is sync-owned and the template does not carry it', 
   assert.equal(fs.existsSync(path.join(REPO, 'templates/site/web/src/site.config.js')), false, 'sync owns the view, not the template')
 })
 
-test('a CommonJS site.config.js builds the web lane', () => {
+test('a CommonJS site.config.js builds the web lane', (t) => {
+  const prestruct = path.join(REPO, 'web/node_modules/.bin/prestruct')
+  if (!fs.existsSync(prestruct)) {
+    t.skip('web dependencies are not installed; the CI fixture step runs this after `npm install --prefix web`')
+    return
+  }
   const site = path.join(tmp(), 'site')
   execFileSync(process.execPath, [path.join(REPO, 'bin', 'coreforge.mjs'), 'create', site, ...ANSWERS], { encoding: 'utf8' })
 
