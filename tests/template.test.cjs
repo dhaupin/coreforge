@@ -271,3 +271,15 @@ test('the template loads the generated boot instead of carrying the theme tokens
   assert.match(cfg, /__DEFAULT_SCHEME__/)
 })
 
+// The token pass replaced the shell's version by blind substring split, so at
+// 1.4.1 the WCAG criterion "1.4.13" in the template's own prose became
+// `__SITE_VERSION__3` - a stamped site would ship a corrupted accessibility
+// citation. A version is a number, not a prefix; this pins both halves.
+test('a version-shaped number inside prose is not tokenized', () => {
+  execFileSync(process.execPath, [TEMPLATE], { cwd: ROOT, stdio: 'pipe' })
+  const theme = fs.readFileSync(path.join(OUT, 'docs', 'theme.md'), 'utf8')
+  const tooltip = fs.readFileSync(path.join(OUT, 'web', 'src', 'components', 'Tooltip.jsx'), 'utf8')
+  assert.match(theme, /WCAG 1\.4\.13/, 'the criterion number must survive the token pass')
+  assert.match(tooltip, /WCAG 1\.4\.13/)
+  assert.doesNotMatch(theme + tooltip, /__SITE_VERSION__\d/, 'a version token never eats the tail of a longer number')
+})
