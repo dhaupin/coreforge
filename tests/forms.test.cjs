@@ -52,3 +52,20 @@ test('a hidden input is exempt (it renders nothing)', () => {
   const res = run({ jsx: 'export default function F() { return <input type="hidden" name="token" /> }\n' })
   assert.equal(res.status, 0, res.stderr)
 })
+
+test('a control rule with width:100% and no border-box fails by name', () => {
+  const res = run({
+    styles: '.control { width: 100%; padding: 12px; border: 1px solid var(--line); }\n',
+    jsx: 'export default function F() { return <input className="control" /> }\n',
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /sets width:100% without box-sizing: border-box/)
+})
+
+test('the same rule with border-box passes', () => {
+  const res = run({
+    styles: '.control { box-sizing: border-box; width: 100%; padding: 12px; }\n',
+    jsx: 'export default function F() { return <input className="control" /> }\n',
+  })
+  assert.equal(res.status, 0, res.stderr)
+})

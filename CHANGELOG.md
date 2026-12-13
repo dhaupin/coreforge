@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: three defects that only a consumer install could see
+
+Every test in this repo runs against the checkout, and the checkout has two things a published package does not: a `web/` directory, and a `node_modules` that carries the devDependencies. Both defects below live exactly in that difference, which is why 332 green tests and a green `doctor` shipped them.
+
+**`create` refused its own default theme from npm.** The theme was validated against `PKG_ROOT/web/src/themes/`, but `npm run check:pack` deliberately keeps `web/` out of the tarball, so from an installed package the resolver found nothing and `create` stopped before writing a file. It now resolves against the package root first (a checkout) and the template second (the tarball), and the refusal lists the candidates from both roots. `tests/create-from-tarball.test.cjs` packs the package, extracts it, and stamps a site from the extracted tree - the shape that would have caught this.
+
+**`check-shipped` could not find the poststruct a site installed.** The gate resolved poststruct from `TOOL_ROOT/node_modules`, a dependency of a dependency that npm never installs, while its own refusal message told the adopter to `npm install`. The audited tree's own install is now tried first, with the tool's as the fallback. `tests/shipped-root.test.cjs` proves the site-local binary is the one that runs.
+
+**Form controls overflowed their container.** `.control` set `width: 100%` with 24px of padding and a 2px border under the default `content-box`, so every field was 26px wider than its parent - invisible on a desktop, a clipped field on a phone. The control now declares `box-sizing: border-box`, and `check-forms` refuses a control rule that sets `width: 100%` without it.
+
 ## [1.4.0] - 2026-12-12
 
 The content layer. Until this release the shell styled what it rendered and left an adopter's own markup alone: a `pre`, a `table`, or a `code` span brought from an older site kept the browser's defaults, so a page could be correct and unreadable. `web/src/content.css` is a base layer for that markup, every selector inside `:where()` so a site's own rules win with no `!important` and no reset, and the docs lane reads a generated copy so one source paints both surfaces. Around it, `coreforge check` stopped running a third of its gates: it now runs the floor every site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `--all`, printing what ran and what slept so green is legible instead of assumed. `create` gained a static profile that ships the prerendered HTML with no client runtime, and stopped writing relative hrefs from a slug repo. Two gaps the tiered check exposed are gated now - `docs.url` must agree with `docs.host + docs.baseurl`, and the MANIFEST pin table is read rather than trusted - and the launcher's stylesheet falls back to the shell's own copy, so the nine trees that carry the include without the source stop rendering a bare list. Every entry below is battery-pinned.
