@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
 ### Added: the site's own stylesheet, and a census that names the forked shells (#182)
 
 The fleet plan re-stamps a site rather than adopting it, and the risk it names is the one that bites: a site's customization has nowhere to live except a forked layout. Two seams now exist, and the third part of the contract - the default pack - shipped with the docs-assets fix above.
