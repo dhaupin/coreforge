@@ -6,13 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Fixed: a shell hook the update could never reach
+### Fixed: a CommonJS site.config.js builds the web lane
 
-`web/src/hooks/` is site-owned so a site can add its own hooks, but the shell ships one hook of its own there: `usePageMeta.js`, the SPA head-tag glue. The classifier saw the prefix and stopped, so `update` filed the shell's own fixes to that file as `siteChanged` and never delivered them - railyard's build kept printing the `[IMPORT_IS_UNDEFINED]` warning that #183 had already fixed in the template.
+Vite inlines `web/src/site.js` into the SSR/client graph. Before the generated ESM view, that graph imported the root `site.config.js` directly, so a CommonJS service tree died at build time with `module is not defined` - after `sync`, `doctor`, and the docs lane had all passed. `sync` now writes `web/src/site.config.js`, and the web bundle, Vite config, and SSR config read that view. The root config stays the one source; `sync:check` refuses a hand-edited view, and the template does not carry it. `tests/site-config-esm.test.cjs` creates a site, converts the root config to CommonJS, syncs, and builds the web lane.
 
-The hook now sits in `SHELL_EXACT`, the set that exists for exactly this shape (a shell file inside a site-owned prefix). A site that has edited the hook is still refused, because the shell branch only replaces a file whose hash matches the baseline; `web/src/hooks/my-hook.js` stays site-owned, so the prefix still protects the hooks a site writes itself.
-
-`tests/update.test.cjs` asserts both halves.
 
 ### Fixed: an update that could not converge
 

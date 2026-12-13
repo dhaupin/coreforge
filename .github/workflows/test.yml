@@ -76,6 +76,12 @@ jobs:
       - name: Install web deps
         run: npm install --prefix web --no-audit --no-fund
 
+      # The test spine runs before web deps exist, so the CommonJS fixture
+      # skips there. Re-run it here, where prestruct is installed, to prove
+      # the generated ESM view builds the web lane from a CJS root config.
+      - name: CommonJS site.config fixture
+        run: node --test tests/site-config-esm.test.cjs
+
       - name: Web build
         run: npm run build --prefix web && node lib/gates/check-head.cjs
 
