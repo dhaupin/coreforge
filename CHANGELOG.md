@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a shell hook the update could never reach
+
+`web/src/hooks/` is site-owned so a site can add its own hooks, but the shell ships one hook of its own there: `usePageMeta.js`, the SPA head-tag glue. The classifier saw the prefix and stopped, so `update` filed the shell's own fixes to that file as `siteChanged` and never delivered them - railyard's build kept printing the `[IMPORT_IS_UNDEFINED]` warning that #183 had already fixed in the template.
+
+The hook now sits in `SHELL_EXACT`, the set that exists for exactly this shape (a shell file inside a site-owned prefix). A site that has edited the hook is still refused, because the shell branch only replaces a file whose hash matches the baseline; `web/src/hooks/my-hook.js` stays site-owned, so the prefix still protects the hooks a site writes itself.
+
+`tests/update.test.cjs` asserts both halves.
+
+### Fixed: an update that could not converge
+
+A shell file already at the new content was a conflict, because the shell branch asked "does the site differ from the baseline?" before "does the site already match the new file?". A site that hand-applied a shell fix - a cherry-pick, a patch copied from the changelog - got a conflict file for its trouble, and the conflict file then made the next `update` refuse. The branch now converges: identical content is recorded as current and nothing is written.
+
+`tests/update.test.cjs` pins it, and fails without the fix.
+
 ### Fixed: a generated asset nobody loads, and a warning nobody can clear
 
 `sync` wrote three docs assets on the assumption that every shell links them. Nine of the family's trees do not: their layout carries a `<style>` block and no `<link>`, so `docs/assets/apps-menu.css` was generated, committed, and never fetched - and the tree got a `theme.pack "default" does not resolve` warning on every run, for a pack that only the unread file needed. A warning that can never be cleared is a warning people learn to skip, which is worse than no warning at all.
