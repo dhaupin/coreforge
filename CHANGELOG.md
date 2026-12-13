@@ -6,6 +6,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: an adopter's build runs the gates from the installed package
+
+`coreforge build` ran `node lib/gates/check-head.cjs` and `check-shipped.cjs`
+from the adopter root, where an installed package has no `lib/`. A fresh stamp
+therefore died at the first gate with `Cannot find module`. The build now
+invokes both gates by their package-relative paths and passes `--root` for the
+tree under audit. `tests/build.test.cjs` stamps a fixture adopter, runs the real
+orchestrator, and asserts both gates reach `PASS`.
+
+### Fixed: `check-shipped` reads the audited tree's pin, not the tool's
+
+The gate read `poststruct` from the installed coreforge package's
+`devDependencies`, so an adopter that never declared it still failed with
+"declared but not installed". It now reads the audited root's `package.json`
+(dev or runtime dependency), looks for the adopter's own install before the
+tool's, and skips when the adopter has not opted in. `tests/shipped.test.cjs`
+proves the declaration belongs to the audited tree, and the build test keeps a
+fresh adopter green.
+
 ## [1.4.0] - 2026-12-12
 
 The content layer. Until this release the shell styled what it rendered and left an adopter's own markup alone: a `pre`, a `table`, or a `code` span brought from an older site kept the browser's defaults, so a page could be correct and unreadable. `web/src/content.css` is a base layer for that markup, every selector inside `:where()` so a site's own rules win with no `!important` and no reset, and the docs lane reads a generated copy so one source paints both surfaces. Around it, `coreforge check` stopped running a third of its gates: it now runs the floor every site answers, the tier that wakes when the surface it reads exists, and an opt-in tier behind `--all`, printing what ran and what slept so green is legible instead of assumed. `create` gained a static profile that ships the prerendered HTML with no client runtime, and stopped writing relative hrefs from a slug repo. Two gaps the tiered check exposed are gated now - `docs.url` must agree with `docs.host + docs.baseurl`, and the MANIFEST pin table is read rather than trusted - and the launcher's stylesheet falls back to the shell's own copy, so the nine trees that carry the include without the source stop rendering a bare list. Every entry below is battery-pinned.

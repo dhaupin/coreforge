@@ -4,7 +4,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync, cpSync } = require('node:fs')
+const { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, readFileSync, cpSync, copyFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
 
@@ -47,6 +47,27 @@ test('a tree with no build skips instead of failing', () => {
   const res = run(fixture(null))
   assert.equal(res.status, 0)
   assert.match(res.stdout, /SHIPPED: SKIP \(no web\/dist/)
+})
+
+test('the poststruct pin belongs to the audited tree, not the installed tool', () => {
+  const tool = mkdtempSync(join(tmpdir(), 'coreforge-shipped-tool-'))
+  mkdirSync(join(tool, 'lib', 'gates'), { recursive: true })
+  copyFileSync(join(ROOT, 'lib', 'gates', 'check-shipped.cjs'), join(tool, 'lib', 'gates', 'check-shipped.cjs'))
+  copyFileSync(join(ROOT, 'lib', 'root.cjs'), join(tool, 'lib', 'root.cjs'))
+  writeFileSync(join(tool, 'package.json'), JSON.stringify({
+    name: 'coreforge-fixture',
+    devDependencies: { poststruct: '1.5.0' },
+  }))
+  const root = fixture({ 'index.html': '<!doctype html><html><head></head><body></body></html>' })
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'adopter' }))
+  const res = spawnSync(process.execPath, [join(tool, 'lib', 'gates', 'check-shipped.cjs'), '--root', root], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: '/usr/bin:/bin' },
+  })
+  rmSync(root, { recursive: true, force: true })
+  rmSync(tool, { recursive: true, force: true })
+  assert.equal(res.status, 0, res.stdout + res.stderr)
+  assert.match(res.stdout, /SHIPPED: SKIP/)
 })
 
 // The budget is the whole point of the pin: the prose pack reports at warn, so

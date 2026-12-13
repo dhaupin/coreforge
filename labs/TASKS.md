@@ -822,3 +822,9 @@ The seam was already load-bearing - I ran the two gates over mycelium's `web/` b
 Also worth saying in the issue threads: the cheapest win for that repo is not in this rig - its output ships no `_headers` (no CSP, no HSTS, no nosniff), no 404, no sitemap, no robots. The shell stamps all four; the audits now find the rest.
 
 Gates: `npm test` 298/298 (4 new), `npm run check`, `npm run lint:docs`, receipt "up to date", `template:check` 58 files current (no template file changed - `--dist` is a tool-half flag, so adopters get it through `npm update coreforge`).
+
+### 2026-12-12 - adopter build and shipped-gate fixes
+
+- **`coreforge build` failed in a fresh adopter.** `lib/build.mjs` ran `node lib/gates/check-head.cjs` from the adopter root, where the installed package has no `lib/`. It now invokes the gates beside the orchestrator and passes `--root`; `tests/build.test.cjs` runs the real build against a fixture adopter.
+- **`check-shipped` read the wrong package.** It read `poststruct` from coreforge's own `devDependencies`, so every adopter without poststruct failed as "declared but not installed". It now reads the audited tree's `package.json`, checks the adopter's own install first, and skips when the adopter has not opted in. `tests/shipped.test.cjs` pins the declaration to the audited tree.
+- No version bump: the owner is recutting coreforge after review. Targeted tests: `node --test tests/build.test.cjs tests/shipped.test.cjs`.
