@@ -6,7 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Fixed: three defects that only a consumer install could see
+## [1.4.1] - 2026-12-13
+
+The install lane. Every test in this repo runs against the checkout, and the checkout has two things a published package does not: a `web/` directory, and a `node_modules` that carries the devDependencies. Five defects lived in exactly that difference, and four of them sat between `npm install` and a green build - `create` refused its own default theme, `build` could not find its own gates, `check-shipped` looked for poststruct where npm never installs it, and a fresh site failed its first build on a package it never declared. The fifth was on a phone: every form control was 26px wider than its parent. The fixes are small and the receipts are the point - each one carries a fixture that reproduces the consumer's shape, packing the tarball and stamping from the extracted tree, and the release itself was proved by installing into an empty directory and running `create`, `build`, and `doctor` to 0 fails.
+
+### Fixed: defects that only a consumer install could see
 
 Every test in this repo runs against the checkout, and the checkout has two things a published package does not: a `web/` directory, and a `node_modules` that carries the devDependencies. Both defects below live exactly in that difference, which is why 332 green tests and a green `doctor` shipped them.
 
