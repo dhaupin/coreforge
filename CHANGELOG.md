@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the site's own stylesheet, and a census that names the forked shells (#182)
+
+The fleet plan re-stamps a site rather than adopting it, and the risk it names is the one that bites: a site's customization has nowhere to live except a forked layout. Two seams now exist, and the third part of the contract - the default pack - shipped with the docs-assets fix above.
+
+`docs/assets/site.css` loads after the shell's stylesheets. `sync` writes a one-line stub the first time and never touches the file again, so an edit is the site's and not drift: `sync:check` stays green, and a re-stamp keeps the file. A component tweak has a home that is not a layout fork; tokens cover palette, this covers the rest.
+
+`node lib/gates/shell-fork.cjs [--root <tree>] [--json]` is the census. It fills the shipped layout with the tree's own identity - the same fill `create` writes - and compares, so every tree reports `template`, `forked` (naming the line delta), or `absent` without anyone keeping a hand list. It exits 0 in every state, because a fork is a fact to migrate rather than a gate to fail, and `--json` is the shape railyard's `doctor` renders.
+
+`docs/theme.md` carries the cascade now - shell, pack, overrides, site file, identity - as a table beside the pack rules, so the order is written down where a site author looks.
+
 ### Fixed: a stale paint scheme and the docs first paint
 
 The landing boot accepted any `localStorage` value. An unknown scheme fell back to petrol paper but could leave an existing `data-scheme` attribute in place, and choosing petrol never cleared one. The boot now validates the stored scheme against the generated paper map, falls back to the configured default (then petrol), and deletes the attribute for petrol - so a stale or renamed scheme cannot pin the wrong palette.

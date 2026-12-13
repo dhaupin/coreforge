@@ -148,3 +148,37 @@ test('a stylesheet the docs shell links and nothing writes refuses', () => {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+// Issue #182, part 1: the site's own stylesheet. sync writes the stub once,
+// never overwrites an edit, and a --check run does not call the site's file
+// drift - that file belongs to the site.
+test('sync creates site.css once, loads it last, and never overwrites it', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-site-css-'))
+  try {
+    const site = path.join(tmp, 'site')
+    execFileSync(
+      process.execPath,
+      [path.join(REPO, 'bin', 'coreforge.mjs'), 'create', site, '--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme'],
+      { encoding: 'utf8' },
+    )
+    fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(site, 'node_modules'), 'dir')
+    const css = path.join(site, 'docs', 'assets', 'site.css')
+    assert.equal(fs.existsSync(css), true, 'create runs sync, so the stub is there')
+
+    const layout = fs.readFileSync(path.join(site, 'docs', '_layouts', 'default.html'), 'utf8')
+    const links = [...layout.matchAll(/<link rel="stylesheet" href="[^"]*assets\/([\w.-]+\.css)/g)].map((m) => m[1])
+    assert.equal(links[links.length - 1], 'site.css', 'the site stylesheet loads last')
+
+    const mine = '.site-thing { color: var(--accent); }\n'
+    fs.writeFileSync(css, mine)
+    const run = spawnSync(process.execPath, [path.join(REPO, 'bin', 'coreforge.mjs'), 'sync'], { cwd: site, encoding: 'utf8' })
+    assert.equal(run.status, 0, (run.stdout || '') + (run.stderr || ''))
+    assert.equal(fs.readFileSync(css, 'utf8'), mine, 'sync never overwrites the site stylesheet')
+
+    const check = spawnSync(process.execPath, [path.join(REPO, 'bin', 'coreforge.mjs'), 'sync', '--check'], { cwd: site, encoding: 'utf8' })
+    assert.equal(check.status, 0, (check.stdout || '') + (check.stderr || ''))
+    assert.doesNotMatch(check.stdout, /site\.css has DRIFTED/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
