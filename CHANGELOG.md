@@ -14,6 +14,10 @@ Every test in this repo runs against the checkout, and the checkout has two thin
 
 **`check-shipped` could not find the poststruct a site installed.** The gate resolved poststruct from `TOOL_ROOT/node_modules`, a dependency of a dependency that npm never installs, while its own refusal message told the adopter to `npm install`. The audited tree's own install is now tried first, with the tool's as the fallback. `tests/shipped-root.test.cjs` proves the site-local binary is the one that runs.
 
+**`build` could not find its own gates from an installed site.** `lib/build.mjs` ran `node lib/gates/check-head.cjs` with the site as the working directory. In this checkout that path exists because the shell IS the site; from npm it does not, so `coreforge build` died with `MODULE_NOT_FOUND` immediately after a clean web build - the first verb an adopter runs, failing for every consumer. The gates are now located from the shell's own file and told which tree to audit (`--root`).
+
+**A fresh site failed its first build on a package it never asked for.** `check-shipped` read the poststruct pin from the shell's `package.json`, and npm publishes `devDependencies`, so every stamped site was told "poststruct 1.5.0 is declared but not installed" and refused - while `npm install` could not fix it, because the site never declared it. The declaration that counts is now the site's: a site that declares the audit and has not installed it still fails, and a site that never asked for it skips the audit with the opt-in command.
+
 **Form controls overflowed their container.** `.control` set `width: 100%` with 24px of padding and a 2px border under the default `content-box`, so every field was 26px wider than its parent - invisible on a desktop, a clipped field on a phone. The control now declares `box-sizing: border-box`, and `check-forms` refuses a control rule that sets `width: 100%` without it.
 
 ## [1.4.0] - 2026-12-12
