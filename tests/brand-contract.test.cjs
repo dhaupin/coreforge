@@ -132,7 +132,7 @@ test('brand census FAILS on a brand name in a FILENAME (invisible to a content s
 
 test('ssr.config.js is a pure adapter: it has no identity literals of its own', () => {
   const src = fs.readFileSync(path.join(REPO, 'web', 'ssr.config.js'), 'utf8')
-  assert.match(src, /import site from '\.\.\/site\.config\.js'/, 'ssr.config.js must import the one source')
+  assert.match(src, /import site from '\.\/src\/site\.config\.js'/, 'ssr.config.js must import the generated ESM view of the one source')
   // The adapter body may only reference site.*, never a literal.
   const body = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   assert.doesNotMatch(body, /https?:\/\//, 'ssr.config.js carries a URL literal - it must derive every value from site.config.js')
