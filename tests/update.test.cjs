@@ -49,6 +49,8 @@ test('ownership classifies the shell, the site, and the generated surfaces', asy
   assert.equal(ownership('web/src/data/lexicon.js'), 'site')
   assert.equal(ownership('web/functions/api/health.js'), 'site')
   assert.equal(ownership('web/scripts/og.mjs'), 'site')
+  assert.equal(ownership('web/src/hooks/usePageMeta.js'), 'shell')
+  assert.equal(ownership('web/src/hooks/my-hook.js'), 'site')
   assert.equal(ownership('README.md'), 'site')
   assert.equal(ownership('packs/public/my-pack/pack.json'), 'site')
   assert.equal(ownership('docs/_config.yml'), 'generated')
