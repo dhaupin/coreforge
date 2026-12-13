@@ -71,7 +71,7 @@ The map is validated at the authoring point: keys must be CSS custom properties 
 
 ## Where a pack lives
 
-`site.config.theme.pack` is a name, and `check-pack` (first in `theme:check`) refuses one that resolves to nothing. The resolver looks in three places, in order: the site's own `web/src/themes/<name>.css`, then `packs/public/themes/<name>/`, then an installed `node_modules/<name>/`. A pack directory may carry a `pack.json` (`schemaVersion`, `name` matching the directory, `version`, `entry`), and a pack without a manifest is read as `theme.css`. `layout.kit` resolves the same way under `packs/public/layouts/`; `default` means the shell's own layout, so it needs no pack.
+`site.config.theme.pack` is a name, and `check-pack` (first in `theme:check`) refuses one that resolves to nothing. The resolver looks in four places, in order: the site's own `web/src/themes/<name>.css`, then a pack the tree carries (`packs/public/<name>/`, then `packs/public/themes/<name>/`), then an installed `node_modules/<name>/`, then - for `default` only - the shell's own palette in `templates/site/web/src/themes/default.css`. That last stop is what lets a docs-only tree, which has no `web/src` at all, still render the family look instead of unstyled docs. A pack directory may carry a `pack.json` (`schemaVersion`, `name` matching the directory, `version`, `entry`), and a pack without a manifest is read as `theme.css`. `layout.kit` resolves the same way under `packs/public/layouts/`; `default` means the shell's own layout, so it needs no pack.
 
 ## The packs that ship
 
@@ -82,6 +82,26 @@ In a stamped site, `packs/public/` is the site's own slot: the template ships it
 ## Picking a pack when you stamp
 
 `__NAME__ create <dir> --theme ledger` vendors the chosen pack into the site's own `packs/public/ledger/` and writes `theme.pack: 'ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The same run accepts `--layout <kit>` (a directory under `packs/public/layouts/`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
+
+## The cascade: shell, pack, overrides, site files
+
+A site changes the shell by overriding a layer, never by forking one, and the outermost layer that sets a thing wins:
+
+| layer | owner | a re-stamp replaces it |
+| --- | --- | --- |
+| the shell (`templates/site/**`: layout, includes, assets) | __NAME__ | yes |
+| the pack (shared tokens) | __NAME__ or a pack author | yes |
+| `theme.overrides` (this site's token delta) | the site | no |
+| `docs/assets/site.css` (this site's own rules) | the site | no |
+| `site.config.js` (identity) | the site | no |
+
+`docs/assets/site.css` loads after the shell's stylesheets. `sync` writes the stub once and never touches it again, and `sync:check` does not read an edit there as drift - the file belongs to the site. Tokens cover palette, so a component tweak belongs in this file rather than in a layout fork.
+
+To see where a tree stands, run the census:
+
+    node lib/gates/shell-fork.cjs --root <tree> [--json]
+
+It classifies the tree's `docs/_layouts/default.html` as `template` (matches the shipped layout), `forked` (differs, and the report names the lines), or `absent`. It always exits 0: a fork is a fact to migrate, not a failure. The `--json` shape is what railyard's `doctor` renders.
 
 ## The paper, and the boot that paints it
 

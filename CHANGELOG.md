@@ -6,6 +6,43 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
+### Added: the site's own stylesheet, and a census that names the forked shells (#182)
+
+The fleet plan re-stamps a site rather than adopting it, and the risk it names is the one that bites: a site's customization has nowhere to live except a forked layout. Two seams now exist, and the third part of the contract - the default pack - shipped with the docs-assets fix above.
+
+`docs/assets/site.css` loads after the shell's stylesheets. `sync` writes a one-line stub the first time and never touches the file again, so an edit is the site's and not drift: `sync:check` stays green, and a re-stamp keeps the file. A component tweak has a home that is not a layout fork; tokens cover palette, this covers the rest.
+
+`node lib/gates/shell-fork.cjs [--root <tree>] [--json]` is the census. It fills the shipped layout with the tree's own identity - the same fill `create` writes - and compares, so every tree reports `template`, `forked` (naming the line delta), or `absent` without anyone keeping a hand list. It exits 0 in every state, because a fork is a fact to migrate rather than a gate to fail, and `--json` is the shape railyard's `doctor` renders.
+
+`docs/theme.md` carries the cascade now - shell, pack, overrides, site file, identity - as a table beside the pack rules, so the order is written down where a site author looks.
+
+### Fixed: a stale paint scheme and the docs first paint
+
+The landing boot accepted any `localStorage` value. An unknown scheme fell back to petrol paper but could leave an existing `data-scheme` attribute in place, and choosing petrol never cleared one. The boot now validates the stored scheme against the generated paper map, falls back to the configured default (then petrol), and deletes the attribute for petrol - so a stale or renamed scheme cannot pin the wrong palette.
+
+The docs layout had the mirror gap: it hardcoded `data-theme="light"` and no `data-scheme`, so a non-light default or a non-petrol default waited for JavaScript. `_config.yml` now carries the pack's `schemes` list, the layout emits the configured `data-theme`/`data-scheme`/`data-schemes` statically, validates the stored scheme against that list, and builds the picker options from it. A custom pack no longer needs a docs-layout edit to appear in the picker. The landing picker now imports the same generated `SCHEMES` list from `theme-paper.js`, and the parity gate reads it there instead of from a hand list in `theme.js`.
+
+`tests/theme-boot.test.cjs` runs the boot against fake DOM/storage for stale, invalid, petrol, and persisted-dark cases; `tests/shell-layout.test.cjs` pins the static docs attributes and generated options.
+
+### Fixed: a docs-only tree ships every stylesheet its layout links (#181)
+
+A tree with no `web/src` - four in the family today, and the shape the fleet's ~30 sites mostly take - got a docs shell that linked `assets/docs-theme.css` and `assets/content.css` and a `sync` that wrote neither: `content.css` returned null because its source was missing, and `docs-theme.css` returned null because `theme.pack "default"` could not resolve without `web/src/themes/`. The docs shipped unstyled, `sync:check` said PASS, and the two 404s were invisible until a browser asked for them.
+
+`content.css` now falls back to the shell's copy, the way the launcher's stylesheet already did. `theme.pack "default"` resolves to the shell's own palette in `templates/site/web/src/themes/default.css` after the site's own file, a pack the tree carries, and an npm package - so a docs-only tree is not asked to ship a pack it never had, and a custom pack name still refuses. And `sync` now holds its own consumers to the standard: every `assets/*.css` the layout or the launcher include quotes must exist once the writes finish, or the run fails naming the link. The next shell edit cannot reintroduce the silent 404.
+
+`check-pack` names a pack that resolves to a file (the shell default) by that file instead of printing a missing directory.
+
+`tests/docs-assets.test.cjs` stamps a docs-only tree, removes its `web/src` and its pack, and asserts every linked asset exists and `sync:check` passes; a second fixture points the layout at a stylesheet nothing writes and asserts the refusal.
+
+### Fixed: a shell hook the update could never reach
+
+
+### Fixed: a CommonJS site.config.js builds the web lane
+
+Vite inlines `web/src/site.js` into the SSR/client graph. Before the generated ESM view, that graph imported the root `site.config.js` directly, so a CommonJS service tree died at build time with `module is not defined` - after `sync`, `doctor`, and the docs lane had all passed. `sync` now writes `web/src/site.config.js`, and the web bundle, Vite config, and SSR config read that view. The root config stays the one source; `sync:check` refuses a hand-edited view, and the template does not carry it. `tests/site-config-esm.test.cjs` creates a site, converts the root config to CommonJS, syncs, and builds the web lane.
+
 ### Fixed: a shell hook the update could never reach
 
 `web/src/hooks/` is site-owned so a site can add its own hooks, but the shell ships one hook of its own there: `usePageMeta.js`, the SPA head-tag glue. The classifier saw the prefix and stopped, so `update` filed the shell's own fixes to that file as `siteChanged` and never delivered them - railyard's build kept printing the `[IMPORT_IS_UNDEFINED]` warning that #183 had already fixed in the template.
