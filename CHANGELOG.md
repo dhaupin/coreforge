@@ -14,6 +14,19 @@ The docs layout had the mirror gap: it hardcoded `data-theme="light"` and no `da
 
 `tests/theme-boot.test.cjs` runs the boot against fake DOM/storage for stale, invalid, petrol, and persisted-dark cases; `tests/shell-layout.test.cjs` pins the static docs attributes and generated options.
 
+### Fixed: a docs-only tree ships every stylesheet its layout links (#181)
+
+A tree with no `web/src` - four in the family today, and the shape the fleet's ~30 sites mostly take - got a docs shell that linked `assets/docs-theme.css` and `assets/content.css` and a `sync` that wrote neither: `content.css` returned null because its source was missing, and `docs-theme.css` returned null because `theme.pack "default"` could not resolve without `web/src/themes/`. The docs shipped unstyled, `sync:check` said PASS, and the two 404s were invisible until a browser asked for them.
+
+`content.css` now falls back to the shell's copy, the way the launcher's stylesheet already did. `theme.pack "default"` resolves to the shell's own palette in `templates/site/web/src/themes/default.css` after the site's own file, a pack the tree carries, and an npm package - so a docs-only tree is not asked to ship a pack it never had, and a custom pack name still refuses. And `sync` now holds its own consumers to the standard: every `assets/*.css` the layout or the launcher include quotes must exist once the writes finish, or the run fails naming the link. The next shell edit cannot reintroduce the silent 404.
+
+`check-pack` names a pack that resolves to a file (the shell default) by that file instead of printing a missing directory.
+
+`tests/docs-assets.test.cjs` stamps a docs-only tree, removes its `web/src` and its pack, and asserts every linked asset exists and `sync:check` passes; a second fixture points the layout at a stylesheet nothing writes and asserts the refusal.
+
+### Fixed: a shell hook the update could never reach
+
+
 ### Fixed: a CommonJS site.config.js builds the web lane
 
 Vite inlines `web/src/site.js` into the SSR/client graph. Before the generated ESM view, that graph imported the root `site.config.js` directly, so a CommonJS service tree died at build time with `module is not defined` - after `sync`, `doctor`, and the docs lane had all passed. `sync` now writes `web/src/site.config.js`, and the web bundle, Vite config, and SSR config read that view. The root config stays the one source; `sync:check` refuses a hand-edited view, and the template does not carry it. `tests/site-config-esm.test.cjs` creates a site, converts the root config to CommonJS, syncs, and builds the web lane.

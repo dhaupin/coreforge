@@ -78,3 +78,73 @@ test('a shell that links an asset still gets it', () => {
   })
   for (const asset of ASSETS) assert.match(out, new RegExp(`docs/assets/${asset.replace('.', '\\.')} up to date`))
 })
+
+// Issue #181: a docs-only tree (no web/src, no pack of its own) stamped from
+// the template must still get every stylesheet its layout links. The shell's
+// default palette is the fallback, the same way the launcher's stylesheet is.
+test('a stamped docs-only tree gets every stylesheet its layout links', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docs-only-'))
+  try {
+    const site = path.join(tmp, 'site')
+    execFileSync(
+      process.execPath,
+      [path.join(REPO, 'bin', 'coreforge.mjs'), 'create', site, '--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme'],
+      { encoding: 'utf8' },
+    )
+    // The shape a docs-only tree brings: no landing rig, and no pack of its own
+    // (an existing tree never received the template's copy).
+    fs.rmSync(path.join(site, 'web', 'src'), { recursive: true, force: true })
+    fs.rmSync(path.join(site, 'packs', 'public', 'default'), { recursive: true, force: true })
+    const cfg = path.join(site, 'site.config.js')
+    fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('docsOnly: false', 'docsOnly: true'))
+    fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(site, 'node_modules'), 'dir')
+
+    const run = spawnSync(process.execPath, [path.join(REPO, 'bin', 'coreforge.mjs'), 'sync'], { cwd: site, encoding: 'utf8' })
+    assert.equal(run.status, 0, (run.stdout || '') + (run.stderr || ''))
+    assert.doesNotMatch(run.stderr, /WARN theme\.pack/, 'the shell default must resolve for a docs-only tree')
+
+    const linked = []
+    for (const rel of ['docs/_layouts/default.html', 'docs/_includes/apps-menu.html']) {
+      const body = fs.readFileSync(path.join(site, rel), 'utf8')
+      for (const m of body.matchAll(/['"]\/?assets\/([\w.-]+\.css)['"]/g)) linked.push(m[1])
+    }
+    assert.ok(linked.includes('docs-theme.css') && linked.includes('content.css'), 'the shell layout links both')
+    for (const asset of linked) {
+      assert.equal(fs.existsSync(path.join(site, 'docs', 'assets', asset)), true, `assets/${asset} is linked, so sync must write it`)
+    }
+
+    const again = spawnSync(process.execPath, [path.join(REPO, 'bin', 'coreforge.mjs'), 'sync', '--check'], { cwd: site, encoding: 'utf8' })
+    assert.equal(again.status, 0, (again.stdout || '') + (again.stderr || ''))
+    assert.match(again.stdout, /sync:check: PASS/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+// The guard: a link nothing writes used to ship as a 404 with a green battery.
+test('a stylesheet the docs shell links and nothing writes refuses', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docs-ghost-'))
+  try {
+    const site = path.join(tmp, 'site')
+    execFileSync(
+      process.execPath,
+      [path.join(REPO, 'bin', 'coreforge.mjs'), 'create', site, '--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme'],
+      { encoding: 'utf8' },
+    )
+    fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(site, 'node_modules'), 'dir')
+    const layout = path.join(site, 'docs', '_layouts', 'default.html')
+    fs.writeFileSync(
+      layout,
+      fs.readFileSync(layout, 'utf8').replace(
+        '</head>',
+        "  <link rel=\"stylesheet\" href=\"{{ '/assets/ghost.css' | relative_url }}\">\n</head>",
+      ),
+    )
+
+    const run = spawnSync(process.execPath, [path.join(REPO, 'bin', 'coreforge.mjs'), 'sync'], { cwd: site, encoding: 'utf8' })
+    assert.equal(run.status, 1, 'sync must refuse a link it cannot satisfy')
+    assert.match(run.stderr, /assets\/ghost\.css/)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
