@@ -51,6 +51,17 @@ test('both generated surfaces are exactly a fresh render of the live pack', asyn
   assert.equal(read('web/public/theme-boot.js'), renderThemeBoot(site, css))
 })
 
+test('the boot honors theme.defaultScheme when storage is empty', async () => {
+  const { renderThemeBoot } = await paper()
+  const { readThemePack } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
+  const site = (await import(path.join(REPO, 'site.config.js'))).default
+  const boot = renderThemeBoot(
+    { ...site, theme: { ...site.theme, defaultScheme: 'bestiary' } },
+    readThemePack(REPO, site.theme.pack),
+  )
+  assert.match(boot, /localStorage\.getItem\('site-paint-scheme'\) \|\| 'bestiary'/)
+})
+
 test('index.html has no static meta and no inline map; it loads the generated boot', () => {
   const html = read('web/index.html')
   assert.doesNotMatch(html, /<meta\s+name="theme-color"/)
