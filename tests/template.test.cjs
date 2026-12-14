@@ -15,9 +15,20 @@ const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 
+const os = require('node:os')
+
 const ROOT = path.join(__dirname, '..')
 const TEMPLATE = path.join(ROOT, 'lib', 'template.mjs')
 const OUT = path.join(ROOT, 'templates', 'site')
+
+// A leg that proves the GENERATOR writes into a throwaway dir, never the tree
+// under test: the write leg used to regenerate templates/site/ in place, so a
+// drifted template failed once and then reported PASS for every later run.
+function generatedInto(dest) {
+  execFileSync(process.execPath, [TEMPLATE, '--out', dest], { cwd: ROOT, stdio: 'pipe' })
+  return dest
+}
+const tmpOut = () => generatedInto(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-template-')))
 
 function run(args = []) {
   try {
@@ -212,11 +223,11 @@ test('the template carries no identity literal of the dogfood brand (only tokens
       const p = path.join(dir, e.name)
       if (e.isDirectory()) { walk(p); continue }
       if (/\.(png|jpe?g|ico|woff2?|ttf|otf|gif|webp|avif|pdf)$/i.test(e.name)) continue
-      // docs/cli.md is copied VERBATIM: it is prose about the `coreforge`
-      // tool (the command an adopter runs), whose name is also this repo's
-      // dogfood brand. The command must not be renamed, so this one file
+      // docs/shell-cli.md is copied VERBATIM: it is prose about the
+      // `coreforge` tool (the command an adopter runs), whose name is also this
+      // repo's dogfood brand. The command must not be renamed, so this one file
       // legitimately carries the word.
-      if (path.relative(OUT, p) === path.join('docs', 'cli.md')) continue
+      if (path.relative(OUT, p) === path.join('docs', 'shell-cli.md')) continue
       const text = fs.readFileSync(p, 'utf8')
       const scan = text
         .replace(/  apps: \[[\s\S]*?\n  \],/, '')
@@ -276,9 +287,9 @@ test('the template loads the generated boot instead of carrying the theme tokens
 // `__SITE_VERSION__3` - a stamped site would ship a corrupted accessibility
 // citation. A version is a number, not a prefix; this pins both halves.
 test('a version-shaped number inside prose is not tokenized', () => {
-  execFileSync(process.execPath, [TEMPLATE], { cwd: ROOT, stdio: 'pipe' })
-  const theme = fs.readFileSync(path.join(OUT, 'docs', 'theme.md'), 'utf8')
-  const tooltip = fs.readFileSync(path.join(OUT, 'web', 'src', 'components', 'Tooltip.jsx'), 'utf8')
+  const out = tmpOut()
+  const theme = fs.readFileSync(path.join(out, 'docs', 'theme.md'), 'utf8')
+  const tooltip = fs.readFileSync(path.join(out, 'web', 'src', 'components', 'Tooltip.jsx'), 'utf8')
   assert.match(theme, /WCAG 1\.4\.13/, 'the criterion number must survive the token pass')
   assert.match(tooltip, /WCAG 1\.4\.13/)
   assert.doesNotMatch(theme + tooltip, /__SITE_VERSION__\d/, 'a version token never eats the tail of a longer number')
