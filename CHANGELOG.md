@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: poststruct 1.6.0, so the budget has both faces
+
+The shipped leg reads `maxWarnings` from `poststruct.config.json` (#206). poststruct 1.6.0 reads the same field in its own CLI, so a tree that declares its ratchet once now gets the same number whether the shell drives the audit or the tree runs `poststruct audit` itself. Nothing in the gate changes: it still passes the flag explicitly, which is what keeps a tree on poststruct 1.5.x working.
+
 ### Fixed: the shipped gate reads the tree's own warning budget (#206)
 
 `check-shipped` armed the family voice pack at a zero budget and passed no flag, so the moment a tree installed poststruct its own `coreforge check` refused on any warning - while the pack ships its rules at warn precisely so a first run reports a backlog instead of refusing the build. crashtest carried 34 such findings and had to order its tree gate before the poststruct install to keep one budget in one place, which reads like a bug because it is one.
