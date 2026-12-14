@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-14
+
 ### Changed: the shell's CLI reference ships at `shell-cli/`, and update moves it there
 
 The shell's docs page was `docs/cli.md`, served at `cli/` - the same path every adopter's own CLI page wants. `update` cannot merge two pages onto one permalink: it keeps the site's file and drops the shell's, so six of the nine trees in the 1.5.1 sweep silently lost the reference, and the two that kept it shipped a page they had rewritten. The template now ships `docs/shell-cli.md` at `shell-cli/`, and the docs index and nav link there.
@@ -25,6 +27,14 @@ One reader (`loadSiteConfig` in `lib/root.cjs`, re-exported by `root.mjs`) now s
 ### Changed: a `.gitignore` is the site's, so update stops staging one
 
 Every tree rewrote the shell's `.gitignore` on day one - it lists that repo's artifacts (`labs/.eyes/`, `.wrangler/`, `coverage/`), and the shell's copy cannot know them. Shell-owned meant `update` staged a conflict copy for `.gitignore`, `web/.gitignore` and `packs/.gitignore` on every run: nine trees, two or three staged copies each, none of them ever merged, which is exactly the noise that teaches people to skip the `conflicts:` line. `create` still writes the shell's copy once; after that the file is the site's, and an update reports it as `siteChanged` at most.
+
+### Fixed: a test's temp file can no longer become a template file
+
+`templates/site/` is walked to enumerate the files `create` writes, and the placeholder-leak fixture planted its clobbered copy there with an atomic write (`.plant-<pid>`, then rename). The battery runs test files in parallel, so a concurrent `create` enumerated that temp name as a page and died on `ENOENT` once the rename landed - a flake with a stack in the wrong file. The walk now skips an atomic-write temp artifact, and the fixture plants into a generated copy (`--out`) instead of the tree.
+
+### Fixed: a dependency pin is not the site's version
+
+The template generator tokenizes the shell's version so a stamped site carries its own, and the pass was blind: `"prestruct": "1.7.0"` in `web/package.json` became `"prestruct": "__SITE_VERSION__"` the moment the shell reached 1.7.0, so every stamp cut from this version would have pinned its engine to the site's own version - a number that is not on npm, and a `npm ci` that fails on the first install. The pass now tokenizes the `version` field of a manifest and leaves dependency pins alone, and the survivor scan (the self-guard that refuses a leaked identity literal) exempts a pin line for the same reason. Pinned by a template leg that asserts the template's prestruct pin equals the shell's.
 
 ### Fixed: `--root <dir>` reaches the tree it names
 

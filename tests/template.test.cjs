@@ -169,34 +169,33 @@ test('the template ships NEUTRAL placeholder art, never the shell\'s own brand',
   }
 })
 
-// A plant must be atomic: the battery runs test FILES in parallel, and another
-// file packs this tree (`npm pack` reads every byte it ships). A truncating
-// write lets that reader see a half-written file and die on EOF - which it did,
-// once, on the placeholder icon. A rename swaps the inode instead.
-function plant(file, buf) {
-  const tmp = `${file}.plant-${process.pid}`
-  fs.writeFileSync(tmp, buf)
-  fs.renameSync(tmp, file)
-}
-
 test('the template placeholder separation guard bites (a clobbered placeholder fails)', () => {
   // House law: a new law ships with a fixture that breaks it. Simulate the
   // leak by overwriting a placeholder with the dogfood's bytes, then prove
   // `template:check` refuses it; restore the placeholder afterward. Cover both
   // classes: the binary art and the landing page.
-  for (const rel of ['web/public/icon-512.png', 'web/src/pages/Home.jsx']) {
-    const tpl = path.join(OUT, rel)
-    const dog = path.join(ROOT, rel)
-    if (!fs.existsSync(dog)) continue // no dogfood file to clobber with
-    const keep = fs.readFileSync(tpl)
-    try {
-      plant(tpl, fs.readFileSync(dog))
-      const r = run(['--check'])
-      assert.equal(r.code, 1, `a clobbered placeholder (${rel}) must fail template:check`)
-      assert.match(r.out, /placeholder leak/)
-    } finally {
-      plant(tpl, keep)
+  // Plant the leak in a GENERATED COPY, never in the tree: the battery runs
+  // test files in parallel, and a temp file written inside templates/site/ is
+  // visible to a concurrent `create` - which picked one up as a page and died
+  // on ENOENT. A throwaway copy cannot race anyone.
+  const dir = tmpOut()
+  try {
+    for (const rel of ['web/public/icon-512.png', 'web/src/pages/Home.jsx']) {
+      const tpl = path.join(dir, rel)
+      const dog = path.join(ROOT, rel)
+      if (!fs.existsSync(dog) || !fs.existsSync(tpl)) continue // no dogfood file to clobber with
+      const keep = fs.readFileSync(tpl)
+      try {
+        fs.writeFileSync(tpl, fs.readFileSync(dog))
+        const r = run(['--check', '--out', dir])
+        assert.equal(r.code, 1, `a clobbered placeholder (${rel}) must fail template:check`)
+        assert.match(r.out, /placeholder leak/)
+      } finally {
+        fs.writeFileSync(tpl, keep)
+      }
     }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 })
 
@@ -303,4 +302,30 @@ test('the site config prose never becomes the site version token', () => {
     // in web/package.json; site.config.js must never hold the token.
     const out = fs.readFileSync(path.join(ROOT, 'templates/site/site.config.js'), 'utf8')
     assert.doesNotMatch(out, /__SITE_VERSION__/, 'site.config.js carries the site-version token - prose in it named the shell version')
+})
+
+test('a dependency pin is not the site version (the 1.7.0 collision)', () => {
+  // The shell pins prestruct at 1.7.0 and the shell IS 1.7.0, so the blind
+  // version pass rewrote the pin to __SITE_VERSION__ and every stamp would
+  // have pinned its engine to its own version - a number that is not on npm.
+  const dog = require('../web/package.json')
+  const tpl = require('../templates/site/web/package.json')
+  assert.equal(tpl.devDependencies.prestruct, dog.devDependencies.prestruct)
+  assert.match(tpl.devDependencies.prestruct, /^\d+\.\d+\.\d+$/, 'the engine pin stays a real version')
+  assert.equal(tpl.version, '__SITE_VERSION__', 'the package version is still the site\'s')
+})
+
+test('the template walk skips an atomic-write temp file', async () => {
+  const { templateFiles } = await import('../lib/scaffold.mjs')
+  const dir = tmpOut()
+  try {
+    const page = path.join(dir, 'web', 'src', 'pages', 'Home.jsx')
+    fs.writeFileSync(page, 'a page')
+    fs.writeFileSync(`${page}.plant-4242`, 'half a write')
+    const files = templateFiles(dir, path.join(ROOT, 'templates', 'adopter'))
+    assert.ok(files.includes('web/src/pages/Home.jsx'), 'the real page is still listed')
+    assert.ok(!files.some((f) => f.includes('.plant-')), 'a temp artifact is never a template file')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
