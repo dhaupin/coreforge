@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the generated theme surfaces name the site, not `__NAME__` (#204)
+
+The shell's built-in pack is a scaffold artifact: it carries `__NAME__` where the site's name belongs, and `create` fills it for a fresh stamp. A tree that vendors no pack of its own - every 1.1.x tree, since `update` may not write site-owned files - falls back to that copy, and `sync` copied it verbatim, so all nine migrated adopters shipped `/* __NAME__ shell theme ... */` as the first line of `web/src/themes/active.css`, the one file they are told to read. `sync` now fills the placeholder from `site.config.js` on the way out, for `active.css`, `theme-paper.js`, and `theme-boot.js`. `tests/theme-token.test.cjs` pins all three surfaces, plus the negative control that keeps the fill honest: the built-in pack still carries the token, so the test fails if the token and the fill ever drift apart.
+
+### Fixed: the shipped theme doc names no route, and carries its version (#205)
+
+`templates/site/docs/theme.md` pointed the reader at a live `/kit` render. The template ships a `Kit` page, but `update` cannot add site-owned pages, so a migrated tree receives the doc without the route - nine trees inherited a 404 this pass and were reworded by hand. The doc now describes the style-guide idea without naming a route an adopter may not have. It also carries `version: 1.5.0`: two family docs gates require the field, and the shell's own gate treats it as optional, which is how it went in missing.
+
 ### Fixed: check-pack no longer reads every shipped pack as a theme pack (#201)
 
 `check-pack` validated every manifest under `packs/public/`, then ran `check-theme-pack.cjs` against every pack. A valid `check`-profile pack with a JavaScript entry has no theme tokens, so `coreforge check --all` failed on a pack that packstruct had already accepted.
