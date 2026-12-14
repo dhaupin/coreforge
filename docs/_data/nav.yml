@@ -11,7 +11,7 @@
   - title: Overview
     url: /
   - title: CLI
-    url: /cli/
+    url: /shell-cli/
 
 # The release-post surface rides the menu (issue #15): a full release-post
 # tree hidden from navigation is a surface nobody finds. Label convention:
