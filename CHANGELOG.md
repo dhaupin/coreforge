@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the shipped gate reads the tree's own warning budget (#206)
+
+`check-shipped` armed the family voice pack at a zero budget and passed no flag, so the moment a tree installed poststruct its own `coreforge check` refused on any warning - while the pack ships its rules at warn precisely so a first run reports a backlog instead of refusing the build. crashtest carried 34 such findings and had to order its tree gate before the poststruct install to keep one budget in one place, which reads like a bug because it is one.
+
+Demoting a rule is the right answer to a rule the tree disagrees with; it is the wrong answer to a backlog the tree agrees to burn down, because it hides the next finding. So a tree now declares its ratchet once, `maxWarnings` in `poststruct.config.json`, and the shipped leg reads it. `--max-warnings` on the gate stays the override, a tree with no config keeps zero, and a value that is not a non-negative integer refuses by name instead of reading as truthy.
+
 ### Fixed: a moved pin refreshes its lock, and a gate refuses the pair that drifted (#203)
 
 `update` moves the shell's pins in `web/package.json` and left `web/package-lock.json` at the old version. Nothing in the local loop reads the lock - `npm run build` reuses `node_modules` - so the tree stayed green until a clean `npm ci` refused it: poststruct's 1.1.6 migration built locally and failed on Cloudflare Pages, whose build runs one.

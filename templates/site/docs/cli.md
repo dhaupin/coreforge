@@ -95,6 +95,8 @@ itself, reached through the installed package, so a gate fix arrives with
 
 Generated green is never shipped. An unfilled slot is a failure, not a warning.
 
+The shipped leg audits the baked tree with poststruct and the family voice pack, and its warning budget is zero unless the tree declares one: `maxWarnings` in `poststruct.config.json`, the same number the tree's own `poststruct audit` should be given. That is the ratchet, and it only goes down. Demote a rule the tree disagrees with (`checks: { "prose/filler-word": "off" }`); raise the budget for a backlog the tree agrees to burn down, never to hide a regression in it. `--max-warnings` on the gate overrides the file.
+
 ## Updated: `coreforge update`
 
 A stamped site is a snapshot. `coreforge update [dir]` moves it to the installed coreforge without taking the site's own work with it.
