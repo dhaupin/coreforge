@@ -16,6 +16,20 @@ The shell's docs page was `docs/cli.md`, served at `cli/` - the same path every 
 
 `update` stages a conflicted shell file under `.coreforge/updates/` for a human to read and delete, and nothing marked that directory: after every update, nine trees' `git status` showed the staged copies as untracked noise, one `git add -A` away from being committed as if they were the site's work. The directory now ignores itself (`.coreforge/updates/.gitignore` holding `*`), so the marker travels with the directory and no adopter has to hand-edit `.gitignore` to be tidy.
 
+### Changed: the identity file's module shape follows the tree
+
+`site.config.js` is the site's file, so its module shape is the site's too - and the shell only ever wrote one shape. A tree whose root `package.json` is `"type": "commonjs"` (its own tool half is CJS, as eyestruct's is) could not load the ESM config `create` stamps: `sync` died on a raw `SyntaxError: Unexpected token 'export'`, and `check` reported it as `MOUNT: FAIL (Unexpected token 'export')`, which names neither the file nor the fix. eyestruct only works because someone hand-converted the file to `module.exports` and nothing recorded the rule.
+
+One reader (`loadSiteConfig` in `lib/root.cjs`, re-exported by `root.mjs`) now serves every verb and gate, reads both shapes, and refuses by name when a config does not match the tree it sits in: `coreforge_config_esm_in_cjs_tree` or `coreforge_config_cjs_in_esm_tree`, each with the one-line fix. `create` reads the target's `package.json` and writes `module.exports` when the tree it is joining is commonjs, and the config's own header says which shape to use.
+
+### Changed: a `.gitignore` is the site's, so update stops staging one
+
+Every tree rewrote the shell's `.gitignore` on day one - it lists that repo's artifacts (`labs/.eyes/`, `.wrangler/`, `coverage/`), and the shell's copy cannot know them. Shell-owned meant `update` staged a conflict copy for `.gitignore`, `web/.gitignore` and `packs/.gitignore` on every run: nine trees, two or three staged copies each, none of them ever merged, which is exactly the noise that teaches people to skip the `conflicts:` line. `create` still writes the shell's copy once; after that the file is the site's, and an update reports it as `siteChanged` at most.
+
+### Fixed: `--root <dir>` reaches the tree it names
+
+The dispatcher resolved its target from the positional argument only, so `coreforge check --root <tree>` and `coreforge sync --root <tree>` silently acted on the current directory while every lib script underneath honored the flag. The flag now wins for every verb, and `shell-cli` documents it. Pinned by `tests/site-config-shape.test.cjs`, which points `check --root` at a tree the shell cannot load and asserts the failure names that tree, not the dogfood.
+
 ### Fixed: the battery's template write leg no longer heals the tree it tests
 
 `tests/template.test.cjs` proved the token pass by regenerating `templates/site/` in place and reading the result, so a drifted template failed once and then reported PASS for every run after - the test repaired its own subject. The generator now takes `--out <dir>`, the leg generates into a temp dir, and a new leg pins it: a `--out` run leaves the repo's `templates/site` byte-identical. `tests/update-moves.test.cjs` pins the rest of this release's behaviour: the shell page's name and permalink, the move, the site-authored page that stays put, and the staging marker.
