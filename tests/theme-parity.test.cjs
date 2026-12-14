@@ -29,7 +29,10 @@ function runGate(scriptPath) {
 }
 
 // Build a minimal fixture tree: theme-paper.js + the two surfaces, overridable.
-function fixture({ schemes, styles, docs }) {
+// `pack` writes web/src/themes/active.css - the file an adopter on
+// `theme.pack "default"` actually carries (1.5.1: the gate used to read only
+// themes/default.css, which no adopter has).
+function fixture({ schemes, styles, docs, pack }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-parity-'))
   fs.mkdirSync(path.join(dir, 'web', 'src'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'docs', '_layouts'), { recursive: true })
@@ -38,7 +41,11 @@ function fixture({ schemes, styles, docs }) {
   fs.copyFileSync(GATE, path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs'))
   fs.writeFileSync(path.join(dir, 'web', 'src', 'theme-paper.js'),
     `export const SCHEMES = [${schemes.map((s) => `'${s}'`).join(', ')}]\n`)
-  fs.writeFileSync(path.join(dir, 'web', 'src', 'styles.css'), styles)
+  if (pack !== undefined) {
+    fs.mkdirSync(path.join(dir, 'web', 'src', 'themes'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'web', 'src', 'themes', 'active.css'), pack)
+  }
+  fs.writeFileSync(path.join(dir, 'web', 'src', 'styles.css'), styles || '')
   fs.writeFileSync(path.join(dir, 'docs', '_layouts', 'default.html'), docs)
   return path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs')
 }
@@ -93,4 +100,21 @@ test('ignores scheme names inside CSS comments', () => {
   const gate = fixture({ schemes: ['petrol', 'jade'], styles: withComment, docs: GOOD('jade') })
   const r = runGate(gate)
   assert.equal(r.code, 0, r.out)
+})
+
+// 1.5.1: an adopter's scheme blocks live in themes/active.css (the sync
+// projection of the resolved pack), and its styles.css carries none. The gate
+// read only themes/default.css, so it fell through to styles.css and reported
+// every scheme missing - the false red the family sweep hit on tresridge.
+test('passes for the adopter shape: schemes in themes/active.css, none in styles.css', () => {
+  const gate = fixture({ schemes: ['petrol', 'jade', 'bestiary'], styles: 'html { color: red; }', docs: GOOD('jade') + GOOD('bestiary'), pack: GOOD('jade') + GOOD('bestiary') })
+  const r = runGate(gate)
+  assert.equal(r.code, 0, r.out)
+})
+
+test('reads themes/active.css, so a scheme missing there fails even if styles.css has it', () => {
+  const gate = fixture({ schemes: ['petrol', 'jade'], styles: GOOD('jade'), docs: GOOD('jade'), pack: DARK('jade') })
+  const r = runGate(gate)
+  assert.equal(r.code, 1)
+  assert.match(r.out, /active\.css.*jade.*no \[data-scheme="jade"\]\[data-theme="light"\] half/)
 })
