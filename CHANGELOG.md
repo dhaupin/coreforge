@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-14
+
+### Fixed: the paint-scheme parity gate read a file no adopter has
+
+`check-theme-parity.cjs` read `web/src/themes/default.css` and fell back to `web/src/styles.css`. Since 1.5 the scheme blocks live in the theme pack, and an adopter on `theme.pack "default"` receives them as `web/src/themes/active.css` - `default.css` is the shell's own pack source, and only this repo has it. So every adopter that took 1.5.0 failed its own `doctor` with `scheme "bestiary" has no [data-scheme="bestiary"][data-theme="light"] half`, naming a file that holds no scheme block at all. The gate now reads the pack file the tree actually carries: `themes/active.css`, then `themes/default.css`, then the pre-R8 `styles.css`. Two legs prove the adopter shape: schemes in `active.css` with none in `styles.css` passes, and a scheme missing its light half in `active.css` fails even when `styles.css` still carries it.
+
+Found by the family sweep - tresridge updated to 1.5.0 and `coreforge doctor` went red on a tree that had not touched a stylesheet.
+
+### Known, not fixed: the shell's CLI page collides with an adopter's own
+
+`docs/cli.md` ships verbatim at `permalink: cli/`, and all nine adopters already document their own commands at that path, so `update` reports it as a conflict and keeps the site's page - the right outcome, since the site's own CLI reference wins. It never converges: the conflict returns on every update until the page is namespaced, which is a template-shape change rather than a patch. Until then, expect `conflicts: docs/cli.md` on an adopter update; taking it would replace the site's own page.
+
 ## [1.5.0] - 2026-12-13
 
 ### Added: the site's own stylesheet, and a census that names the forked shells (#182)
