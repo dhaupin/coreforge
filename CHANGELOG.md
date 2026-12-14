@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-14
+
 ### Changed: freestruct 1.6.0, which can read the identity file
 
 The docs lane moves to freestruct 1.6.0 (npm, the tag SHA pinned in `docs-deploy.yml` and the site template, `freestruct-version` in both). 1.6.0 reads `site.config.js` directly when a tree has no `docs/freestruct.config.yml`, so the derived YAML is a convenience rather than the only way the engine can learn the site's name and url. The shell keeps generating it, because `linkCheck`, `basePath`, `breadcrumb`, `twitter` and `jsonLd` are the shell's decisions and the YAML is where they live; a tree that deletes it now runs instead of refusing, and is told which knobs fell back to their defaults.
@@ -55,6 +57,10 @@ The update now derives the list from the shell template's own imports (`lib/need
 Found on the way: the receipt claimed every site-owned template file, including the ones the site does not have. That phantom entry meant a file the site later authored could read as "site-changed" against a copy it never had. A missing site-owned file is no longer stamped.
 
 Five legs in `tests/update-needs.test.cjs`: the seams derive from the template with their importers, a pre-seam tree reports them and `--check` fails, `--write-needs` seeds all six and drafts the site's own routes, `--write-needs` refuses `--check`, and a site-owned file the site lacks never enters the receipt.
+
+### Fixed: the token pass ate another engine's version when it matched the shell's
+
+`site.config.js` explained the freestruct 1.6 fallback as "Since freestruct 1.6.0 the YAML is optional". The template token pass replaces the shell's own version string wherever it appears as a whole number, so the day the shell reached 1.6.0 that sentence became "Since freestruct `__SITE_VERSION__` the YAML is optional" - and every stamped site would have filled the token with its own version, naming an engine version it does not have. The comment says 1.6 now, the rule lives next to the token list in `lib/template.mjs`, and a leg in `tests/template.test.cjs` refuses the site-version token anywhere in the generated `site.config.js`. `template:check` caught it on the first run after the bump and then the battery's own write leg healed the working tree, which is why it read as two failures that vanished.
 
 ## [1.5.1] - 2026-12-14
 
