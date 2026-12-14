@@ -79,3 +79,32 @@ test('a filler word fails at the default budget and passes when the budget allow
   assert.equal(lenient.status, 0, lenient.stdout + lenient.stderr)
   assert.match(lenient.stdout, /max-warnings 1/)
 })
+
+// The budget is a tree's ratchet, declared once (issue #206). The shell's leg
+// and the tree's own `poststruct audit` must read one number, so a tree with a
+// backlog does not have to order its gates around this one - and demoting a
+// rule it agrees with would hide the next finding, which is why the budget
+// exists at all.
+test('the budget comes from the tree config, the flag overrides it, and a bad shape refuses', () => {
+  const root = fixture({
+    'index.html': '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Probe</title></head><body><h1>Probe</h1><p>This is very simple.</p></body></html>',
+  })
+  try {
+    writeFileSync(join(root, 'poststruct.config.json'), JSON.stringify({ maxWarnings: 999 }, null, 2))
+    const fromConfig = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.match(fromConfig.stdout, /\(max-warnings 999, from poststruct\.config\.json\)/)
+    assert.doesNotMatch(fromConfig.stderr, /over the --max-warnings budget/, 'the config number reached poststruct')
+
+    const flagged = spawnSync(process.execPath, [GATE, '--root', root, '--max-warnings', '1'], { encoding: 'utf8' })
+    assert.match(flagged.stdout, /\(max-warnings 1\)/)
+    assert.match(flagged.stderr, /warning\(s\) over the --max-warnings budget of 1/)
+
+    // A string would read as truthy and quietly arm a budget nobody declared.
+    writeFileSync(join(root, 'poststruct.config.json'), JSON.stringify({ maxWarnings: '34' }, null, 2))
+    const bad = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(bad.status, 1)
+    assert.match(bad.stderr, /maxWarnings must be a non-negative integer \(got "34"\)/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
