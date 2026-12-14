@@ -12,7 +12,11 @@
  * Named site.config.js, not __NAME__.config.js, on purpose: the config is
  * named for the CONCERN (the site), never the tool. prestruct reads
  * web/ssr.config.js and freestruct discovers docs/freestruct.config.yml - both
- * engine-owned, both DERIVED here. A product-named config would force those
+ * engine-owned, both DERIVED here. Since freestruct 1.6.0 the YAML is
+ * optional: that engine reads this file directly when the YAML is absent.
+ * prestruct has no such fallback on purpose - its adapter carries the site's
+ * own pages/seo.js overrides, which the engine cannot infer from an identity.
+ * A product-named config would force those
  * engines to depend on this repo; this shape keeps the dependency pointing
  * from shell to engines, never the reverse (the derivation model, PRD 5.1).
  *

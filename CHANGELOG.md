@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: freestruct 1.6.0, which can read the identity file
+
+The docs lane moves to freestruct 1.6.0 (npm, the tag SHA pinned in `docs-deploy.yml` and the site template, `freestruct-version` in both). 1.6.0 reads `site.config.js` directly when a tree has no `docs/freestruct.config.yml`, so the derived YAML is a convenience rather than the only way the engine can learn the site's name and url. The shell keeps generating it, because `linkCheck`, `basePath`, `breadcrumb`, `twitter` and `jsonLd` are the shell's decisions and the YAML is where they live; a tree that deletes it now runs instead of refusing, and is told which knobs fell back to their defaults.
+
+The prestruct side needs no equivalent: `web/ssr.config.js` is generated as an adapter that imports the identity and carries the site's own `pages/seo.js` overrides, which no engine can infer. freestruct's config is data and cannot import, which is why the engine reads the identity there and the adapter maps it here.
+
 ### Changed: poststruct 1.6.0, so the budget has both faces
 
 The shipped leg reads `maxWarnings` from `poststruct.config.json` (#206). poststruct 1.6.0 reads the same field in its own CLI, so a tree that declares its ratchet once now gets the same number whether the shell drives the audit or the tree runs `poststruct audit` itself. Nothing in the gate changes: it still passes the flag explicitly, which is what keeps a tree on poststruct 1.5.x working.
