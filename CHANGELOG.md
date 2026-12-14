@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: the shell's CLI reference ships at `shell-cli/`, and update moves it there
+
+The shell's docs page was `docs/cli.md`, served at `cli/` - the same path every adopter's own CLI page wants. `update` cannot merge two pages onto one permalink: it keeps the site's file and drops the shell's, so six of the nine trees in the 1.5.1 sweep silently lost the reference, and the two that kept it shipped a page they had rewritten. The template now ships `docs/shell-cli.md` at `shell-cli/`, and the docs index and nav link there.
+
+**Action item for an adopter.** A tree whose `docs/cli.md` is still byte-identical to what the shell wrote has it moved, and the report says `moved: docs/cli.md -> docs/shell-cli.md`. A tree that wrote its own page keeps it at `cli/` untouched, and the shell's reference lands beside it at `shell-cli/`. Either way, a hand-written link to `.../cli/` in your own prose now points at your page (or 404s if you never wrote one) - the shell's verbs are under `shell-cli/`.
+
+### Fixed: a staged conflict copy cannot be committed
+
+`update` stages a conflicted shell file under `.coreforge/updates/` for a human to read and delete, and nothing marked that directory: after every update, nine trees' `git status` showed the staged copies as untracked noise, one `git add -A` away from being committed as if they were the site's work. The directory now ignores itself (`.coreforge/updates/.gitignore` holding `*`), so the marker travels with the directory and no adopter has to hand-edit `.gitignore` to be tidy.
+
+### Fixed: the battery's template write leg no longer heals the tree it tests
+
+`tests/template.test.cjs` proved the token pass by regenerating `templates/site/` in place and reading the result, so a drifted template failed once and then reported PASS for every run after - the test repaired its own subject. The generator now takes `--out <dir>`, the leg generates into a temp dir, and a new leg pins it: a `--out` run leaves the repo's `templates/site` byte-identical. `tests/update-moves.test.cjs` pins the rest of this release's behaviour: the shell page's name and permalink, the move, the site-authored page that stays put, and the staging marker.
+
 ## [1.6.0] - 2026-12-14
 
 ### Changed: freestruct 1.6.0, which can read the identity file
