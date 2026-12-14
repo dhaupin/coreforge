@@ -822,3 +822,11 @@ The seam was already load-bearing - I ran the two gates over mycelium's `web/` b
 Also worth saying in the issue threads: the cheapest win for that repo is not in this rig - its output ships no `_headers` (no CSP, no HSTS, no nosniff), no 404, no sitemap, no robots. The shell stamps all four; the audits now find the rest.
 
 Gates: `npm test` 298/298 (4 new), `npm run check`, `npm run lint:docs`, receipt "up to date", `template:check` 58 files current (no template file changed - `--dist` is a tool-half flag, so adopters get it through `npm update coreforge`).
+
+### 2026-12-14 - a shipped check pack is not a theme pack (#201)
+
+`dhaupin/mycelium` added a poststruct content pack under `packs/public/mycelium-content/` and `coreforge check --all` failed at the shipped-pack leg. `lib/gates/check-pack.mjs` validated every manifest, then ran `check-theme-pack.cjs --pack <name>` against every pack. A JS entry has no `--paper`, so the theme gate refused a pack packstruct had accepted; normal `check`, `doctor`, and CI stayed green because the pack gate is tier 3.
+
+Fixed by classifying the pack before the theme law: manifest validation stays for all packs, and `check-theme-pack` runs only when the pack has a CSS `entry` or a bare `theme.css`. `tests/pack-resolve.test.cjs` pins both halves: a JS-entry pack passes, and a JS-entry manifest with a missing file still refuses.
+
+Receipts: issue #201; `node --test tests/pack-resolve.test.cjs` 9/9; `node lib/gates/check-pack.mjs --root /workspace/project/mycelium` prints `PACK: PASS (... 1 shipped pack(s) valid)`.

@@ -108,6 +108,25 @@ test('check-pack passes a resolvable pack and names the layer', () => {
   assert.match(r.out, /PACK: PASS \(theme\.pack "beta" resolves to packs[\\/]public[\\/]themes[\\/]beta \(pack\)/)
 })
 
+test('check-pack accepts a shipped non-theme pack with a JS entry', () => {
+  const d = tree({ pack: 'default' })
+  write(d, 'web/src/themes/default.css', CSS)
+  write(d, 'packs/public/mycelium-content/pack.json', JSON.stringify({ schemaVersion: 1, name: 'mycelium-content', version: '1.0.0', entry: 'index.mjs' }))
+  write(d, 'packs/public/mycelium-content/index.mjs', 'export default { checks: [] }\n')
+  const r = runGate(d)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /PACK: PASS .*1 shipped pack\(s\) valid/)
+})
+
+test('check-pack still validates a non-theme pack manifest', () => {
+  const d = tree({ pack: 'default' })
+  write(d, 'web/src/themes/default.css', CSS)
+  write(d, 'packs/public/mycelium-content/pack.json', JSON.stringify({ schemaVersion: 1, name: 'mycelium-content', version: '1.0.0', entry: 'gone.mjs' }))
+  const r = runGate(d)
+  assert.equal(r.code, 1)
+  assert.match(r.out, /mycelium-content: entry "gone\.mjs" does not exist in the pack/)
+})
+
 test('check-pack refuses a named layout kit, but default is the shell built-in', () => {
   const ok = tree({ pack: 'default', kit: 'default' })
   write(ok, 'web/src/themes/default.css', CSS)
