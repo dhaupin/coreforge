@@ -143,6 +143,9 @@ function checkTree(root, opts = {}) {
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
+    // a manifest and its lock are one claim; `npm ci` refuses the pair when
+    // they drift, and only a clean install notices (issue #203).
+    ['gates/check-lock.cjs', 'lock', 2, () => has('web/package-lock.json') || has('package-lock.json')],
     ['gates/check-language.cjs', 'language', 2, () => true],
     ['gates/check-fiction-signatures.cjs', 'fiction signatures', 2, () => has('docs/fiction')],
     ['gates/check-forms.cjs', 'forms', 2, () => web],

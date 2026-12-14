@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a moved pin refreshes its lock, and a gate refuses the pair that drifted (#203)
+
+`update` moves the shell's pins in `web/package.json` and left `web/package-lock.json` at the old version. Nothing in the local loop reads the lock - `npm run build` reuses `node_modules` - so the tree stayed green until a clean `npm ci` refused it: poststruct's 1.1.6 migration built locally and failed on Cloudflare Pages, whose build runs one.
+
+Two mechanisms now hold the pair together. A merge that moved a pin refreshes that package's lock in the same run (`npm install --package-lock-only`, no install, no scripts), and reports it as `lockRefreshed:`; when npm cannot do it, the report says `lockStale:` with the command to run rather than leaving a pair only a clean install refuses. And `check-lock`, wired into `coreforge check` (tier 2) and the shell's own battery, compares every exact and `^`/`~` pin against the lock and names the manifest, the package, and both sides when they disagree. It reads the two files as JSON, so it needs no npm and no install step; a spec it cannot read (a `file:` path, a git URL) is named as unchecked rather than passed as checked.
+
+`tests/lock-sync.test.cjs` pins both halves: the gate refuses a stale pin, a missing entry, and a range the lock falls outside; `update` moves a 1.6.0 pin to 1.7.0 and the lock follows, after which the gate accepts the tree a clean `npm ci` would accept. A third leg runs the update with npm off the PATH and asserts the report names the stale lock and the gate then refuses it.
+
 ### Fixed: the generated theme surfaces name the site, not `__NAME__` (#204)
 
 The shell's built-in pack is a scaffold artifact: it carries `__NAME__` where the site's name belongs, and `create` fills it for a fresh stamp. A tree that vendors no pack of its own - every 1.1.x tree, since `update` may not write site-owned files - falls back to that copy, and `sync` copied it verbatim, so all nine migrated adopters shipped `/* __NAME__ shell theme ... */` as the first line of `web/src/themes/active.css`, the one file they are told to read. `sync` now fills the placeholder from `site.config.js` on the way out, for `active.css`, `theme-paper.js`, and `theme-boot.js`. `tests/theme-token.test.cjs` pins all three surfaces, plus the negative control that keeps the fill honest: the built-in pack still carries the token, so the test fails if the token and the fill ever drift apart.
