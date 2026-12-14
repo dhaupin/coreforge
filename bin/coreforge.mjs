@@ -95,7 +95,14 @@ for (let i = 0; i < rest.length; i++) {
   if (VALUE_FLAGS.has(rest[i])) { i++; continue }
   if (!rest[i].startsWith('--')) positional.push(rest[i])
 }
-const dir = resolve(positional[0] || '.')
+// `--root <dir>` is the documented way to point a verb at another tree, and
+// every lib script already honors it; the dispatcher used to resolve `dir`
+// from the positional only, so `check --root <tree>` silently checked the cwd.
+const flagValue = (name) => {
+  const i = rest.indexOf(name)
+  return i !== -1 ? rest[i + 1] : undefined
+}
+const dir = resolve(flagValue('--root') || positional[0] || '.')
 const gate = (rel) => join(PKG_ROOT, 'lib', rel)
 // A passthrough verb forwards the raw args to a lib script, run from <cwd>
 // (the adopter's root) so the script's own cwd-relative resolution is right.
@@ -335,6 +342,23 @@ function create(root) {
     writeFileSync(dest, out)
     stampFiles[rel] = sha256(out)
     created.push(rel)
+  }
+
+  // A tree that already exists can be commonjs at the root (its own tool half
+  // is CJS - eyestruct's shape). `create` never clobbers that package.json, so
+  // the identity file has to match the tree it lands in or nothing can load it
+  // (coreforge#218). Only a config we wrote is ours to shape.
+  if (created.includes('site.config.js')) {
+    const rootPkg = join(root, 'package.json')
+    if (existsSync(rootPkg) && /"type"\s*:\s*"commonjs"/.test(readFileSync(rootPkg, 'utf8'))) {
+      const dest = join(root, 'site.config.js')
+      const src = readFileSync(dest, 'utf8')
+      if (src.includes('export default {')) {
+        const cjs = src.replace('export default {', 'module.exports = {')
+        writeFileSync(dest, cjs)
+        stampFiles['site.config.js'] = sha256(Buffer.from(cjs))
+      }
+    }
   }
 
   // Vendor the chosen pack and kit into the site's own slot. A stamped site
