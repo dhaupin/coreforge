@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: check-pack no longer reads every shipped pack as a theme pack (#201)
+
+`check-pack` validated every manifest under `packs/public/`, then ran `check-theme-pack.cjs` against every pack. A valid `check`-profile pack with a JavaScript entry has no theme tokens, so `coreforge check --all` failed on a pack that packstruct had already accepted.
+
+The gate now keeps manifest validation for every shipped pack, and runs the theme token/scale law only when the pack is a theme pack: a CSS `entry`, or a bare pack carrying `theme.css`. Check-profile packs belong to their own profile's gate. `tests/pack-resolve.test.cjs` adds a JS-entry fixture that passes and a missing-entry fixture that still refuses.
+
 ### Added: `update` names the site-owned seams it cannot write, and can seed them (#200)
 
 tresridge ran `npm i -D coreforge@1.5.0 && coreforge update && npm run build`. The update reported success and the build died three times, each time on a file the shell's own entry points import: `./pages/routes.jsx` and `./pages/layout.jsx` from `AppLayout`, `./pages.css` from `main.jsx`, then `./pages/shell.jsx`, `./pages/nav.js` and `./pages/seo.js`. Every one of those is site-owned, so `update` was right to refuse to write it - and wrong to say nothing. A tree stamped at 1.1.x has no seams, so the update converged and the build could not.
