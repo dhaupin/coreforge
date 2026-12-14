@@ -31,9 +31,9 @@ test('the retired hooks are gone from the list', () => {
 test('a dead entry bites', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-own-'))
   dirs.push(dir)
-  fs.mkdirSync(path.join(dir, 'lib', 'gates'), { recursive: true })
-  fs.copyFileSync(path.join(REPO, 'lib', 'root.mjs'), path.join(dir, 'lib', 'root.mjs'))
-  fs.copyFileSync(GATE, path.join(dir, 'lib', 'gates', 'check-ownership.mjs'))
+  // The whole lib/ tree, not a file list: a gate that grows a module should
+  // not fail a fixture that predates it.
+  fs.cpSync(path.join(REPO, 'lib'), path.join(dir, 'lib'), { recursive: true })
   const own = fs.readFileSync(path.join(REPO, 'lib', 'ownership.mjs'), 'utf8')
     .replace('export const SITE_OWNED_PREFIXES', "SITE_OWNED_EXACT.add('web/src/fonts.css')\nexport const SITE_OWNED_PREFIXES")
   fs.writeFileSync(path.join(dir, 'lib', 'ownership.mjs'), own)
@@ -42,4 +42,11 @@ test('a dead entry bites', () => {
   catch (e) { code = e.status ?? 1; out = (e.stdout || '') + (e.stderr || '') }
   assert.equal(code, 1)
   assert.match(out, /site-owned path does not exist: web\/src\/fonts\.css/)
+})
+
+test('a .gitignore is the site\'s, so update never stages one', () => {
+  const { ownership } = require('../lib/ownership.mjs')
+  for (const rel of ['.gitignore', 'web/.gitignore', 'packs/.gitignore']) {
+    assert.equal(ownership(rel), 'site', `${rel} is a per-repo fact`)
+  }
 })

@@ -9,6 +9,11 @@
  * literal that lives anywhere else, so "replace every YOUR... value" is
  * mechanical, not a manual hunt across three languages.
  *
+ * If the nearest package.json is `"type": "commonjs"` (a tree whose own tool
+ * half is CJS), export with `module.exports =` instead of `export default`:
+ * Node loads `.js` by the tree's module type, so the wrong shape for the tree
+ * is a parse error. The shell reads both (coreforge#218).
+ *
  * Named site.config.js, not coreforge.config.js, on purpose: the config is
  * named for the CONCERN (the site), never the tool. prestruct reads
  * web/ssr.config.js and freestruct discovers docs/freestruct.config.yml - both
