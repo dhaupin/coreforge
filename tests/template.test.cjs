@@ -133,10 +133,10 @@ test('the stamped battery carries the arm-gated eyestruct leg (issue #35)', () =
 
 test('the stamped battery audits the shipped tree (poststruct)', () => {
   const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(adopter, /poststruct@1\.5\.0/, 'the adopter battery must pin poststruct exactly')
+  assert.match(adopter, /poststruct@1\.6\.0/, 'the adopter battery must pin poststruct exactly')
   assert.match(adopter, /audit web\/dist/, 'the adopter battery must audit the baked tree')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(own, /poststruct@1\.5\.0/, 'the dogfood battery must pin poststruct exactly')
+  assert.match(own, /poststruct@1\.6\.0/, 'the dogfood battery must pin poststruct exactly')
   assert.match(own, /check-shipped\.cjs/, 'the dogfood runs the audit through the gate wrapper')
 })
 
@@ -282,4 +282,14 @@ test('a version-shaped number inside prose is not tokenized', () => {
   assert.match(theme, /WCAG 1\.4\.13/, 'the criterion number must survive the token pass')
   assert.match(tooltip, /WCAG 1\.4\.13/)
   assert.doesNotMatch(theme + tooltip, /__SITE_VERSION__\d/, 'a version token never eats the tail of a longer number')
+})
+
+test('the site config prose never becomes the site version token', () => {
+    // The token pass replaces the shell's own version string wherever it appears,
+    // so a comment naming another engine's full version becomes `__SITE_VERSION__`
+    // the day the shell reaches that number - 1.6.0 shipped 'Since freestruct
+    // __SITE_VERSION__' in every stamped config. The version a site carries lives
+    // in web/package.json; site.config.js must never hold the token.
+    const out = fs.readFileSync(path.join(ROOT, 'templates/site/site.config.js'), 'utf8')
+    assert.doesNotMatch(out, /__SITE_VERSION__/, 'site.config.js carries the site-version token - prose in it named the shell version')
 })

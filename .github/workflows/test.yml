@@ -90,7 +90,7 @@ jobs:
       # gate arms the prose pack and holds the warn count at zero, so the
       # voice rules gate here exactly as they do for an adopter.
       - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.5.0
+        run: npm install --no-save --no-audit --no-fund poststruct@1.6.0
 
       - name: poststruct audit web/dist (the shipped tree)
         run: node lib/gates/check-shipped.cjs

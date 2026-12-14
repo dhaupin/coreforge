@@ -6,6 +6,62 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-14
+
+### Changed: freestruct 1.6.0, which can read the identity file
+
+The docs lane moves to freestruct 1.6.0 (npm, the tag SHA pinned in `docs-deploy.yml` and the site template, `freestruct-version` in both). 1.6.0 reads `site.config.js` directly when a tree has no `docs/freestruct.config.yml`, so the derived YAML is a convenience rather than the only way the engine can learn the site's name and url. The shell keeps generating it, because `linkCheck`, `basePath`, `breadcrumb`, `twitter` and `jsonLd` are the shell's decisions and the YAML is where they live; a tree that deletes it now runs instead of refusing, and is told which knobs fell back to their defaults.
+
+The prestruct side needs no equivalent: `web/ssr.config.js` is generated as an adapter that imports the identity and carries the site's own `pages/seo.js` overrides, which no engine can infer. freestruct's config is data and cannot import, which is why the engine reads the identity there and the adapter maps it here.
+
+### Changed: poststruct 1.6.0, so the budget has both faces
+
+The shipped leg reads `maxWarnings` from `poststruct.config.json` (#206). poststruct 1.6.0 reads the same field in its own CLI, so a tree that declares its ratchet once now gets the same number whether the shell drives the audit or the tree runs `poststruct audit` itself. Nothing in the gate changes: it still passes the flag explicitly, which is what keeps a tree on poststruct 1.5.x working.
+
+### Fixed: the shipped gate reads the tree's own warning budget (#206)
+
+`check-shipped` armed the family voice pack at a zero budget and passed no flag, so the moment a tree installed poststruct its own `coreforge check` refused on any warning - while the pack ships its rules at warn precisely so a first run reports a backlog instead of refusing the build. crashtest carried 34 such findings and had to order its tree gate before the poststruct install to keep one budget in one place, which reads like a bug because it is one.
+
+Demoting a rule is the right answer to a rule the tree disagrees with; it is the wrong answer to a backlog the tree agrees to burn down, because it hides the next finding. So a tree now declares its ratchet once, `maxWarnings` in `poststruct.config.json`, and the shipped leg reads it. `--max-warnings` on the gate stays the override, a tree with no config keeps zero, and a value that is not a non-negative integer refuses by name instead of reading as truthy.
+
+### Fixed: a moved pin refreshes its lock, and a gate refuses the pair that drifted (#203)
+
+`update` moves the shell's pins in `web/package.json` and left `web/package-lock.json` at the old version. Nothing in the local loop reads the lock - `npm run build` reuses `node_modules` - so the tree stayed green until a clean `npm ci` refused it: poststruct's 1.1.6 migration built locally and failed on Cloudflare Pages, whose build runs one.
+
+Two mechanisms now hold the pair together. A merge that moved a pin refreshes that package's lock in the same run (`npm install --package-lock-only`, no install, no scripts), and reports it as `lockRefreshed:`; when npm cannot do it, the report says `lockStale:` with the command to run rather than leaving a pair only a clean install refuses. And `check-lock`, wired into `coreforge check` (tier 2) and the shell's own battery, compares every exact and `^`/`~` pin against the lock and names the manifest, the package, and both sides when they disagree. It reads the two files as JSON, so it needs no npm and no install step; a spec it cannot read (a `file:` path, a git URL) is named as unchecked rather than passed as checked.
+
+`tests/lock-sync.test.cjs` pins both halves: the gate refuses a stale pin, a missing entry, and a range the lock falls outside; `update` moves a 1.6.0 pin to 1.7.0 and the lock follows, after which the gate accepts the tree a clean `npm ci` would accept. A third leg runs the update with npm off the PATH and asserts the report names the stale lock and the gate then refuses it.
+
+### Fixed: the generated theme surfaces name the site, not `__NAME__` (#204)
+
+The shell's built-in pack is a scaffold artifact: it carries `__NAME__` where the site's name belongs, and `create` fills it for a fresh stamp. A tree that vendors no pack of its own - every 1.1.x tree, since `update` may not write site-owned files - falls back to that copy, and `sync` copied it verbatim, so all nine migrated adopters shipped `/* __NAME__ shell theme ... */` as the first line of `web/src/themes/active.css`, the one file they are told to read. `sync` now fills the placeholder from `site.config.js` on the way out, for `active.css`, `theme-paper.js`, and `theme-boot.js`. `tests/theme-token.test.cjs` pins all three surfaces, plus the negative control that keeps the fill honest: the built-in pack still carries the token, so the test fails if the token and the fill ever drift apart.
+
+### Fixed: the shipped theme doc names no route, and carries its version (#205)
+
+`templates/site/docs/theme.md` pointed the reader at a live `/kit` render. The template ships a `Kit` page, but `update` cannot add site-owned pages, so a migrated tree receives the doc without the route - nine trees inherited a 404 this pass and were reworded by hand. The doc now describes the style-guide idea without naming a route an adopter may not have. It also carries `version: 1.5.0`: two family docs gates require the field, and the shell's own gate treats it as optional, which is how it went in missing.
+
+### Fixed: check-pack no longer reads every shipped pack as a theme pack (#201)
+
+`check-pack` validated every manifest under `packs/public/`, then ran `check-theme-pack.cjs` against every pack. A valid `check`-profile pack with a JavaScript entry has no theme tokens, so `coreforge check --all` failed on a pack that packstruct had already accepted.
+
+The gate now keeps manifest validation for every shipped pack, and runs the theme token/scale law only when the pack is a theme pack: a CSS `entry`, or a bare pack carrying `theme.css`. Check-profile packs belong to their own profile's gate. `tests/pack-resolve.test.cjs` adds a JS-entry fixture that passes and a missing-entry fixture that still refuses.
+
+### Added: `update` names the site-owned seams it cannot write, and can seed them (#200)
+
+tresridge ran `npm i -D coreforge@1.5.0 && coreforge update && npm run build`. The update reported success and the build died three times, each time on a file the shell's own entry points import: `./pages/routes.jsx` and `./pages/layout.jsx` from `AppLayout`, `./pages.css` from `main.jsx`, then `./pages/shell.jsx`, `./pages/nav.js` and `./pages/seo.js`. Every one of those is site-owned, so `update` was right to refuse to write it - and wrong to say nothing. A tree stamped at 1.1.x has no seams, so the update converged and the build could not.
+
+The update now derives the list from the shell template's own imports (`lib/needs.mjs`) rather than a hand-kept constant, so a seam added to the shell is reported the day it lands. It prints a `needs:` line next to `conflicts:`, naming each file and the shell file that imports it, and `--check` exits 1 on it - a migration starts from a message instead of a vite stack.
+
+`--write-needs` seeds them: the five mechanical seams are copied from the template (`layout.jsx` and `nav.js` and `shell.jsx` and `seo.js` default to empty, `pages.css` to a comment), and `routes.jsx` is drafted from `site.config.js` `routes` plus the components in `web/src/pages/`, never from the template's demo registry. Seeding `[]` would be worse than the failure it replaces: since 1.5 `AppLayout` renders exactly what `routes.jsx` exports, so an empty registry builds and serves NotFound for `/`. A route with no matching component is named for a human to add rather than dropped.
+
+Found on the way: the receipt claimed every site-owned template file, including the ones the site does not have. That phantom entry meant a file the site later authored could read as "site-changed" against a copy it never had. A missing site-owned file is no longer stamped.
+
+Five legs in `tests/update-needs.test.cjs`: the seams derive from the template with their importers, a pre-seam tree reports them and `--check` fails, `--write-needs` seeds all six and drafts the site's own routes, `--write-needs` refuses `--check`, and a site-owned file the site lacks never enters the receipt.
+
+### Fixed: the token pass ate another engine's version when it matched the shell's
+
+`site.config.js` explained the freestruct 1.6 fallback as "Since freestruct 1.6.0 the YAML is optional". The template token pass replaces the shell's own version string wherever it appears as a whole number, so the day the shell reached 1.6.0 that sentence became "Since freestruct `__SITE_VERSION__` the YAML is optional" - and every stamped site would have filled the token with its own version, naming an engine version it does not have. The comment says 1.6 now, the rule lives next to the token list in `lib/template.mjs`, and a leg in `tests/template.test.cjs` refuses the site-version token anywhere in the generated `site.config.js`. `template:check` caught it on the first run after the bump and then the battery's own write leg healed the working tree, which is why it read as two failures that vanished.
+
 ## [1.5.1] - 2026-12-14
 
 ### Fixed: the paint-scheme parity gate read a file no adopter has
@@ -49,7 +105,6 @@ A tree with no `web/src` - four in the family today, and the shape the fleet's ~
 `tests/docs-assets.test.cjs` stamps a docs-only tree, removes its `web/src` and its pack, and asserts every linked asset exists and `sync:check` passes; a second fixture points the layout at a stylesheet nothing writes and asserts the refusal.
 
 ### Fixed: a shell hook the update could never reach
-
 
 ### Fixed: a CommonJS site.config.js builds the web lane
 

@@ -114,7 +114,7 @@ jobs:
       # 1.5.0, and the budget is zero: the voice rules report as warns by
       # default, and this lane is where they become errors.
       - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.5.0
+        run: npm install --no-save --no-audit --no-fund poststruct@1.6.0
 
       - name: poststruct audit web/dist (the shipped tree)
         run: |

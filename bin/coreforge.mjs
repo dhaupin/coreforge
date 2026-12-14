@@ -11,7 +11,8 @@
 //                  (or a site.json in the target). Never clobbers existing files.
 //   sync           regenerate the derived surfaces from site.config.js.
 //   build          the web build, then the head and shipped-tree audits.
-//   update [dir]   move the shell to the installed coreforge (--check, --dry-run, --adopt).
+//   update [dir]   move the shell to the installed coreforge (--check, --dry-run,
+//                  --adopt, --write-needs).
 //   check          the gates over the adopter's tree (this is the verb CI calls).
 //   doctor [dir]   the truth battery: config, placeholder residue, derived
 //                  freshness, then check. Exit 0 only when nothing failed.
@@ -48,7 +49,10 @@ Usage:
   coreforge build [dir]      the web build, then the head and shipped-tree audits
                              (--check/--verify add the site's own build hooks)
   coreforge update [dir]     move the shell to the installed coreforge without
-                             clobbering the site (--check, --dry-run, --adopt)
+                             clobbering the site (--check, --dry-run, --adopt).
+                             It prints a needs: list - site-owned files the new
+                             shell imports and this tree lacks; --write-needs seeds
+                             them, drafting pages/routes.jsx from site.config.js
   coreforge check [dir]      the gates over the tree (this is the verb CI calls)
   coreforge doctor [dir]     the truth battery: config, placeholder residue,
                              derived freshness, then check. Exit 0 is PASS only
@@ -139,6 +143,9 @@ function checkTree(root, opts = {}) {
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
+    // a manifest and its lock are one claim; `npm ci` refuses the pair when
+    // they drift, and only a clean install notices (issue #203).
+    ['gates/check-lock.cjs', 'lock', 2, () => has('web/package-lock.json') || has('package-lock.json')],
     ['gates/check-language.cjs', 'language', 2, () => true],
     ['gates/check-fiction-signatures.cjs', 'fiction signatures', 2, () => has('docs/fiction')],
     ['gates/check-forms.cjs', 'forms', 2, () => web],
