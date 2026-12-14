@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: `update` names the site-owned seams it cannot write, and can seed them (#200)
+
+tresridge ran `npm i -D coreforge@1.5.0 && coreforge update && npm run build`. The update reported success and the build died three times, each time on a file the shell's own entry points import: `./pages/routes.jsx` and `./pages/layout.jsx` from `AppLayout`, `./pages.css` from `main.jsx`, then `./pages/shell.jsx`, `./pages/nav.js` and `./pages/seo.js`. Every one of those is site-owned, so `update` was right to refuse to write it - and wrong to say nothing. A tree stamped at 1.1.x has no seams, so the update converged and the build could not.
+
+The update now derives the list from the shell template's own imports (`lib/needs.mjs`) rather than a hand-kept constant, so a seam added to the shell is reported the day it lands. It prints a `needs:` line next to `conflicts:`, naming each file and the shell file that imports it, and `--check` exits 1 on it - a migration starts from a message instead of a vite stack.
+
+`--write-needs` seeds them: the five mechanical seams are copied from the template (`layout.jsx` and `nav.js` and `shell.jsx` and `seo.js` default to empty, `pages.css` to a comment), and `routes.jsx` is drafted from `site.config.js` `routes` plus the components in `web/src/pages/`, never from the template's demo registry. Seeding `[]` would be worse than the failure it replaces: since 1.5 `AppLayout` renders exactly what `routes.jsx` exports, so an empty registry builds and serves NotFound for `/`. A route with no matching component is named for a human to add rather than dropped.
+
+Found on the way: the receipt claimed every site-owned template file, including the ones the site does not have. That phantom entry meant a file the site later authored could read as "site-changed" against a copy it never had. A missing site-owned file is no longer stamped.
+
+Five legs in `tests/update-needs.test.cjs`: the seams derive from the template with their importers, a pre-seam tree reports them and `--check` fails, `--write-needs` seeds all six and drafts the site's own routes, `--write-needs` refuses `--check`, and a site-owned file the site lacks never enters the receipt.
+
 ## [1.5.1] - 2026-12-14
 
 ### Fixed: the paint-scheme parity gate read a file no adopter has
@@ -49,7 +61,6 @@ A tree with no `web/src` - four in the family today, and the shape the fleet's ~
 `tests/docs-assets.test.cjs` stamps a docs-only tree, removes its `web/src` and its pack, and asserts every linked asset exists and `sync:check` passes; a second fixture points the layout at a stylesheet nothing writes and asserts the refusal.
 
 ### Fixed: a shell hook the update could never reach
-
 
 ### Fixed: a CommonJS site.config.js builds the web lane
 
