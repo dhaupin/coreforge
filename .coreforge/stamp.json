@@ -1,5 +1,5 @@
 {
-  "coreforge": "1.5.0",
+  "coreforge": "1.5.1",
   "files": {
     ".github/dependabot.yml": "423af5848825db834fdcf314feec50dbcec8354213a5bf085cb503ad18a25bb1",
     ".github/workflows/docs-deploy.yml": "a6aea351f9c54b64ff6ecfda800bbf5fe925b2b11ee5713b890e24e487144f24",
