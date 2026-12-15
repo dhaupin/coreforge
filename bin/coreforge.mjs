@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
 import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
-import { checkProfile, profileNames } from '../lib/profiles.mjs'
+import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 
@@ -80,7 +80,8 @@ create answers (flags or <dir>/site.json):
 create also selects the site-owned layers, and vendors a pack the site keeps:
   --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
   --layout <kit>     a layout kit under packs/public/layouts/<name>/
-  --profile <name>   landing | content | docs | static | app (checked against the stamped routes)
+  --profile <name>   landing | content | docs | static | app (checked against the stamped routes;
+                     docs implies --docs-only, app has no stamp yet)
                      static ships the prerendered HTML with no client bundle (#151)
 `
 
@@ -144,6 +145,12 @@ function checkTree(root, opts = {}) {
     ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
     ['gates/check-performance.cjs', 'performance', 1, () => true],
     ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
+    // the nav feeds every page: an internal link with no route is a site-wide
+    // 404, and route:check never looked at the links the site writes.
+    ['gates/check-nav.cjs', 'nav', 2, () => true],
+    // the description window the shipped gate enforces, read at config time so
+    // the failure names site.config.js instead of a baked HTML file.
+    ['gates/check-meta.cjs', 'meta', 2, () => true],
     ['gates/check-docs-theme.mjs', 'docs theme', 2, () => docs && !docsOnly],
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
@@ -170,7 +177,7 @@ function checkTree(root, opts = {}) {
     ['gates/check-mount.cjs', 'mount', 2, () => web],
     ['gates/check-ownership.mjs', 'ownership', 3, () => true],
     ['gates/check-pack.mjs', 'pack', 3, () => has('packs')],
-    ['gates/check-profile.cjs', 'profile', 3, () => true],
+    ['gates/check-profile.cjs', 'profile', 2, () => true],
     ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
@@ -317,7 +324,16 @@ function create(root) {
   const templateRoutes = [...templateCfg.matchAll(/path:\s*'([^']+)'/g)].map((m) => ({ path: m[1] }))
   const profileCheck = checkProfile({ profile: profileName, routes: templateRoutes, docs: { enabled: true }, docsOnly: Boolean(site.docsOnly) })
   if (!profileCheck.ok) {
-    choiceErrors.push(...profileCheck.problems.map((p) => `profile "${profileName}": ${p} (known: ${profileNames().join(', ')})`))
+    // checkProfile's own message already names the known profiles.
+    choiceErrors.push(
+      ...profileCheck.problems.map((p) =>
+        // the stamp always ships the docs half; say so instead of naming a
+        // config field the caller has no flag for.
+        p.includes('docs.enabled: false')
+          ? `profile "${profileName}": ${p} (the stamped template ships the docs half - use landing, content, docs, or static)`
+          : `profile "${profileName}": ${p}`,
+      ),
+    )
   }
   if (choiceErrors.length) {
     console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)

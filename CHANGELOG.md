@@ -8,6 +8,50 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.7.1] - 2026-12-05
 
+### Consumer action: run `coreforge sync` after bumping to 1.7.1
+
+The default pack gained `citron`, so the three generated surfaces (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `docs/assets/docs-theme.css`) differ for every site that does not ship its own pack. `check` reports the drift by name and the adopter battery's `sync --check` leg refuses the build, so a stale tree cannot ship - but the fix is one command, and it belongs in the bump, not in the red build that follows it.
+
+### Added: a nav link with no route fails the check
+
+The nav list feeds the header, the burger, and the footer on every page, so one stale entry is a 404 repeated site-wide. `route:check` proved the route table and the client agreed with each other; nothing proved the links the site writes into its own vocabulary exist. Running `check` over the family found it live: monoforge and packstruct both still carried `{ label: 'Kit', to: '/kit' }` after dropping the Kit page, and poststruct counted the broken link twice on every baked page.
+
+`check-nav` (tier 2) walks `nav`, `footerExtras`, and `apps`, takes every `to`/`href`/`url` that starts with a single `/`, and requires a declared route (a parameter route matches by its static prefix). Absolute URLs and anchors stay the site's business. `tests/check-nav.test.cjs` proves a fresh stamp passes and a planted entry fails by label and target.
+
+### Added: the description window is read at config time
+
+The shell arms poststruct at `max-warnings 0`, and poststruct refuses a `<meta name="description">` outside 70-165 chars. So a 50-char description in `site.config.js` failed the build with a message about an HTML file, three gates away from the line that wrote it - govstruct's `/terms` page had one, and its landing description was 176 chars.
+
+`check-meta` (tier 2) reads the same window from `site.description` and each `routes[].meta.description`, and names the route and the length. It is the same rule, moved to where the fix is. `tests/check-meta.test.cjs` proves both directions.
+
+### Fixed: one gate registry, and CI runs all of it
+
+The shell kept two gate lists: the tiered array in `bin/coreforge.mjs` (what `coreforge check` runs for an adopter) and the hand-written `node ... && node ...` chain in `package.json`'s `check` script (what this repo's CI runs). A gate added to one was invisible to the other. `check-nav` and `check-meta` would have landed in the tiered flow and never run in CI, and `check-static-profile` was reachable from `check` but absent from the CI chain.
+
+The CI chain now runs both new gates and the static-profile gate, and `tests/gate-registry.test.cjs` holds the line: every file in `lib/gates/` must be reachable from the tiered registry (except the census tools that answer a question instead of gating), and every tier-1 and tier-2 gate must be reachable from the CI surface, expanding `npm run` references and reading the workflow. Removing one gate from the script makes it fail by name.
+
+### Fixed: `profile:check` runs by default
+
+`profile:check` sat in tier 3, so the default `coreforge check` - the one every adopter's battery runs - never executed it. tresridge has been shipping `profile: 'site'` for three releases: a profile the registry does not define, which `create` would have refused. The gate is tier 2 now, and tresridge's config is corrected to `landing` in its own tree. An unknown profile is a hard config error, not a deep-audit nicety.
+
+### Fixed: the ownership existence rule belongs to the shell
+
+`ownership:check` required every path in the ownership lists to exist in the tree it checked. That is the dogfood's rule - the lists describe what `update` may overwrite, and the shell ships every file it names. Run over an adopter (`check --all`), it failed all eight trees on `web/head.html` and `packs/.gitignore`, files a stamp writes only when the site asks for them, so the gate read as a promise the site had broken. The rule is enforced where the lists live (the tree that ships `templates/site/`) and the gate says so and passes elsewhere.
+
+### Fixed: `create --profile docs` refused itself
+
+The profile registry declares `docs` as docs-only, and `create` then demanded `--docs-only` separately: the two halves of one declaration disagreed, so the profile could not be stamped at all. The profile is the declaration now - `--profile docs` stamps `docsOnly: true` and the fresh tree passes `profile:check`.
+
+`--profile app` still refuses, and says why: the template always ships the docs half, so an app profile has no stamp yet. The refusal used to name `docs.enabled: false`, a config field the CLI has no flag for, which read as a caller mistake rather than a missing feature. `tests/create-theme.test.cjs` covers both.
+
+### Fixed: `create`'s profile refusal printed the known list twice
+
+`checkProfile` already names the known profiles in its message, and `create` appended the list again, so a bad `--profile` read `unknown profile "site" (known: ...) (known: ...)`. One list now.
+
+### Docs: the version protocol names no version
+
+`AGENTS.md` opened the version protocol with "1.4.0 today" while `package.json` read 1.7.1 - three releases of drift in the file an agent reads first. The heading is numberless; the tree and the census hold the number, which is the family's own law for a doc that would otherwise drift.
+
 ### Added: a fifth paint scheme, citron
 
 The two lime brands - creadev.org and prestruct - ship nearly the same palette: near-black paper, warm ink, one lime accent. Neither could name it, because the shell shipped one pack with four schemes and those palettes live hand-kept in their own trees (prestruct inline in its docs layout, creadev.org in a 491-line token sheet under different names).

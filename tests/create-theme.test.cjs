@@ -71,8 +71,23 @@ test('create --layout with a kit that resolves to nothing refuses', () => {
 test('create --profile refuses a profile the stamped routes cannot satisfy', () => {
   const bad = create(['--profile', 'app'])
   assert.equal(bad.code, 1, bad.out)
-  assert.match(bad.out, /profile "app": profile "app" requires docs\.enabled: false \(known: landing, content, docs, app, static\)/)
+  // one "known:" list, not two: checkProfile already names the registry
+  assert.match(bad.out, /profile "app": profile "app" requires docs\.enabled: false/)
+  assert.equal((bad.out.match(/\(known:/g) || []).length, 0)
   const ok = create(['--profile', 'content'])
   assert.equal(ok.code, 0, ok.out)
   assert.match(cfg(ok.dir), /profile: 'content'/)
+})
+
+test('create --profile docs implies docs-only (the profile is the declaration)', () => {
+  const ok = create(['--profile', 'docs'])
+  assert.equal(ok.code, 0, ok.out)
+  assert.match(cfg(ok.dir), /profile: 'docs'/)
+  assert.match(cfg(ok.dir), /docsOnly: true/)
+})
+
+test('create --profile app names the real reason: the stamp ships the docs half', () => {
+  const bad = create(['--profile', 'app'])
+  assert.equal(bad.code, 1, bad.out)
+  assert.match(bad.out, /the stamped template ships the docs half/)
 })
