@@ -6,6 +6,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-05
+
+### Fixed: the docs sidebar lit Overview on every page
+
+The layout decides the active row by normalizing the item's url and the page's url to bare segments and asking Liquid `p_path contains i_path`. The root item normalizes to the empty string, and `contains ''` is true for every string, so every docs page highlighted two rows: the real one, and Overview. Seen live on tresridge's docs at 1.7.0.
+
+The root is equality now and everything else keeps containment, so a section page still lights its parent row. `tests/docs-sidebar-active.test.cjs` runs the shipped nav block through a narrow Liquid evaluator instead of asserting on the source, and its third leg replays the 1.7.0 expression in a fixture to prove the harness can still see the bug.
+
+### Added: the why, what, and how pages, on both halves
+
+The shell explained its parts only in passing: the landing listed audiences and verbs, and the docs went straight to the CLI reference. A reader deciding whether to adopt had nowhere to read the argument, and a reader already inside the rig had no single page that draws the line between what `sync` generates and what the site owns.
+
+Three pages now carry that, each on both surfaces: `/why/` is the problem and the four things the shell does about it, `/what/` is the parts list (the identity, the pack, the generated set, the gates, the six hooks a site owns), and `/how/` is the path from an empty repo to a green check, one command per step with the receipt it should print. The landing routes and the docs nav both link them, and the template carries them tokenized, so a stamped site gets the same three pages describing its own shell.
+
+### Fixed: a root-mount site can declare its docs half at `/`
+
+`docs.baseurl` refused `''`, which is the value a site whose docs serve from the domain root has to give: the docs half of dhaupin.github.io lives at `/`, so every internal link joins as `{{site.baseurl}}/x` and an empty base is correct there. The validator only accepted a leading `/`, so that site could not run `sync` at all, and the refusal named no alternative. The rule is now "a path that starts with `/` or is empty": `''` passes, `/` still refuses (it is protocol-relative - a link would read `//x`), and so does a trailing slash or a bare segment. `tests/identity-baseurl.test.cjs` pins all four.
+
+### Fixed: the webmanifest colour is the pack's paper, not a literal
+
+`sync` wrote `background_color` and `theme_color` as `#edf3f2`, the LIGHT paper of the default pack, into every tree's `site.webmanifest`. On a dark site that is a pale status bar and a pale splash screen before first paint - the one colour the pack cannot reach, because the manifest is read by the browser before any CSS parses. The renderer now reads the default scheme's dark paper from the pack (the same value `theme-boot.js` applies pre-paint), falling back to the shell's built-in pack when a tree's own pack does not resolve. The test asserts the manifest equals the pack's `--paper` and is not the light literal.
+
 ## [1.7.0] - 2026-12-14
 
 ### Changed: the shell's CLI reference ships at `shell-cli/`, and update moves it there

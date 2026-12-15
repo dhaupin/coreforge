@@ -72,6 +72,24 @@ test('brand census passes on the live tree', () => {
   assert.match(r.out, /BRAND-CENSUS: PASS/)
 })
 
+// The manifest paints the browser chrome before CSS parses, so its colour is
+// the pack's dark paper - the same value the pre-paint boot applies. It used to
+// be a literal light paper, which shipped a pale status bar on every dark site.
+test('sync: the webmanifest colours are the pack paper, not a literal', () => {
+  const dir = tempTree()
+  try {
+    run(tempLib(dir, 'sync.mjs'), [], dir)
+    const doc = JSON.parse(fs.readFileSync(path.join(dir, 'web', 'public', 'site.webmanifest'), 'utf8'))
+    const packCss = fs.readFileSync(path.join(REPO, 'templates', 'site', 'web', 'src', 'themes', 'default.css'), 'utf8')
+    const darkPaper = /:root\s*\{[^}]*--paper\s*:\s*([^;]+);/.exec(packCss)[1].trim()
+    assert.equal(doc.background_color, darkPaper)
+    assert.equal(doc.theme_color, darkPaper)
+    assert.notEqual(doc.background_color, '#edf3f2', 'the light paper is not the pre-paint colour')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('sync is deterministic: two runs produce identical bytes', () => {
   const dir = tempTree()
   run(tempLib(dir, 'sync.mjs'), [], dir)

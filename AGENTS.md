@@ -49,7 +49,8 @@ web/                    the prestruct landing shell (React/Vite, prerendered) - 
                         (the tokens live in web/src/themes/<pack>.css, copied from packs/public/<name>/)
   src/site.js           the web bundle's accessor for site.config.js
   src/components/       Nav / Footer / ThemeSwitch / navItems (one nav vocabulary)
-  src/pages/            placeholder pages - replace, keep route shape
+  src/pages/            the dogfood pages (Home, Why, What, How, Kit, Terms, Privacy) -
+                        replace, keep route shape; the template carries them tokenized
   src/pages/routes.jsx  site-owned route registry (extra pages)
   src/pages/nav.js      site-owned nav extras + drawer sections
   src/pages/shell.jsx   site-owned layout before/after hooks
@@ -57,7 +58,7 @@ web/                    the prestruct landing shell (React/Vite, prerendered) - 
   src/pages.css         site-owned page styles (imported after the shell)
   head.html             site-owned <head> extras (injected by vite)
   ssr.config.js         prestruct's config - an ADAPTER over site.config.js
-docs/                   the Jekyll docs rig - the dogfood
+docs/                   the Jekyll docs rig - the dogfood (index, why, what, how, shell-cli, theme)
   _layouts/default.html header, sidebar, pagefind search, theme tokens
   _data/nav.yml         (yours to add) - sidebar sections come from here
 .github/workflows/      docs-deploy.yml (a thin caller of the one docs lane in dhaupin/freestruct) + publish.yml (npm OIDC) + test.yml (the shell battery) + staging-ff-sync.yml

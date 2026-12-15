@@ -13,6 +13,15 @@
   - title: CLI
     url: /shell-cli/
 
+- title: About
+  items:
+  - title: Why a shell
+    url: /why/
+  - title: What it is
+    url: /what/
+  - title: How to adopt
+    url: /how/
+
 # The release-post surface rides the menu (issue #15): a full release-post
 # tree hidden from navigation is a surface nobody finds. Label convention:
 # gistory's voice calls this tree "discussions"; the page title is
