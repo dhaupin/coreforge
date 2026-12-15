@@ -8,6 +8,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.7.1] - 2026-12-05
 
+### Fixed: the docs sidebar lit Overview on every page
+
+The layout decides the active row by normalizing the item's url and the page's url to bare segments and asking Liquid `p_path contains i_path`. The root item normalizes to the empty string, and `contains ''` is true for every string, so every docs page highlighted two rows: the real one, and Overview. Seen live on tresridge's docs at 1.7.0.
+
+The root is equality now and everything else keeps containment, so a section page still lights its parent row. `tests/docs-sidebar-active.test.cjs` runs the shipped nav block through a narrow Liquid evaluator instead of asserting on the source, and its third leg replays the 1.7.0 expression in a fixture to prove the harness can still see the bug.
+
 ### Added: the why, what, and how pages, on both halves
 
 The shell explained its parts only in passing: the landing listed audiences and verbs, and the docs went straight to the CLI reference. A reader deciding whether to adopt had nowhere to read the argument, and a reader already inside the rig had no single page that draws the line between what `sync` generates and what the site owns.
