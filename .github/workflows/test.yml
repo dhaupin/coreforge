@@ -117,12 +117,10 @@ jobs:
       # then PATH), default dir = the packs ROOT (the packs/public footgun
       # reads as "0 packs checked"). A manifest declaring an entry that
       # doesn't ship dies here, at author time.
-      # PINNED to npm 1.1.0 - packstruct's pin convention is the struct
-      # ladder (0.9.x manual, 1.0.0+ tag-published), and bumps move the
-      # MANIFEST.md row in the same commit.
-      - name: Install packstruct (pinned)
-        run: npm install --no-save --no-audit --no-fund packstruct@1.1.5
-
+      # packstruct is an EXACT devDependency (package.json), so the `npm ci`
+      # above installs the pinned linter - the same install a contributor gets,
+      # so `npm run verify` is self-sufficient on a fresh checkout. A bump moves
+      # package.json, the lock, and the MANIFEST.md row in the same commit.
       - name: packstruct lint packs/ (wrapper verb)
         run: npm run lint:packs
 

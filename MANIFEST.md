@@ -139,7 +139,7 @@ The phone publish lane is the one family tool that travels by COPY rather than `
 
 | engine     | pin                                                  | why                                                                         |
 | ---------- | ---------------------------------------------------- | --------------------------------------------------------------------------- || prestruct  | `^1.3.0` (npm; the family floor - the SSRF-guard round) | the prerender engine - floating = random deploys |
-| packstruct | `1.1.5` (npm; test.yml + the stamped adopter battery) | the /packs manifest lint - exact pin; bumps move this row in the same commit |
+| packstruct | `1.1.5` (exact devDependency; `npm ci` installs it for `npm run lint:packs`, and the stamped adopter battery installs the same pin) | the /packs manifest lint - exact pin; bumps move package.json, the lock, and this row in the same commit |
 | crashtest  | `1.4.0` (npm; test.yml + the stamped adopter battery, ARM-GATED on crashtest.config.js) | the adversarial-QA runner - pinned & parked until the shell has a target (no handlers = no config = no run) |
 | eyestruct  | `1.5.0` (npm; test.yml + the stamped adopter battery, ARM-GATED on labs/.eyes/manifest.yml) | the visual-memory gate (`eyestruct gate`, browserless read-only) - the one family arm the stamped lanes did not compose (issue #35); exact pin, parked until a labs/.eyes/ home exists |
 | poststruct | `1.6.0` (npm; package.json devDependency + test.yml, the shipped-tree audit) | the prose/SEO audit over `web/dist`; `check-shipped.cjs` spends its `--max-warnings` budget, and the gate reads the pin rather than a literal |
