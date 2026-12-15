@@ -2,7 +2,7 @@
 
 One repo, every site: one brand file, zero drift. This is the **rig** half of a site: the landing rig, the docs rig, and the CI/release plumbing that the struct family (dhaupin/crashtest, dhaupin/packstruct, ...) keeps rebuilding and re-porting. Every elapsed bug got paid for once, here; new adopters inherit it.
 
-Status: **1.7.1, the shape that follows the tree.** 1.6 taught a migration to finish; 1.7 is about the files a shell and a site both claim. The shell's own CLI page moves to `shell-cli/` because every adopter's CLI page wanted `cli/`, and `update` now moves the shell's copy instead of letting the site's page win in silence. A `.gitignore` is the site's (the shell's copy was a starting point nobody merged), the identity file's module shape follows the tree (`export default` in a module tree, `module.exports` in a commonjs one, with a named refusal when they disagree), and `--root <dir>` reaches the tree it names. The version below is held equal to `package.json` by the version-truth census leg (`npm test`), so a release moves `package.json`, `web/package.json`, and this line together.
+Status: **1.8.0, the audit.** The shell was run over every adopter in the family and the gaps it found were fixed here, not there: two tier-2 gates (a nav link with no route, a description outside the window poststruct grades after the build), `profile:check` promoted into the tier every battery runs, `create --profile docs` unstuck, and a release lane that refuses two cut lanes in one tree. The version below is held equal to `package.json` by the version-truth census leg (`npm test`), so a release moves `package.json`, `web/package.json`, and this line together.
 
 ## What is in the box
 

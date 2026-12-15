@@ -18,7 +18,7 @@ const GATE = join(REPO_ROOT, 'lib', 'gates', 'check-release-lane.cjs')
 const UPLOAD = 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4'
 const DOWNLOAD = 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4'
 
-function lane({ poll = false, upload = true, download = true, gh = true } = {}) {
+function lane({ poll = false, upload = true, download = true, gh = true, tags = false } = {}) {
   const pollBlock = poll
     ? `          for i in $(seq 1 60); do
             if npm pack pkg@1 --pack-destination "$RUNNER_TEMP" > /dev/null 2>&1; then break; fi
@@ -31,8 +31,9 @@ function lane({ poll = false, upload = true, download = true, gh = true } = {}) 
   const ghRun = gh
     ? `          node lib/verify-release.cjs --gh --tag "v$V" --asset "pkg-$V.tgz"`
     : `          echo "no gh ladder"`
+  const trigger = tags ? "{ workflow_dispatch: {}, push: { tags: ['v*'] } }" : "{ workflow_dispatch: {} }"
   return `name: publish
-on: { workflow_dispatch: {} }
+on: ${trigger}
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -109,4 +110,45 @@ test('one drifted copy fails even when the other is right', () => {
   })
   assert.equal(res.status, 1)
   assert.match(res.stderr, /templates\/adopter\/\.github\/workflows\/publish\.yml: release job must not poll/)
+})
+
+test('a stamped site passes with one lane and no template copy', () => {
+  const res = runGate({
+    'package.json': '{"name":"a-site","version":"1.0.0"}\n',
+    '.github/workflows/publish.yml': lane(),
+  })
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /PASS \(1 lanes/)
+})
+
+test('a second workflow publishing to npm fails by name', () => {
+  const res = runGate({
+    ...both(lane()),
+    '.github/workflows/hotfix.yml': `name: hotfix
+on: { workflow_dispatch: {} }
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm publish --provenance
+`,
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /hotfix\.yml, publish\.yml all publish to npm - keep one lane per registry/)
+})
+
+test('two workflows armed on a version tag fail by name', () => {
+  const res = runGate({
+    ...both(lane({ tags: true })),
+    '.github/workflows/other.yml': `name: other
+on: { push: { tags: ['v*'] } }
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - run: cargo publish -p thing
+`,
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /all fire on a version tag - one cut lane per tree/)
 })

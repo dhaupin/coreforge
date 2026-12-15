@@ -6,9 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-## [1.7.1] - 2026-12-05
-
-### Consumer action: run `coreforge sync` after bumping to 1.7.1
+### Consumer action: run `coreforge sync` after bumping to 1.8.0
 
 The default pack gained `citron`, so the three generated surfaces (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `docs/assets/docs-theme.css`) differ for every site that does not ship its own pack. `check` reports the drift by name and the adopter battery's `sync --check` leg refuses the build, so a stale tree cannot ship - but the fix is one command, and it belongs in the bump, not in the red build that follows it.
 
@@ -50,7 +48,7 @@ The profile registry declares `docs` as docs-only, and `create` then demanded `-
 
 ### Docs: the version protocol names no version
 
-`AGENTS.md` opened the version protocol with "1.4.0 today" while `package.json` read 1.7.1 - three releases of drift in the file an agent reads first. The heading is numberless; the tree and the census hold the number, which is the family's own law for a doc that would otherwise drift.
+`AGENTS.md` opened the version protocol with "1.4.0 today" while `package.json` read 1.8.0 - three releases of drift in the file an agent reads first. The heading is numberless; the tree and the census hold the number, which is the family's own law for a doc that would otherwise drift.
 
 ### Added: a fifth paint scheme, citron
 

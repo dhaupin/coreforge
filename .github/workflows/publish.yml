@@ -48,6 +48,17 @@ name: publish
 # (--exports / --allow / --probe); the two scripts are identical across the
 # family, so a fix here is one copy.
 
+#
+# One cut lane per tree. If this package needs artifacts the npm ladder cannot
+# verify (pypi, crates, native wheels), that tree owns a lane of the same
+# three-stage shape and DELETES this one - never run both. check-release-lane
+# refuses two workflows armed on a version tag and two lanes publishing to the
+# same registry, which is how mycelium's dormant stamped copy was found sitting
+# beside a hand-written multi-registry lane that also published npm.
+#
+# The publish job carries `environment: npm`: that is where a protection rule
+# (required reviewers, a wait timer) attaches, and every cut records a
+# deployment. The jobs are least-privilege - only release may write contents.
 on:
   push:
     tags: ['v*']
@@ -68,13 +79,18 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   publish:
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/coreforge
+    permissions:
+      contents: read
+      id-token: write
     outputs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
@@ -163,6 +179,8 @@ jobs:
   release:
     needs: publish
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
@@ -184,7 +202,7 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG already exists - not re-minting; the verify job judges its truth"
           else
-            gh release create "$TAG" --title "coreforge $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --verify-tag --title "coreforge $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
