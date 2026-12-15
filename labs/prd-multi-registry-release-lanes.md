@@ -1,90 +1,68 @@
-# PRD: multi-registry release connectors (npm, pypi, crates, and beyond)
+# PRD: `publish.yml` publishes, `release.yml` mirrors
 
-Status: accepted as a coreforge product direction, not scheduled. Drafted 2026-12-15 while comparing the shell's npm lane with mycelium's hand-written four-registry lane; the product decision below is the maintainer's, taken the same day.
+Status: accepted as a coreforge product direction, not scheduled. Refocused 2026-12-15 on the maintainer's split; supersedes the earlier draft of this file.
 
-## The decision
+## The split
 
-The shell's release lane stops being an npm lane with a note about adapting it. It becomes a **composed lane**: `coreforge create` stamps npm by default, and the tree declares any additional publishers it needs - `pypi`, `crates`, and later whatever fits the same OIDC shape. The declaration is config, the lane is generated from it, and a gate proves the two agree.
+Two workflow names, two jobs, no overlap:
 
-Three registries out of the box is the point: in 2026 a package is routinely an npm tarball, a wheel, and a crate from one tag, and a tree that has to hand-write its own lane to get that is a tree that will hand-write it twice.
+- **`publish.yml` is canonical.** It is the only lane that publishes to a registry. One job per publisher (`npm`, `pypi`, `crates`, and later whatever fits OIDC), each OIDC-only, each idempotent, each uploading the artifacts it minted.
+- **`release.yml` runs after publish.** It mirrors what publish shipped into the GitHub release - one release object per tag, every artifact attached, notes extracted from the changelog - and it is the home for any other post-publish linkage: a mirror index, an announcement dispatch, a docs rebuild trigger.
 
-## The problem it solves
+A tree has one publisher and one mirror. Today coreforge does both in one file and mycelium does both in one file *plus* a dormant second publisher; the split names the two roles so neither tree has to guess which file owns which.
 
-Today the shell stamps one lane, and that lane publishes npm. An adopter whose artifact is not an npm package has no stamped path, so it writes a second workflow beside the stamped one. mycelium did exactly that, and the result was two npm publish lanes in one tree: the stamped lane (dormant on `workflow_dispatch`) and a `release.yml` publishing pypi, native wheels, npm, and crates.io. Two answers to "how does a cut happen", one of them able to mint a second release object for a version that already had one.
+## Why the roles matter
 
-`check-release-lane` now refuses that shape. Refusing is the right default, but it leaves the adopter with no supported alternative - "delete the stamped lane and hand-write your own" is how the drift started.
+mycelium's `release.yml` was hand-rolled before it adopted coreforge, so it publishes to four registries *and* mints the GitHub release. The stamped `publish.yml` also publishes npm. The duplicate npm publish was the symptom; the real problem is that one file was doing two jobs with different failure modes:
 
-## Who this is for
+- a publish is irreversible and must be gated hard (OIDC, tag == version, idempotent, contents checked first)
+- a mirror is re-runnable and must be cheap to repeat (attach assets, rewrite notes, re-trigger a downstream)
 
-Not only the struct family. Any project shipping one version to more than one registry - a JS package with a Python binding, a Rust core with a wheel, a docs site plus a library - has this shape, and the OIDC trusted-publishing story is now the same on npm, PyPI, and crates.io: no token secret, a per-workflow registration on the registry side, provenance attestations.
+Splitting them means a failed mirror never touches a registry, and a re-run mirror never risks a second publish.
 
-## The model: connectors, not a hardcoded lane
+## `publish.yml`
 
-The shell already has this shape twice - `lib/profiles.mjs` is a registry of site profiles that a config declares, `create` stamps, and `check-profile` proves; `packs/public/` is a registry of packs a config names. Publishers follow the same law.
+- Triggered by the tag. Gate: `v*` tag == packaged version; 0.x refused; every publisher idempotent (skip when the registry already serves that version).
+- `npm pack --dry-run` (or the connector's equivalent) before anything is minted, because a `files` mistake is the one error a publish cannot undo.
+- Uploads each artifact under a stable name, so the mirror needs no registry poll.
+- Its verify half is registry truth: served bytes against the registry's own published digest, plus completeness of the version's file set.
 
-**A connector is one module, one registry.** `lib/publish/<id>.cjs`, exporting a descriptor:
+## `release.yml`
 
-- `id` and `registry` - `npm`, `pypi`, `crates`
-- `version(tree)` - where this ecosystem keeps its version, and how to read it without trusting a hand-copied number
-- `artifacts(tree)` - what the lane builds or expects (an npm tarball; an sdist plus wheels; a `.crate`), as steps the lane runs and names it can upload
-- `publish` - the steps that push to the registry, OIDC only, idempotent (skip when the version is already served)
-- `verify` - the leg that proves the registry serves the bytes this commit built: local digest against the registry's own published digest, plus completeness of the version's file set
-- `trustedPublisher` - what a human must register on the registry's side, and against which workflow filename and environment
+- Triggered by publish completing (`workflow_run` on `publish`, reading the tag from the triggering run), plus `workflow_dispatch` for re-running a mirror.
+- Downloads the artifacts publish uploaded; mints or updates the one GitHub release; attaches every asset; extracts notes from the changelog and refuses an empty extraction.
+- Its verify half is release truth: the release targets the tag's commit, its source tarball diffs clean against `git archive`, and each attached asset's digest matches what the registry serves.
+- **It never publishes to a registry.** A mirror that publishes is a second publisher wearing the wrong name, which is exactly the shape that produced mycelium's duplicate.
 
-**Built-ins:** `npm` (today's lane, unchanged in guarantees), `pypi`, `crates`. Curated, versioned with the shell, proven by the battery.
+## The mechanism underneath: connectors
 
-**Local connectors:** a tree may ship `publish/<id>.cjs` in its own repo for an ecosystem the shell does not curate. `sync` renders it like a built-in, and the same gate holds it to the same contract - a connector that publishes without a verify leg is refused. The shell stays small; the adopter is not blocked.
+`publish.yml` is composed, not hand-written. One module per registry at `lib/publish/<id>.cjs` describing `version(tree)`, `artifacts(tree)`, `publish` steps, `verify` leg, and `trustedPublisher` (what a human registers, against which filename and environment). Built-ins: `npm`, `pypi`, `crates`. A tree may ship `publish/<id>.cjs` for an ecosystem the shell does not curate, held to the same contract. Connectors that need a stored token are out of scope by construction.
 
-**Out of scope by construction:** any connector that needs a stored token. The contract is OIDC only; a registry without a trusted-publishing story is not a connector.
+`site.config.js` declares the set (`release: { publishers: ['npm', 'pypi'] }`, npm the default), `sync` renders `publish.yml` from it, `sync --check` proves it current, and the pins-never-float guard holds every Action SHA.
 
-## How the lane is produced
+## What the gates must say
 
-`site.config.js` declares the set:
+- At most one workflow publishes to a given registry.
+- At most one workflow mints the GitHub release.
+- A release lane that publishes to a registry is refused by name.
+- A declared publisher with no rendered job fails, and a rendered job the config never declared fails.
 
-```js
-release: {
-  publishers: ['npm', 'pypi'],   // npm is the default; the rest are opt-in
-}
-```
+The first three replace the "at most one tag-armed workflow" rule shipped in 1.8.0, which forbade exactly the split this PRD chooses. The fourth is the declaration ↔ lane check.
 
-`coreforge sync` renders `.github/workflows/publish.yml` from the declared connectors, the same way it renders `theme-paper.js` and `docs-theme.css`: the lane becomes a generated surface with `sync --check` proving it current, and the pins-never-float guard holding every Action SHA in the rendered output. `create` writes the declaration from `--publishes npm,pypi,crates`.
+## mycelium's migration (cheap, and the first proof)
 
-The rendered lane keeps the three stages and adds one job per publisher:
-
-- `publish-<id>` per declared connector, each with its own OIDC job and its own artifact upload
-- one `release` job: one tag, one GitHub release object, every artifact attached, notes extracted from the changelog (unchanged)
-- one `verify` job: every connector's verify leg, plus the existing `--gh` truth check (release targets the tag's commit, source tarball diffs clean against `git archive`)
-
-One cut lane per tree, however wide it gets. The one-lane rules stay exactly as they are.
-
-## Laws the design keeps
-
-1. **One tag, one lane, one release object.** Width is a config decision; the number of ways to cut is not.
-2. **No publish without proof.** Every connector must ship a verify leg that compares served bytes to the registry's own metadata. A connector without one is refused at render time, not discovered on release day.
-3. **The battery rides the publish.** Each connector's `publish` must run the tree's own checks before it can mint anything (npm does this through `prepublishOnly`; the other two declare their equivalent).
-4. **The human step is recorded, not implied.** Trusted publishing binds OIDC to a workflow filename - and on PyPI, an environment. Each connector names what must be registered, and the adoption docs say the registration changes when the filename does.
-5. **Version truth is derived.** The lane must refuse a cut where the declared manifests disagree; the tree derives the number, it never trusts a copy.
-
-## What the gates gain
-
-- `check-release-lane` proves the declaration and the rendered lane agree in both directions: a tree declaring `pypi` with no pypi job fails, and a pypi job the config never declared fails. The one-lane and one-registry-per-lane rules are unchanged.
-- A new leg on the same gate: every declared connector is registered in `lib/publish/` (or ships locally), and its `verify` is present. This is the "no publish without proof" law made checkable.
-- The offline proof stays: each connector's verify leg is exercised in the battery against fixtures, the way `tests/release-verify.test.cjs` already does for npm, so the assertions have a standing receipt instead of living only on release day.
+1. `publish.yml` becomes the only publisher: npm (already stamped) plus pypi and crates moved over from `release.yml`.
+2. `release.yml` keeps only the mirror: release object, assets, notes, and any linkage - its npm/pypi/crates publish jobs are deleted.
+3. A human re-registers each registry's trusted publisher against `publish.yml`; npm's registration currently points at `release.yml` and will fail on OIDC until it moves (dhaupin/mycelium#97).
+4. Rehearse with `publish.yml` in `verify-only` mode before the next real tag.
 
 ## Open questions
 
-- **Version truth across three manifests.** `package.json`, `pyproject.toml`, and `Cargo.toml` each carry a version. The family law is that a tree derives its census rather than trusting a hand-copied number, so the lane needs one census across all declared ecosystems, with a refusal naming the disagreeing pair.
-- **Does the shell ship a native wheel matrix?** maturin across four runners is real cost and a real maintenance surface. The cheaper first cut is sdist plus a pure-Python wheel; a matrix belongs to the adopter's own build, with the lane accepting the artifact set.
-- **Connector versioning.** Built-in connectors move with the shell, so an adopter's rendered lane changes on a bump and `sync --check` catches it. Should a connector carry its own semver the way `packs/<name>/pack.json` does, so a lane can pin one connector and move another?
-- **The first three are the product; what is the fourth?** Candidates that fit OIDC today: Maven Central (central.sonatype.com trusted publishing), NuGet (trusted publishing via GitHub OIDC), RubyGems (OIDC). The contract should be proven by three before a fourth is promised.
-
-## Acceptance
-
-- A stamped fixture declaring `npm,pypi` passes `coreforge check` offline, and the rendered lane is proven current by `sync --check`.
-- Each connector's verify leg is proven against fixtures in the battery.
-- mycelium migrates to one lane: npm, pypi, and crates from `publish.yml`, `release.yml` deleted, and the npm trusted publisher re-registered against `publish.yml` by a human (dhaupin/mycelium#97).
-- A local connector (a tree's own `publish/<id>.cjs`) renders and passes the same gate, proving the extension point is real rather than aspirational.
+- Version truth across `package.json`, `pyproject.toml`, and `Cargo.toml`: one derived census with a refusal naming the disagreeing pair.
+- Does the shell ship a native wheel matrix, or accept an artifact set and leave maturin to the adopter?
+- Connector versioning: built-ins move with the shell, or carry their own semver like `packs/<name>/pack.json`?
+- Which fourth ecosystem, after three prove the contract: Maven Central, NuGet, RubyGems all fit OIDC today.
 
 ## Rollout
 
-Not a patch. The connector registry, the render path, and the three built-ins are one version of their own. mycelium is the first consumer and the proof that one tag can carry three artifact types from one lane.
+Not a patch. The connector registry, the render path, the three built-ins, and the publish/release split land together, with mycelium as the first consumer.

@@ -137,18 +137,34 @@ jobs:
   assert.match(res.stderr, /hotfix\.yml, publish\.yml all publish to npm - keep one lane per registry/)
 })
 
-test('two workflows armed on a version tag fail by name', () => {
+test('two workflows minting the release fail by name', () => {
   const res = runGate({
     ...both(lane({ tags: true })),
-    '.github/workflows/other.yml': `name: other
+    '.github/workflows/mirror.yml': `name: mirror
 on: { push: { tags: ['v*'] } }
 jobs:
   ship:
     runs-on: ubuntu-latest
     steps:
-      - run: cargo publish -p thing
+      - run: gh release upload "v$V" x.tgz --clobber
 `,
   })
   assert.equal(res.status, 1)
-  assert.match(res.stderr, /all fire on a version tag - one cut lane per tree/)
+  assert.match(res.stderr, /all mint the GitHub release - one release lane per tree/)
+})
+
+test('a release.yml that publishes is refused by name', () => {
+  const res = runGate({
+    ...both(lane()),
+    '.github/workflows/release.yml': `name: release
+on: { workflow_run: { workflows: [publish], types: [completed] } }
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm publish --provenance
+`,
+  })
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /release\.yml: publishes to npm - release\.yml mirrors what publish\.yml shipped/)
 })

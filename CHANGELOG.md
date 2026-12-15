@@ -23,11 +23,13 @@ What the shell's lane has that mycelium's does not: the verify leg compares the 
 
 The gate hard-coded the shell's two copies - `.github/workflows/publish.yml` and `templates/adopter/.github/workflows/publish.yml` - and required both. A stamped site ships one lane, so the gate refused every adopter with `templates/adopter/...: missing`, a file only the shell ships. It now requires the template copy only where the tree is the shell (the template lane exists, or the package is named `coreforge`).
 
-### Added: one cut lane per tree, one lane per registry
+### Added: one publisher, one mirror
 
 The shape check proves each lane is sound; nothing proved there was only one. mycelium carries the stamped npm lane (dormant on `workflow_dispatch`) and a hand-written `release.yml` that also publishes npm - two answers to "how does a cut happen", and a dispatched run of the stamped lane could mint a second release object for a version that already had one.
 
-Two rules now, in the same gate: at most one workflow may fire on a `v*` tag, and no two workflows may publish to the same registry (npm, pypi, crates.io). mycelium fails the second by name. `tests/release-lane.test.cjs` covers a stamped site with one lane, a second npm lane, and two tag-armed lanes.
+Three rules now, in the same gate: no two workflows may publish to the same registry (npm, pypi, crates.io), no two workflows may mint the GitHub release, and `release.yml` may not publish at all - it mirrors what `publish.yml` shipped (labs/prd-multi-registry-release-lanes.md). mycelium fails all three by name, and the third names each registry it should move.
+
+Detection reads `uses:` steps as well as `run:` ones: a pypi publish is an action (`pypa/gh-action-pypi-publish`), not a command, so a scan of `run` alone saw three of mycelium's four registries. `tests/release-lane.test.cjs` covers a stamped site with one lane, a second npm lane, two release minters, and a `release.yml` that publishes.
 
 ### Consumer action: run `coreforge sync` after bumping to 1.8.0
 
