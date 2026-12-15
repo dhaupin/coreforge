@@ -17,7 +17,7 @@ A third was considered and declined: `environment: npm`, where a protection rule
 
 A fourth, smaller thing did come across: `npm pack --dry-run` runs before the publish. The battery proves the tree and `prepublishOnly` rides the publish, but neither shows the file list that is about to become immutable on the registry, and a `files` mistake is the one class of error a publish cannot undo.
 
-What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are a PRD, not a shell default (labs/prd-multi-registry-release-lanes.md).
+What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
 ### Fixed: `check-release-lane` failed every stamped site
 
