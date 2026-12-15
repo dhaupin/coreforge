@@ -46,9 +46,11 @@ name: publish
 # same registry, which is how mycelium's dormant stamped copy was found sitting
 # beside a hand-written multi-registry lane that also published npm.
 #
-# The publish job carries `environment: npm`: that is where a protection rule
-# (required reviewers, a wait timer) attaches, and every cut records a
-# deployment. The jobs are least-privilege - only release may write contents.
+# The jobs are least-privilege - only release may write contents. mycelium's
+# lane also carries `environment: npm`, where a protection rule (required
+# reviewers, a wait timer) attaches and every cut records a deployment. The
+# shell does not ship one: a stamped site has no environment configured, and
+# the default should stay light. Add it in your own tree if you want the gate.
 on:
   workflow_dispatch:
     inputs:
@@ -66,9 +68,6 @@ jobs:
   publish:
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
-    environment:
-      name: npm
-      url: https://www.npmjs.com/package/${{ github.event.repository.name }}
     permissions:
       contents: read
       id-token: write
@@ -110,6 +109,9 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
           else npm install --no-fund --no-audit; fi
+
+      - name: what will ship (a files mistake is cheaper to catch here)
+        run: npm pack --dry-run
 
       - name: npm publish (OIDC - no token secret; skip if the registry already has this version)
         run: |

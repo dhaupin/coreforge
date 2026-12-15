@@ -6,6 +6,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: the release lane takes what mycelium's had, minus the weight
+
+mycelium publishes to four registries (pypi, native wheels, npm, crates.io) and its `release.yml` had things the shell's npm lane did not. Two came across, in both copies of the lane:
+
+- `gh release create --verify-tag`. A dispatched publish without it lets `gh` mint the tag from the default branch, so a manual run could cut a release object pointing at whatever `main` happened to be.
+- Least-privilege permissions, escalated per job (`contents: read` at the top, `id-token: write` on publish, `contents: write` on release only) instead of granting write and OIDC to the whole workflow.
+
+A third was considered and declined: `environment: npm`, where a protection rule (required reviewers, a wait timer) attaches and every cut records a deployment. A stamped site has no environment configured, so shipping it by default would either fail on a repo that restricts environment creation or add a settings step to every adoption. The docblock says where the line goes and what it buys, so the adopter who wants the gate adds one line.
+
+A fourth, smaller thing did come across: `npm pack --dry-run` runs before the publish. The battery proves the tree and `prepublishOnly` rides the publish, but neither shows the file list that is about to become immutable on the registry, and a `files` mistake is the one class of error a publish cannot undo.
+
+What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are a PRD, not a shell default (labs/prd-multi-registry-release-lanes.md).
+
+### Fixed: `check-release-lane` failed every stamped site
+
+The gate hard-coded the shell's two copies - `.github/workflows/publish.yml` and `templates/adopter/.github/workflows/publish.yml` - and required both. A stamped site ships one lane, so the gate refused every adopter with `templates/adopter/...: missing`, a file only the shell ships. It now requires the template copy only where the tree is the shell (the template lane exists, or the package is named `coreforge`).
+
+### Added: one cut lane per tree, one lane per registry
+
+The shape check proves each lane is sound; nothing proved there was only one. mycelium carries the stamped npm lane (dormant on `workflow_dispatch`) and a hand-written `release.yml` that also publishes npm - two answers to "how does a cut happen", and a dispatched run of the stamped lane could mint a second release object for a version that already had one.
+
+Two rules now, in the same gate: at most one workflow may fire on a `v*` tag, and no two workflows may publish to the same registry (npm, pypi, crates.io). mycelium fails the second by name. `tests/release-lane.test.cjs` covers a stamped site with one lane, a second npm lane, and two tag-armed lanes.
+
 ### Consumer action: run `coreforge sync` after bumping to 1.8.0
 
 The default pack gained `citron`, so the three generated surfaces (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `docs/assets/docs-theme.css`) differ for every site that does not ship its own pack. `check` reports the drift by name and the adopter battery's `sync --check` leg refuses the build, so a stale tree cannot ship - but the fix is one command, and it belongs in the bump, not in the red build that follows it.
