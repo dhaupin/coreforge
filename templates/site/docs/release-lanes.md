@@ -1,0 +1,42 @@
+---
+permalink: release-lanes/
+layout: default
+title: Publish and release, two lanes
+description: publish.yml publishes to the registries; release.yml mirrors what it shipped, and can be re-run without touching the publish chain.
+nav_order: 7
+version: __SITE_VERSION__
+---
+
+# Publish and release, two lanes
+
+Two workflow names, two jobs, no overlap. `publish.yml` is the only file that publishes to a registry. `release.yml` runs after it and owns everything on the GitHub side: the release object, the assets, the notes, and any other linkage a tree wants after a cut. It never publishes.
+
+The split exists because the two halves fail differently. A publish is irreversible - once a tarball is on the registry, it is there - so it gets the hard gates: OIDC only, the tag must equal the packaged version, the version must not already be served, and the contents are inspected before anything is minted. A mirror is repeatable: attach assets, rewrite notes, re-fire a downstream job. A failed mirror should never touch a registry, and a re-run mirror must never risk a second publish.
+
+## `publish.yml`
+
+- Triggered by the tag. The gate refuses `0.x`, refuses a tag that disagrees with the packaged version, and every publisher is idempotent - a version the registry already serves is skipped, not republished.
+- `npm pack --dry-run` runs before anything is minted. The battery proves the tree and `prepublishOnly` rides the publish, but neither shows the file list that is about to become immutable.
+- Every artifact is uploaded under a stable name, so the mirror needs no registry poll.
+- Its verify half is registry truth: the bytes the registry serves, compared against the registry's own published digest, plus completeness of the version's file set.
+
+## `release.yml`
+
+- Triggered by `publish` completing (`workflow_run` on `publish`, reading the tag from the triggering run), and by `workflow_dispatch` for a re-run.
+- Downloads the artifacts publish uploaded, mints or updates the one GitHub release, attaches every asset, and extracts the notes from the changelog - an empty extraction refuses the cut.
+- Its verify half is release truth: the release targets the tag's commit, its source tarball diffs clean against `git archive` of that commit, and each attached asset's digest matches what the registry serves.
+- It never publishes. A mirror that publishes is a second publisher wearing the wrong name.
+
+Re-running the mirror is the point of the split: `workflow_dispatch` on `release.yml` re-attaches assets and rewrites notes without evoking the publish chain at all, and nothing in that run can mint a version.
+
+## What the gate refuses
+
+`check-release-lane` holds both roles:
+
+- no two workflows may publish to the same registry (npm, pypi, crates.io);
+- no two workflows may mint the GitHub release;
+- `release.yml` may not publish at all - it names each registry to move.
+
+The shell's own lane is still the combined shape (publish, release, and verify in one file), and the gate's shape check assumes that today. The connector work splits it in two; when that lands, the shape check learns the split.
+
+The design and its reasoning live in `labs/prd-multi-registry-release-lanes.md`. The registry this lane publishes to is described in [connectors](/connectors/).
