@@ -59,8 +59,12 @@ test('adopting a docs-only tree records no web baseline', () => {
     const adopt = run(tmp, '--adopt')
     assert.equal(adopt.status, 0, adopt.stderr)
     const stamp = JSON.parse(fs.readFileSync(path.join(tmp, '.coreforge', 'stamp.json'), 'utf8'))
-    const web = Object.keys(stamp.files).filter((rel) => rel.startsWith('web/'))
-    assert.deepEqual(web, [], 'a docs-only tree has no web surface to baseline')
+    const web = Object.keys(stamp.files).filter((rel) => rel.startsWith('web/') && !rel.startsWith('web/src/shared/'))
+    assert.deepEqual(web, [], 'a docs-only tree has no web build surface to baseline')
+    assert.ok(
+      Object.keys(stamp.files).some((rel) => rel.startsWith('web/src/shared/')),
+      'the shared page sources are content, not a build surface, and still land',
+    )
     assert.ok(Object.keys(stamp.files).length > 0, 'the docs surfaces are still baselined')
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })

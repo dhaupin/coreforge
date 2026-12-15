@@ -287,6 +287,24 @@ The profile registry declares `docs` as docs-only, and `create` then demanded `-
 
 `AGENTS.md` opened the version protocol with "1.4.0 today" while `package.json` read 1.8.0 - three releases of drift in the file an agent reads first. The heading is numberless; the tree and the census hold the number, which is the family's own law for a doc that would otherwise drift.
 
+### Added: shared pages, one source for both halves
+
+The why, what, and how pages shipped twice: a JSX page on the landing and a hand-kept docs page, the same argument written out in both, and nothing that noticed when they disagreed.
+
+A page that appears on both halves now lives once, as `web/src/shared/<name>.md`. The landing renders it through `web/src/components/Markdown.jsx`, a dependency-free subset (headings, paragraphs, lists, fenced code, quotes, inline code/bold/italic/links) chosen so the docs lane can render the same source. `coreforge sync` projects that body into `docs/<name>.md` with the frontmatter the docs lane owns (permalink, layout) plus the page's own title, description, and nav_order. Links are written root-relative and the projection prefixes `site.baseurl`, so one body serves a site at the domain root and a site at a project path.
+
+The ownership split is the point of the seam: `web/src/shared/` is site-owned, so `update` never rewrites the words, and `docs/<name>.md` is GENERATED, so a hand edit is drift and `sync --check` refuses it. A tree stamped before the pages existed reports them under `needs:` and `--write-needs` seeds them with the route entry to add. A docs-only tree keeps `web/src/shared/` with the rest of its content, because those pages are prose, not a build surface.
+
+Action item for a site that has edited its own `docs/why.md`, `docs/what.md`, or `docs/how.md`: those files are generated now. Move the prose into `web/src/shared/<name>.md` before the next sync, or the projection will overwrite it.
+
+### Fixed: the dogfood's own theme pack said `__NAME__`
+
+`web/src/themes/default.css` opened with `/* __NAME__ shell theme`, so the pack the shell's own site ships carried the scaffold token. Generated surfaces were never wrong - `sync` fills the token into `active.css` and `docs-theme.css` - but the source pack read as a template on the site that defines the template. The dogfood pack names `coreforge` now, and the token lives only in `templates/site/`, which is where a stamp copies it from. The battery pins both halves: the template still carries the placeholder (the fill stays load-bearing), and the dogfood's pack names the site.
+
+
+## [1.7.1] - 2026-12-05
+
+
 ### Added: a fifth paint scheme, citron
 
 The two lime brands - creadev.org and prestruct - ship nearly the same palette: near-black paper, warm ink, one lime accent. Neither could name it, because the shell shipped one pack with four schemes and those palettes live hand-kept in their own trees (prestruct inline in its docs layout, creadev.org in a 491-line token sheet under different names).

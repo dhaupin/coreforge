@@ -21,6 +21,8 @@ And there are no breaks in the sense of rest - there is no between-turns state t
 
 ```text
 site.config.js          THE site identity - the ONE file a rebrand edits
+web/src/shared/         the pages both halves render (why/what/how) - one .md per page
+web/src/components/     Markdown.jsx + markdown.js - the shared-page renderer
 bin/coreforge.mjs       the CLI: create / sync / build / update / check / doctor (+ the release verbs)
 lib/                    the TOOL (versioned once, imported by adopters)
   gates/                the check-*.cjs family - docs (frontmatter/links/style/fiction/liquid), theme
@@ -81,6 +83,8 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 8. **The log is the memory.** Every agent session appends its receipts to [labs/TASKS.md](./labs/TASKS.md) and versioned changes to [CHANGELOG.md](./CHANGELOG.md) - the next agent should never have to guess what happened.
 10. **A test that mutates a shipped tree plants atomically.** `node --test` runs test FILES in parallel, so one file can be packing a tree (`npm pack`) while another rewrites a file inside it. A truncating `writeFileSync` leaves a window where the reader sees a half-written file - it killed a CI run on `templates/site/web/public/icon-512.png` with `npm pack` EOF while the same commit passed on the other branch. Plant a fixture by writing a sibling temp file and `fs.renameSync` over the target: the reader opens either the old inode or the new one, never a torn one.
 9. **Prose flow.** Living prose never hard-wraps at commit time: paragraphs flow, and `lib/unwrap-prose.cjs` joins hard-wrapped prose without touching frontmatter, fences, indented code, tables, headings, thematic breaks, or HTML blocks. Dated history keeps its era wording.
+
+11. **A page on both halves lives once.** `web/src/shared/<name>.md` is the only copy of a page that appears on the landing and in the docs lane. The landing renders it through `web/src/components/Markdown.jsx` (a dependency-free subset: headings, paragraphs, lists, fences, quotes, inline code/bold/italic/links - anything richer could not survive the projection); `sync` writes `docs/<name>.md` from the same body, adding the frontmatter the docs lane owns (permalink, layout) and prefixing `site.baseurl` on root-relative links. The split follows the ownership contract: `web/src/shared/` is site-owned (the words are the site's, and `update` never rewrites them), `docs/<name>.md` is GENERATED (a hand edit is drift, and `sync --check` refuses it). A tree stamped before a page existed reports it under `needs:` and `--write-needs` seeds it. Never write the same argument twice - one half will drift, and nothing will notice.
 
 ## What the rig does not do (and where the seam is)
 
