@@ -8,6 +8,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.7.1] - 2026-12-05
 
+### Added: a fifth paint scheme, citron
+
+The two lime brands - creadev.org and prestruct - ship nearly the same palette: near-black paper, warm ink, one lime accent. Neither could name it, because the shell shipped one pack with four schemes and those palettes live hand-kept in their own trees (prestruct inline in its docs layout, creadev.org in a 491-line token sheet under different names).
+
+`citron` is that palette as a scheme: `#080808` paper with a `#c8f000` accent in the dark half, and a light half weighted to `#5e7000` because the brands' own `#8aaa00` measures 2.52:1 on pale paper and fails AA. The weighting is the same move the base pack makes for indigo on pale sea paper, and `check-contrast` proves it: five schemes, ten surfaces, four text pairs each, lowest 4.61:1. Both sites switch to `theme.defaultScheme: 'citron'` when they adopt the shell, so neither needs a pack of its own.
+
+The two tests that pinned the scheme list by literal (`shell-layout`, `theme-boot`) now derive it from the pack, so the next scheme is a pack edit and a sync rather than a test edit.
+
 ### Fixed: the docs sidebar lit Overview on every page
 
 The layout decides the active row by normalizing the item's url and the page's url to bare segments and asking Liquid `p_path contains i_path`. The root item normalizes to the empty string, and `contains ''` is true for every string, so every docs page highlighted two rows: the real one, and Overview. Seen live on tresridge's docs at 1.7.0.

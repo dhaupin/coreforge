@@ -123,12 +123,16 @@ test('index.html has no static meta and no inline map; it loads the generated bo
   assert.match(html, /<script src="%BASE_URL%theme-boot\.js"><\/script>/)
 })
 
-test('theme.js imports the generated map and scheme list instead of carrying them', () => {
+test('theme.js imports the generated map and scheme list instead of carrying them', async () => {
   const js = read('web/src/theme.js')
   assert.match(js, /import \{ PAPER, SCHEMES \} from '\.\/theme-paper\.js'/)
   assert.doesNotMatch(js, /const PAPER = \{/)
   assert.doesNotMatch(js, /const SCHEMES = \[/)
-  assert.match(read('web/src/theme-paper.js'), /export const SCHEMES = \['petrol', 'golden', 'jade', 'bestiary'\]/)
+  const { readThemePack, schemesOf } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
+  const generated = read('web/src/theme-paper.js')
+    .match(/export const SCHEMES = \[([^\]]*)\]/)[1]
+    .split(',').map((n) => n.trim().replace(/'/g, ''))
+  assert.deepEqual(generated, ['petrol', ...schemesOf(readThemePack(REPO))])
 })
 
 test('the ledger pack derives its own warm paper, so a swap moves the boot too', async () => {

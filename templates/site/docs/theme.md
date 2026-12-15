@@ -17,7 +17,7 @@ Every pack declares these, and `check-theme-pack` refuses a layout that reads a 
 
 | scale | examples | what it is for |
 | ----- | -------- | -------------- |
-| color | `--paper`, `--surface`, `--raised`, `--ink`, `--ink-soft`, `--accent`, `--moss`, `--err`, `--line` | nine semantic names, four schemes, two halves. Nothing names a hue. |
+| color | `--paper`, `--surface`, `--raised`, `--ink`, `--ink-soft`, `--accent`, `--moss`, `--err`, `--line` | nine semantic names, five schemes, two halves. Nothing names a hue. |
 | space | `--space-1` … `--space-27` | padding, margin, gap. A layout never writes a pixel. |
 | radius | `--radius-1` … `--radius-8` | corners. |
 | type | `--text-1` … `--text-20` | font sizes, plus `--leading-*` for the rhythm. |

@@ -1,6 +1,9 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const fs = require('node:fs')
+const path = require('node:path')
+
+const REPO = path.join(__dirname, '..')
 
 const navs = ['web/src/components/Nav.jsx', 'templates/site/web/src/components/Nav.jsx'].map((f) => fs.readFileSync(f, 'utf8'))
 const docs = ['docs/_layouts/default.html', 'templates/site/docs/_layouts/default.html'].map((f) => fs.readFileSync(f, 'utf8'))
@@ -37,7 +40,7 @@ test('prestruct owns robots.txt and the AEO policy comes from site.config.js', (
 const themeFiles = ['web/src/theme.js', 'templates/site/web/src/theme.js'].map((f) => fs.readFileSync(f, 'utf8'))
 const switchFiles = ['web/src/components/SchemeSwitch.jsx', 'templates/site/web/src/components/SchemeSwitch.jsx'].map((f) => fs.readFileSync(f, 'utf8'))
 
-test('the configured theme defaults reach both surfaces', () => {
+test('the configured theme defaults reach both surfaces', async () => {
   for (const s of themeFiles) {
     assert.match(s, /export const DEFAULT_SCHEME = site\.theme\.defaultScheme/)
     assert.match(s, /export const DEFAULT_MODE = site\.theme\.defaultMode/)
@@ -53,7 +56,9 @@ test('the configured theme defaults reach both surfaces', () => {
   const cfg = fs.readFileSync('docs/_config.yml', 'utf8')
   assert.match(cfg, /^default_scheme: petrol$/m)
   assert.match(cfg, /^default_mode: light$/m)
-  assert.match(cfg, /^schemes: \[bestiary, golden, jade, petrol\]$/m)
+  const { readThemePack, schemesOf } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
+  const schemes = ['petrol', ...schemesOf(readThemePack(REPO))].sort()
+  assert.match(cfg, new RegExp(`^schemes: \\[${schemes.join(', ')}\\]$`, 'm'))
 })
 
 test('the docs title falls back to the site title without an empty pipe', () => {
