@@ -1,0 +1,61 @@
+---
+permalink: connectors/
+layout: default
+title: Connectors, one per registry
+description: A publish endpoint is a descriptor, not a fork of the lane - the vant connector model applied to releases.
+nav_order: 8
+version: 1.8.0
+---
+
+# Connectors, one per registry
+
+**Status.** Shipped today: one npm lane, and the publish/release split described in [publish and release](/release-lanes/). Designed and accepted, not yet built: the connector layer below, which is the next version of the shell (`labs/prd-multi-registry-release-lanes.md`). This page is the contract that version implements, written down first so the shape is reviewable before the code exists.
+
+A registry is not a special case of npm. It has its own version file, its own artifacts, its own publish command, its own notion of a trusted publisher, and its own digest to compare against. The shell's answer is the same one vant uses for transports: a connector that speaks one protocol, an adapter that shapes the tree's data for it, and one door that composes them.
+
+## The contract
+
+One module per registry at `lib/publish/<id>.cjs`, exporting a descriptor:
+
+- `id` and `registry` - `npm`, `pypi`, `crates`.
+- `version(tree)` - where this ecosystem keeps its version, read from the source rather than a copied number.
+- `artifacts(tree)` - what the lane builds or expects: an npm tarball; an sdist plus wheels; a `.crate`.
+- `publish` - the steps that push to the registry. OIDC only, idempotent, and the tree's own checks must run before it can mint anything.
+- `verify` - the leg that proves the registry serves the bytes this commit built: local digest against the registry's published digest, plus completeness of the version's file set.
+- `trustedPublisher` - what a human registers on the registry's side, and against which workflow filename and environment.
+
+A connector that needs a stored token is not a connector. Trusted publishing is the price of admission.
+
+## Composing the lane
+
+`site.config.js` declares the set, and the lane is rendered from it:
+
+```js
+release: {
+  publishers: ['npm', 'pypi'],   // npm is the default; the rest are opt-in
+}
+```
+
+`coreforge sync` renders `publish.yml` from the declared connectors the way it renders the theme surfaces, so the lane is a generated file with `sync --check` proving it current and the pins-never-float guard holding every Action SHA. `coreforge create --publishes npm,pypi,crates` writes the declaration.
+
+The rendered lane keeps one stage per role: one `publish-<id>` job per connector, one `release` job for the GitHub mirror, one `verify` job running every connector's leg plus the release truth check.
+
+## Adding a language's OIDC flow
+
+Take Maven Central as the worked example, since its trusted publishing is OIDC and its artifacts are not npm's. The connector would declare:
+
+- `version` reads the version from `pom.xml` (or `gradle.properties`), and the lane refuses a cut when it disagrees with the tag.
+- `artifacts` names the jar and its sources jar, built by the tree's own build step.
+- `publish` calls the Central Portal publishing action with the OIDC token, idempotent against the version already being served.
+- `verify` fetches the version's published digest from the Central API and compares it with the local artifact, and refuses a version whose file set is incomplete.
+- `trustedPublisher` records the namespace and the workflow filename a human registers at central.sonatype.com.
+
+None of that touches the lane's stages, the release object, or another connector. That is the whole test of the design: a new ecosystem is a new module and a new declaration, not a new workflow shape.
+
+## Local connectors
+
+A tree can ship `publish/<id>.cjs` in its own repo for an ecosystem the shell does not curate. `sync` renders it like a built-in and the same gate holds it to the same contract. A connector without a verify leg is refused at render time rather than discovered on release day, because a publish without proof is the one failure a lane cannot take back.
+
+## Where the model comes from
+
+vant, the agent OS the shell's door is shaped after, separates transports (connectors) from the shape conversion that sits on top of them (adapters) and exposes one entry point. Releases have the same anatomy: the registry is the transport, the tree's manifests are the shape, and the lane is the door. Keeping the descriptor small is what makes a fourth or fifth ecosystem cheap to add - and keeping the verify leg mandatory is what keeps adding them safe.

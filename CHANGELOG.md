@@ -19,6 +19,10 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Docs: the two lanes, and the connector contract
+
+`docs/release-lanes.md` states the split and why it exists - a publish is irreversible and gets the hard gates, a mirror is repeatable and must be cheap to re-run, and `workflow_dispatch` on `release.yml` re-attaches assets and rewrites notes without evoking the publish chain at all. `docs/connectors.md` states the descriptor a registry must satisfy (`version`, `artifacts`, `publish`, `verify`, `trustedPublisher`), works a non-npm OIDC flow through it (Maven Central), and marks what ships today versus what the PRD proposes - one npm lane now, the connector layer next. `DEPLOY.md` points at both.
+
 ### Fixed: `check-release-lane` failed every stamped site
 
 The gate hard-coded the shell's two copies - `.github/workflows/publish.yml` and `templates/adopter/.github/workflows/publish.yml` - and required both. A stamped site ships one lane, so the gate refused every adopter with `templates/adopter/...: missing`, a file only the shell ships. It now requires the template copy only where the tree is the shell (the template lane exists, or the package is named `coreforge`).
