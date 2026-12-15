@@ -110,6 +110,9 @@ export default {
   // renders the text link).
   nav: [
     { label: 'Home', to: '/', end: true, group: 'site' },
+    { label: 'Why', to: '/why', group: 'site' },
+    { label: 'What', to: '/what', group: 'site' },
+    { label: 'How', to: '/how', group: 'site' },
     { label: 'Kit', to: '/kit', group: 'site' },
     ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: 'https://github.com/dhaupin/coreforge', group: 'out' },
@@ -160,6 +163,36 @@ export default {
         title: 'coreforge - the shell the struct family ships sites from',
         description:
           'One repo, every site: the landing rig, the docs rig, and the CI/release plumbing the struct family keeps re-porting, all driven from one brand file.',
+      },
+    },
+    {
+      path: '/why',
+      priority: '0.8',
+      changefreq: 'monthly',
+      meta: {
+        title: 'Why a shell - one identity, not three copies',
+        description:
+          'A site is built by three tools and the identity is copied into each. What that costs a team, and the four things coreforge does about it.',
+      },
+    },
+    {
+      path: '/what',
+      priority: '0.8',
+      changefreq: 'monthly',
+      meta: {
+        title: 'What the shell is - identity, pack, generated set, gates',
+        description:
+          'The parts: one identity file, one theme pack, the surfaces sync generates from them, the gates that refuse drift, and the six hooks a site owns.',
+      },
+    },
+    {
+      path: '/how',
+      priority: '0.8',
+      changefreq: 'monthly',
+      meta: {
+        title: 'How a site joins the shell - five steps to a green check',
+        description:
+          'Stamp, rebrand, write, gate, ship: one command per step, and the receipt each one should print.',
       },
     },
     {
