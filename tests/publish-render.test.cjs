@@ -64,7 +64,7 @@ test('npm must be declared first - the gate lives in its job', () => {
 
 test('the release job attaches every artifact, not one hard-coded tarball', () => {
   const text = renderPublishLane({ flavor: 'shell', publishers: ['npm', 'pypi'] })
-  assert.match(text, /ship\/\*\/\*/)
+  assert.match(text, /find "\$RUNNER_TEMP\/ship" -type f/)
   assert.doesNotMatch(text, /TARBALL="\$\(ls/)
 })
 

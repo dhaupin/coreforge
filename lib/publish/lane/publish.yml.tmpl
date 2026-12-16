@@ -111,9 +111,19 @@ jobs:
         run: |
           TAG="$BLOCK_TAG"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+            # A draft is not shipped: /releases/tags answers 404 to a reader, so
+            # the verify leg refuses it - correctly. A draft here means the tag
+            # was deleted and re-pushed after the lane ran, which orphans the
+            # release. Publish it rather than report a release nobody can see.
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
+              echo "release $TAG exists but is a draft (an orphaned tag move) - publishing it"
+              gh release edit "$TAG" --draft=false
+            else
+              echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+            fi
           else
             gh release create "$TAG" --verify-tag --title "coreforge $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "false" ] || { echo "release $TAG was created as a draft - refusing to leave an unshipped release"; exit 1; }
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
