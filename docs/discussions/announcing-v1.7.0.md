@@ -4,7 +4,7 @@ layout: default
 title: Announcing coreforge v1.7.0
 description: coreforge v1.7.0 makes the shell read the tree it lands in - a gitignore is the site's, the identity file's module shape follows the tree, and --root reaches the tree it names.
 version: 1.7.0
-nav_order: 1
+nav_order: 2
 ---
 
 # Announcing coreforge v1.7.0

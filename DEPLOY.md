@@ -243,3 +243,7 @@ The rig stamps a static site and no `functions/` directory, and it will not: a s
 - Local preview: `npx wrangler pages dev <output-dir>`.
 
 The boundary the family keeps: edge validation only - bounded input, data-only, no secrets, no persistence, no command execution, and no Python or numpy, because Workers is JS/TS with tight CPU and size limits. Heavy work belongs in a batch worker; the edge returns a receipt, the batch job does the reproduction. See the Cloudflare routing page for the `_routes.json` grammar (`include`/`exclude`, wildcards, and the 100-rule limit).
+
+## The two lanes
+
+`publish.yml` publishes to the registries; `release.yml` mirrors what it shipped and can be re-run on its own without evoking the publish chain. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).

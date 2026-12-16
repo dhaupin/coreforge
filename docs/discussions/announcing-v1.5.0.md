@@ -4,7 +4,7 @@ layout: default
 title: Announcing coreforge v1.5.0
 description: coreforge v1.5.0 makes a docs-only tree ship every stylesheet its shell links, gives a site a stylesheet it owns, and reports which trees forked the docs shell.
 version: 1.5.0
-nav_order: 1
+nav_order: 2
 ---
 
 # Announcing coreforge v1.5.0

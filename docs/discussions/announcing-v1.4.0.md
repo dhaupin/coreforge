@@ -4,7 +4,7 @@ layout: default
 title: Announcing coreforge v1.4.0
 description: coreforge v1.4.0 styles the plain HTML an adopter brings, runs its gates in tiers instead of a third of them, and stamps a static site with no client runtime.
 version: 1.4.0
-nav_order: 1
+nav_order: 2
 ---
 
 # Announcing coreforge v1.4.0

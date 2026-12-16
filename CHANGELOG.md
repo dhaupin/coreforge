@@ -6,7 +6,134 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-## [1.7.1] - 2026-12-05
+## [1.8.0] - 2026-12-05
+
+### Changed: the release lane takes what mycelium's had, minus the weight
+
+mycelium publishes to four registries (pypi, native wheels, npm, crates.io) and its `release.yml` had things the shell's npm lane did not. Two came across, in both copies of the lane:
+
+- `gh release create --verify-tag`. A dispatched publish without it lets `gh` mint the tag from the default branch, so a manual run could cut a release object pointing at whatever `main` happened to be.
+- Least-privilege permissions, escalated per job (`contents: read` at the top, `id-token: write` on publish, `contents: write` on release only) instead of granting write and OIDC to the whole workflow.
+
+A third was considered and declined: `environment: npm`, where a protection rule (required reviewers, a wait timer) attaches and every cut records a deployment. A stamped site has no environment configured, so shipping it by default would either fail on a repo that restricts environment creation or add a settings step to every adoption. The docblock says where the line goes and what it buys, so the adopter who wants the gate adds one line.
+
+A fourth, smaller thing did come across: `npm pack --dry-run` runs before the publish. The battery proves the tree and `prepublishOnly` rides the publish, but neither shows the file list that is about to become immutable on the registry, and a `files` mistake is the one class of error a publish cannot undo.
+
+What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
+
+### Added: qualified distributions, workspace crates, and the adopter's door
+
+The mycelium dry run said the model was registry-shaped and the world is distribution-shaped. Three fixes follow from it.
+
+A publisher entry may name a distribution: `pypi:native` renders `publish-pypi-native`, fills `{{distribution}}` in the fragment, and looks for a tree-owned fragment (`lib/publish/lane/jobs/pypi.native.adopter.yml`) before the shell's. A maturin-built wheel is not a `python -m build` wheel, and the shell cannot know every build system - so the tree that owns the build owns the step.
+
+A crate is selected by package: `release.cratesPackage` puts `-p mycelium-db` on both `cargo package` and `cargo publish`, and the name and version come from `cargo metadata` rather than a TOML read of the root. That is what makes a workspace resolve - the member inherits `[workspace.package]`, which a root manifest read cannot see at all - and a tree with several members is refused by name with the candidates listed.
+
+`coreforge publish declare --publishes npm,pypi,crates [dir]` is the adopter's door: it writes the declaration and renders the lane for a tree already on the shell, with no `create`. The adopter lane no longer carries `__NAME__` (the release title is the repo name), so a declare needs no fill; the residue guard stays as the net for any future token.
+
+### Added: create --publishes
+
+`coreforge create --publishes pypi,crates` writes both halves at once: the declaration into the new tree's `site.config.js`, and that tree's `publish.yml` rendered for the same set. A stamped project can no longer claim a registry its lane does not publish to - the failure this model exists to prevent, caught at birth instead of at the first tag.
+
+Two things the work taught. `npm` is always first, because the tag-equals-version gate lives in its job; a caller who lists it later gets it moved rather than an error, since the intent is unambiguous. And the rendered lane goes through the same `fill()` the rest of the template does - writing the raw render put `__NAME__` back into the stamped file, which the existing placeholder-residue check caught immediately. That check earned its keep.
+
+`tests/create-publishers.test.cjs` stamps three trees: one with pypi and crates, one without the flag, one asking for an uncurated registry. Each asserts what the tree got, and the first also asserts no placeholder survives.
+
+### Added: the adopter lane, and the 0.x refusal as a declaration
+
+The stamped lane is generated now, not authored: `npm run template` writes `templates/adopter/.github/workflows/publish.yml` from the same renderer the shell uses, and `template:check` refuses drift. The adopter fragments for pypi and crates are the shell fragments with `npx --no-install coreforge verify-release` in place of the in-repo script, and a test pins that relationship rather than trusting two copies to stay in step.
+
+The 0.x publish refusal is off by default and opt-in per tree via `release.refuseZero`. It was a family policy for one lane - the OIDC lane serves 1.0.0+, and 0.x was the manual ship lane - not a safety property, and most projects start at 0.x. A tree that ships 1.0.0+ only says so; the shell no longer decides for it. The gate that remains in every lane is the one that matters: on a tag push, the tag must equal the packaged version.
+
+### Added: pypi and crates publish jobs, each proving its own bytes
+
+The lane can now publish to all three registries. `lib/publish/lane/jobs/pypi.shell.yml` builds with `python -m build`, publishes through `pypa/gh-action-pypi-publish` on OIDC, and then runs the `--pypi` verify leg on the served files. `crates.shell.yml` runs `cargo package`, mints a token with `rust-lang/crates-io-auth-action`, publishes, and runs the `--crates` leg on the `.crate` it built. Both actions are SHA-pinned, and both jobs are idempotent: they ask the registry whether the version is already served and skip rather than fail a re-run.
+
+The proof sits inside the publishing job, not only in the verify stage. A lane that can push to PyPI without checking what PyPI serves would break the law the registry states, and a separate job that can be skipped is not a law.
+
+Two rules fell out of writing them. `npm` must be declared first, because the 0.x refusal and the tag-equals-version gate live in its job - the renderer refuses any other order by name. And the release job now downloads every artifact and attaches all of them instead of one hard-coded tarball, so it does not care how many publishers ran; an empty ship directory is refused rather than released.
+
+The pypi and crates legs also poll now, on the same knobs the npm ladder uses: every one of these registries serves a version before the API that answers for it catches up, and calling that first miss a failure would red a cut that landed.
+
+### Added: the lane is rendered from the declaration, and the shell dogfoods it
+
+`lib/publish/render.cjs` composes `publish.yml` from the publisher set a tree declares, and `sync` writes it - the lane is a generated surface like the theme files, with `sync --check` refusing drift. The shell dogfoods it: `release: { publishers: ['npm'] }` in its own `site.config.js` renders its own lane, and `sync` said `up to date` on the first run because the template was split out of that file. The template carries what is the same for every tree (the docblock, the gate, the release and verify stages); a connector carries the job that differs. The first publisher keeps the historical job name `publish`, because `release` and `verify` need it by name and renaming it would churn every adopter's lane for nothing.
+
+The acceptance test is the shipped file: an npm-only render reproduces `.github/workflows/publish.yml` and the stamped adopter copy byte for byte, and the template was derived from those files rather than written fresh, so the generator cannot drift from the lane without a test failing. Two guards keep the render honest: it is shell-only for now (a stamped site's lane is written by `create`/`stamp` from the adopter template), and it only rewrites a lane file that already exists, so a tree that never asked for a lane never grows one. The brand-contract fixture copies `lib/` file by file and had to learn about `lib/publish/` - that was the one thing standing between the renderer and the dogfood.
+
+A declared publisher with no job fragment is refused by name, which is why `pypi` and `crates` are not usable yet: their descriptors exist, their lane jobs do not, and a config that claims pypi while the lane publishes npm is exactly the drift this model exists to end.
+
+### Added: the verify legs, and one version across manifests
+
+`lib/verify-release.cjs` gained the two legs the connectors promised. `--pypi <dist-dir> --name <pkg> --version <v>` compares every local wheel and sdist against the digest the registry publishes and refuses a served file this build did not produce - an sdist that never made it, or a wheel from an older build, is a broken version even when the name and version look right. `--crates <file> --name <crate>` compares the local `.crate` checksum against the version record the registry serves. Both are proven against a real HTTP server in `tests/publish-verify-legs.test.cjs`, so the assertions have a standing receipt instead of living only on release day.
+
+`lib/version-census.cjs` derives one version from `package.json`, `pyproject.toml`, and `Cargo.toml` and refuses a disagreement by name. A Cargo version inherited from the workspace is refused rather than guessed, because the census reads source and never infers. `lib/gates/check-version-census.cjs` is tier 2 with a `when` guard: a tree with one ecosystem prints SKIP, since a check that can never fail proves nothing.
+
+### Added: the publish-connector registry
+
+`lib/publish/` is the registry the connector docs describe, and the first slice of the next version. One descriptor per registry - `npm`, `pypi`, `crates` - declaring where its version lives, what it ships, how it publishes, what proves the served bytes, and what a human must register. Two laws are enforced by the loader rather than documented and hoped for: a connector with no `verify` leg is refused (no publish without proof), and a publish command naming a secret or token is refused (OIDC only). A third is enforced by `check-release-lane`: a tree that publishes to a registry the shell does not know is refused by name, so the registry cannot silently fall behind the lanes.
+
+What is not built yet: the renderer that composes `publish.yml` from `release.publishers`, `create --publishes`, and the `--pypi`/`--crates` verify legs. The descriptors are inert until then, which is the point - the contract is reviewable and testable before anything generates a workflow.
+
+### Docs: the two lanes, and the connector contract
+
+`docs/release-lanes.md` states the split and why it exists - a publish is irreversible and gets the hard gates, a mirror is repeatable and must be cheap to re-run, and `workflow_dispatch` on `release.yml` re-attaches assets and rewrites notes without evoking the publish chain at all. `docs/connectors.md` states the descriptor a registry must satisfy (`version`, `artifacts`, `publish`, `verify`, `trustedPublisher`), works a non-npm OIDC flow through it (Maven Central), and marks what ships today versus what the PRD proposes - one npm lane now, the connector layer next. `DEPLOY.md` points at both.
+
+### Fixed: `check-release-lane` failed every stamped site
+
+The gate hard-coded the shell's two copies - `.github/workflows/publish.yml` and `templates/adopter/.github/workflows/publish.yml` - and required both. A stamped site ships one lane, so the gate refused every adopter with `templates/adopter/...: missing`, a file only the shell ships. It now requires the template copy only where the tree is the shell (the template lane exists, or the package is named `coreforge`).
+
+### Added: one publisher, one mirror
+
+The shape check proves each lane is sound; nothing proved there was only one. mycelium carries the stamped npm lane (dormant on `workflow_dispatch`) and a hand-written `release.yml` that also publishes npm - two answers to "how does a cut happen", and a dispatched run of the stamped lane could mint a second release object for a version that already had one.
+
+Three rules now, in the same gate: no two workflows may publish to the same registry (npm, pypi, crates.io), no two workflows may mint the GitHub release, and `release.yml` may not publish at all - it mirrors what `publish.yml` shipped (labs/prd-multi-registry-release-lanes.md). mycelium fails all three by name, and the third names each registry it should move.
+
+Detection reads `uses:` steps as well as `run:` ones: a pypi publish is an action (`pypa/gh-action-pypi-publish`), not a command, so a scan of `run` alone saw three of mycelium's four registries. `tests/release-lane.test.cjs` covers a stamped site with one lane, a second npm lane, two release minters, and a `release.yml` that publishes.
+
+### Consumer action: run `coreforge sync` after bumping to 1.8.0
+
+The default pack gained `citron`, so the three generated surfaces (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `docs/assets/docs-theme.css`) differ for every site that does not ship its own pack. `check` reports the drift by name and the adopter battery's `sync --check` leg refuses the build, so a stale tree cannot ship - but the fix is one command, and it belongs in the bump, not in the red build that follows it.
+
+### Added: a nav link with no route fails the check
+
+The nav list feeds the header, the burger, and the footer on every page, so one stale entry is a 404 repeated site-wide. `route:check` proved the route table and the client agreed with each other; nothing proved the links the site writes into its own vocabulary exist. Running `check` over the family found it live: monoforge and packstruct both still carried `{ label: 'Kit', to: '/kit' }` after dropping the Kit page, and poststruct counted the broken link twice on every baked page.
+
+`check-nav` (tier 2) walks `nav`, `footerExtras`, and `apps`, takes every `to`/`href`/`url` that starts with a single `/`, and requires a declared route (a parameter route matches by its static prefix). Absolute URLs and anchors stay the site's business. `tests/check-nav.test.cjs` proves a fresh stamp passes and a planted entry fails by label and target.
+
+### Added: the description window is read at config time
+
+The shell arms poststruct at `max-warnings 0`, and poststruct refuses a `<meta name="description">` outside 70-165 chars. So a 50-char description in `site.config.js` failed the build with a message about an HTML file, three gates away from the line that wrote it - govstruct's `/terms` page had one, and its landing description was 176 chars.
+
+`check-meta` (tier 2) reads the same window from `site.description` and each `routes[].meta.description`, and names the route and the length. It is the same rule, moved to where the fix is. `tests/check-meta.test.cjs` proves both directions.
+
+### Fixed: one gate registry, and CI runs all of it
+
+The shell kept two gate lists: the tiered array in `bin/coreforge.mjs` (what `coreforge check` runs for an adopter) and the hand-written `node ... && node ...` chain in `package.json`'s `check` script (what this repo's CI runs). A gate added to one was invisible to the other. `check-nav` and `check-meta` would have landed in the tiered flow and never run in CI, and `check-static-profile` was reachable from `check` but absent from the CI chain.
+
+The CI chain now runs both new gates and the static-profile gate, and `tests/gate-registry.test.cjs` holds the line: every file in `lib/gates/` must be reachable from the tiered registry (except the census tools that answer a question instead of gating), and every tier-1 and tier-2 gate must be reachable from the CI surface, expanding `npm run` references and reading the workflow. Removing one gate from the script makes it fail by name.
+
+### Fixed: `profile:check` runs by default
+
+`profile:check` sat in tier 3, so the default `coreforge check` - the one every adopter's battery runs - never executed it. tresridge has been shipping `profile: 'site'` for three releases: a profile the registry does not define, which `create` would have refused. The gate is tier 2 now, and tresridge's config is corrected to `landing` in its own tree. An unknown profile is a hard config error, not a deep-audit nicety.
+
+### Fixed: the ownership existence rule belongs to the shell
+
+`ownership:check` required every path in the ownership lists to exist in the tree it checked. That is the dogfood's rule - the lists describe what `update` may overwrite, and the shell ships every file it names. Run over an adopter (`check --all`), it failed all eight trees on `web/head.html` and `packs/.gitignore`, files a stamp writes only when the site asks for them, so the gate read as a promise the site had broken. The rule is enforced where the lists live (the tree that ships `templates/site/`) and the gate says so and passes elsewhere.
+
+### Fixed: `create --profile docs` refused itself
+
+The profile registry declares `docs` as docs-only, and `create` then demanded `--docs-only` separately: the two halves of one declaration disagreed, so the profile could not be stamped at all. The profile is the declaration now - `--profile docs` stamps `docsOnly: true` and the fresh tree passes `profile:check`.
+
+`--profile app` still refuses, and says why: the template always ships the docs half, so an app profile has no stamp yet. The refusal used to name `docs.enabled: false`, a config field the CLI has no flag for, which read as a caller mistake rather than a missing feature. `tests/create-theme.test.cjs` covers both.
+
+### Fixed: `create`'s profile refusal printed the known list twice
+
+`checkProfile` already names the known profiles in its message, and `create` appended the list again, so a bad `--profile` read `unknown profile "site" (known: ...) (known: ...)`. One list now.
+
+### Docs: the version protocol names no version
+
+`AGENTS.md` opened the version protocol with "1.4.0 today" while `package.json` read 1.8.0 - three releases of drift in the file an agent reads first. The heading is numberless; the tree and the census hold the number, which is the family's own law for a doc that would otherwise drift.
 
 ### Added: a fifth paint scheme, citron
 

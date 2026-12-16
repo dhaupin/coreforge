@@ -21,14 +21,17 @@
 // site half travels by `create` (templates/site + templates/adopter). The
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
+import { applyPublishers, normalizePublishers } from '../lib/publish/render.cjs'
+import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
+import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
 import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
-import { checkProfile, profileNames } from '../lib/profiles.mjs'
+import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 
@@ -80,13 +83,54 @@ create answers (flags or <dir>/site.json):
 create also selects the site-owned layers, and vendors a pack the site keeps:
   --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
   --layout <kit>     a layout kit under packs/public/layouts/<name>/
-  --profile <name>   landing | content | docs | static | app (checked against the stamped routes)
+  --profile <name>   landing | content | docs | static | app (checked against the stamped routes;
+                     docs implies --docs-only, app has no stamp yet)
                      static ships the prerendered HTML with no client bundle (#151)
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
+if (cmd === 'publish') {
+  const sub = rest[0]
+  if (sub !== 'declare') {
+    console.error('coreforge publish: usage - publish declare --publishes npm,pypi,crates [dir]')
+    process.exit(2)
+  }
+  const dirIdx = rest.findIndex((a) => a !== 'publish' && a !== 'declare' && !a.startsWith('--') && rest[rest.indexOf(a) - 1] !== '--publishes')
+  const target = resolvePath(rest[dirIdx] || '.')
+  const flag = rest.indexOf('--publishes')
+  const { applyPublishers, normalizePublishers } = renderPublish
+  let publishers
+  try {
+    if (flag === -1) {
+      const cfg = readFileSync(join(target, 'site.config.js'), 'utf8')
+      const m = cfg.match(/publishers: \[([^\]]*)\]/)
+      if (!m) throw new Error('site.config.js declares no publishers; pass --publishes npm,pypi,crates')
+      publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
+    } else {
+      publishers = normalizePublishers(rest[flag + 1])
+    }
+  } catch (e) {
+    console.error(`publish declare: FAIL (${e.message})`)
+    process.exit(1)
+  }
+  try {
+    const cfgText = readFileSync(join(target, 'site.config.js'), 'utf8')
+    const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
+    if (!applyPublishers(target, publishers, false, null, pkg)) {
+      console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
+      process.exit(1)
+    }
+  } catch (e) {
+    console.error(`publish declare: FAIL (${e.message})`)
+    process.exit(1)
+  }
+  console.log(`publish declare: ${target} publishes to ${publishers.join(', ')} (config + lane)`)
+  process.exit(0)
+}
+
+
 const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
-  '--theme', '--layout', '--profile',
+  '--theme', '--layout', '--profile', '--publishes',
   '--tagline', '--description', '--keywords', '--badge', '--version',
   '--docsHost', '--docsUrl', '--docsBaseurl', '--makerLabel', '--orgName',
   '--wordmarkAccent', '--wordmarkRest', '--root', '--template'])
@@ -144,6 +188,12 @@ function checkTree(root, opts = {}) {
     ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
     ['gates/check-performance.cjs', 'performance', 1, () => true],
     ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
+    // the nav feeds every page: an internal link with no route is a site-wide
+    // 404, and route:check never looked at the links the site writes.
+    ['gates/check-nav.cjs', 'nav', 2, () => true],
+    // the description window the shipped gate enforces, read at config time so
+    // the failure names site.config.js instead of a baked HTML file.
+    ['gates/check-meta.cjs', 'meta', 2, () => true],
     ['gates/check-docs-theme.mjs', 'docs theme', 2, () => docs && !docsOnly],
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
@@ -167,10 +217,11 @@ function checkTree(root, opts = {}) {
     // repo-level: it compares the shell's lane with the stamped copy, so it
     // only means something in the coreforge repo itself.
     ['gates/check-release-lane.cjs', 'release lane', 2, () => has('templates/adopter')],
+    ['gates/check-version-census.cjs', 'version census', 2, () => has('pyproject.toml') || has('Cargo.toml')],
     ['gates/check-mount.cjs', 'mount', 2, () => web],
     ['gates/check-ownership.mjs', 'ownership', 3, () => true],
     ['gates/check-pack.mjs', 'pack', 3, () => has('packs')],
-    ['gates/check-profile.cjs', 'profile', 3, () => true],
+    ['gates/check-profile.cjs', 'profile', 2, () => true],
     ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
@@ -235,6 +286,7 @@ function readAnswers(root) {
     else if (a === '--keywords') flags.keywords = rest[++i]
     else if (a === '--badge') flags.badge = rest[++i]
     else if (a === '--version') flags.version = rest[++i]
+    else if (a === '--publishes') flags.publishes = rest[++i]
     else if (a === '--docsHost') flags.docsHost = rest[++i]
     else if (a === '--docsUrl') flags.docsUrl = rest[++i]
     else if (a === '--docsBaseurl') flags.docsBaseurl = rest[++i]
@@ -317,7 +369,16 @@ function create(root) {
   const templateRoutes = [...templateCfg.matchAll(/path:\s*'([^']+)'/g)].map((m) => ({ path: m[1] }))
   const profileCheck = checkProfile({ profile: profileName, routes: templateRoutes, docs: { enabled: true }, docsOnly: Boolean(site.docsOnly) })
   if (!profileCheck.ok) {
-    choiceErrors.push(...profileCheck.problems.map((p) => `profile "${profileName}": ${p} (known: ${profileNames().join(', ')})`))
+    // checkProfile's own message already names the known profiles.
+    choiceErrors.push(
+      ...profileCheck.problems.map((p) =>
+        // the stamp always ships the docs half; say so instead of naming a
+        // config field the caller has no flag for.
+        p.includes('docs.enabled: false')
+          ? `profile "${profileName}": ${p} (the stamped template ships the docs half - use landing, content, docs, or static)`
+          : `profile "${profileName}": ${p}`,
+      ),
+    )
   }
   if (choiceErrors.length) {
     console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)
@@ -398,6 +459,21 @@ function create(root) {
     const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
     if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
   }
+  if (site.publishers) {
+    let publishers
+    try {
+      publishers = normalizePublishers(site.publishers.join(','))
+    } catch (e) {
+      console.error(`create: FAIL (${e.message})`)
+      return 1
+    }
+    if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)) {
+      console.error('create: FAIL (site.config.js has no release line to declare publishers in - the template moved)')
+      return 1
+    }
+    console.log(`create: publishing to ${publishers.join(', ')} (site.config.js + the lane)`)
+  }
+
   console.log(`create: wrote ${created.length} file(s) into ${root}/`)
   if (skipped.length) console.log(`create: skipped ${skipped.length} existing file(s) (never clobber): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ', ...' : ''}`)
   if (residue.length) {

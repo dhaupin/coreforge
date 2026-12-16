@@ -1,0 +1,69 @@
+// tests/check-nav.test.cjs - the nav gate, both ways, on a real stamp.
+//
+// The gate exists because monoforge and packstruct shipped a `Kit` nav entry
+// with no `/kit` route, so every baked page carried a 404. A fresh stamp must
+// pass (the template's nav and routes agree), and a planted link with no route
+// must fail naming the label and the target.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { mkdtempSync, readFileSync, writeFileSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join, dirname, resolve } = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const REPO = resolve(dirname(__filename), '..');
+const CLI = join(REPO, 'bin', 'coreforge.mjs');
+const GATE = join(REPO, 'lib', 'gates', 'check-nav.cjs');
+
+const run = (args, cwd = REPO) => spawnSync(process.execPath, args, { cwd, encoding: 'utf8' });
+
+function stamp() {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-nav-'));
+  const r = run([CLI, 'create', '--dir', dir, '--name', 'navprobe', '--url', 'https://navprobe.example.com', '--repo', 'dhaupin/navprobe']);
+  assert.equal(r.status, 0, `create failed: ${r.stderr || r.stdout}`);
+  return dir;
+}
+
+test('a fresh stamp has no nav link without a route', () => {
+  const dir = stamp();
+  try {
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /NAV: PASS \(\d+ internal link/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a nav entry with no route fails, naming the label and the target', () => {
+  const dir = stamp();
+  try {
+    const cfg = join(dir, 'site.config.js');
+    const src = readFileSync(cfg, 'utf8');
+    const planted = src.replace(/nav:\s*\[/, "nav: [\n    { label: 'Ghost', to: '/ghost', group: 'site' },");
+    assert.notEqual(planted, src, 'fixture could not plant a nav entry');
+    writeFileSync(cfg, planted);
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /NAV: FAIL/);
+    assert.match(r.stderr, /nav: "Ghost" -> \/ghost has no route/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a footer link with no route fails too (footerExtras render on every page)', () => {
+  const dir = stamp();
+  try {
+    const cfg = join(dir, 'site.config.js');
+    const src = readFileSync(cfg, 'utf8');
+    const planted = src.replace(/footerExtras:\s*\[/, "footerExtras: [\n    { label: 'Imprint', href: '/imprint' },");
+    assert.notEqual(planted, src, 'fixture could not plant a footer entry');
+    writeFileSync(cfg, planted);
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /footerExtras: "Imprint" -> \/imprint has no route/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

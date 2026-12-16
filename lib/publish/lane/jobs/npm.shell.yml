@@ -1,0 +1,92 @@
+  publish:
+    if: github.event_name == 'push' || inputs.mode != 'verify-only'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      tag: ${{ steps.gate.outputs.tag }}
+    steps:
+      # fetch-depth: 0 - the verify ladder's git archive needs the release
+      # commit reachable.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      # No registry-url here: the family canon omits it for the OIDC lane (a
+      # registry-url makes setup-node write an .npmrc that expects NODE_AUTH_TOKEN,
+      # which the tokenless trusted-publishing flow does not have). Publish uses
+      # the default registry.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: npm floor for trusted publishing (11.5.1+)
+        run: npm install -g npm@^11
+
+      - id: gate
+        name: the gate - tag == packaged version
+        env:
+          TAG_REF: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+{{zero_gate}}
+          REF="$TAG_REF"
+          EVENT="$EVENT_NAME"
+          if [ "$EVENT" = "push" ]; then
+            if [ "$REF" != "v$V" ]; then
+              echo "publish gate: refusing - tag $REF does not equal the packaged version v$V (a tag that lies about its version never cuts)"; exit 1
+            fi
+          fi
+          TAG="v$V"
+          echo "publish gate: $TAG passes the gate"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Install (hermetic when a lockfile ships)
+        # The shell ships a root package-lock.json (one devDep: js-yaml, the
+        # birth-gate parser), so this is a real hermetic `npm ci`. An adopter
+        # that carries root deps (a stamped site declares `coreforge` itself,
+        # which `prepublishOnly` calls) gets the same `npm ci`; only a tree
+        # with genuinely no root deps takes the install branch.
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
+          else npm install --no-fund --no-audit; fi
+
+      # Idempotent: if the registry already has this exact version -- e.g. the
+      # release was re-fired after fixing a later workflow -- skip the publish
+      # instead of failing red on "cannot publish over the previously published
+      # version". Version drift between package.json and the registry still
+      # publishes normally.
+      - name: what will ship (a files mistake is cheaper to catch here)
+        run: npm pack --dry-run
+
+      - name: npm publish (OIDC - no token secret involved; skip if the registry already has this version)
+        # prepublishOnly rides this automatically: npm test && npm run check
+        # && npm run lint:docs && npm run lint:pins. A dirty or unproven tree
+        # cannot pack.
+        run: |
+          LOCAL=$(node -p "require('./package.json').version")
+          REMOTE=$(npm view coreforge@$LOCAL version 2>/dev/null || true)
+          if [ "$REMOTE" = "$LOCAL" ]; then
+            echo "coreforge@$LOCAL already on the registry -- skipping publish"
+          else
+            npm publish --provenance
+          fi
+
+      # The tarball this job minted, captured once so the release job attaches
+      # it with no registry poll (the v1.2.0 cut spent five minutes polling and
+      # still missed a seven-minute CDN lag). Same job, same npm, same tree as
+      # the publish, so these are the bytes npm received; the verify leg's
+      # --asset check still proves them against the registry's integrity.
+      - name: pack the tarball the registry received
+        run: mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/ship/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+

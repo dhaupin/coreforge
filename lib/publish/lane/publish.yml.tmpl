@@ -1,0 +1,173 @@
+name: publish
+
+# The repo-cut release ladder (eyestruct's proven shape, adopted verbatim:
+# dhaupin/eyestruct@4e2b552 .github/workflows/publish.yml). A tag drives the
+# whole ladder end-to-end, and nothing is earned by a green publish step
+# alone - eyestruct's 1.0.0 cut proved publish CAN go green while the
+# registry result is wrong, because nothing asserted the tarball between
+# proof-of-publish and proof-of-work.
+#
+#   1. publish  - npm Trusted Publishing (OIDC): NO publish token exists
+#                 anywhere; the job's id-token proves the tarball came from
+#                 THIS tree. npm >= 11.5.1 floor installed in-lane. The
+#                 battery rides automatically: npm publish runs
+#                 prepublishOnly (npm test && npm run check && npm run
+#                 lint:docs) - a red battery cannot mint a tarball. Gate: on
+#                 a tag push the tag must equal the packaged version, and 0.x
+#                 is refused only when the tree declares release.refuseZero
+#                 (off by default - most projects start at 0.x, and the old
+#                 refusal was a family policy, not a safety property). Every
+#                 github context value reaches the script
+#                 through env, never inline interpolation.
+#   2. release  - the GH release object is cut from the pushed tag. Its
+#                 notes are EXTRACTED from the CHANGELOG's own [version]
+#                 section (lib/release-notes.cjs) - a release body that
+#                 disagrees with the changelog is drift, and an empty
+#                 extraction refuses the cut. Idempotent. The tarball the
+#                 publish job packed rides an artifact into this job and is
+#                 attached directly - no registry poll - and the verify
+#                 leg's --asset check proves its sha512 against the
+#                 registry's own integrity metadata, so the asset and the
+#                 npm artifact cannot drift.
+#   3. verify   - the post-publish truth (lib/verify-release.cjs):
+#                 --npm registry latest == this tree's version, the served
+#                 tarball's sha512 == the registry integrity metadata,
+#                 provenance present, then the full pack ladder on the
+#                 served tarball; --gh the release object exists, targets
+#                 the tag's commit, its source tarball diffs clean against
+#                 `git archive` of that commit, and (--asset) the attached
+#                 tarball's sha512 equals the registry's own integrity.
+#
+# verify-only dispatch mode: no publish, no release minting - the verify
+# job re-runs the trust ladder against what is ALREADY published.
+#
+# The pack ladder also runs OFFLINE in the battery on every push
+# (tests/release-verify.test.cjs), so the contents assertions have a
+# standing CI receipt instead of living only on release days.
+#
+# Adapt `on.push.tags` / the publish dir if your package is not at the repo
+# root. An adopter states its own rules as flags in the verify step
+# (--exports / --allow / --probe); the two scripts are identical across the
+# family, so a fix here is one copy.
+
+#
+# One cut lane per tree. If this package needs artifacts the npm ladder cannot
+# verify (pypi, crates, native wheels), that tree owns a lane of the same
+# three-stage shape and DELETES this one - never run both. check-release-lane
+# refuses two workflows armed on a version tag and two lanes publishing to the
+# same registry, which is how mycelium's dormant stamped copy was found sitting
+# beside a hand-written multi-registry lane that also published npm.
+#
+# The jobs are least-privilege - only release may write contents. mycelium's
+# lane also carries `environment: npm`, where a protection rule (required
+# reviewers, a wait timer) attaches and every cut records a deployment. The
+# shell does not ship one: a stamped site has no environment configured, and
+# the default should stay light. Add it in your own tree if you want the gate.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'publish = registry cut | verify-only = re-run the trust ladder against what is already served'
+        required: false
+        default: 'publish'
+        type: choice
+        options: ['publish', 'verify-only']
+
+# One publish per ref, serialized and never cancelled: a release run that dies
+# halfway leaves a tag with no release object, and the verify leg would then
+# judge a half-finished cut. A re-pushed tag waits for the run in flight.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+{{publish_jobs}}
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      # BLOCK_VERSION/TAG arrive through env from the publish job's outputs
+      # - the same no-inline-interpolation rule the gate obeys. notes.md
+      # lives in RUNNER_TEMP: never a silent overwrite of a repo file that
+      # happens to carry the name.
+      - name: extract the release notes from the changelog (refuses empty)
+        env:
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+        run: node lib/release-notes.cjs "$BLOCK_VERSION" > "$RUNNER_TEMP/notes.md"
+      - name: cut the GH release from the tag (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+          BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          TAG="$BLOCK_TAG"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+          else
+            gh release create "$TAG" --verify-tag --title "coreforge $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}/ship
+      - name: attach every published artifact to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          set -e
+          # The bytes the publish job minted from the release commit - no
+          # registry read, no poll. The verify job's --asset leg proves their
+          # sha512 against the registry's own integrity metadata, so a drifted
+          # pack reds instead of shipping.
+          # One subdirectory per artifact name (tarball, dist, crate), so the
+          # glob is what makes this publisher-count agnostic.
+          ASSETS=("$RUNNER_TEMP"/ship/*/*)
+          [ -e "${ASSETS[0]}" ] || { echo "release: no artifact was published - refusing an empty release"; exit 1; }
+          gh release upload "$BLOCK_TAG" "${ASSETS[@]}" --clobber
+
+  # The verify leg judges what the registry and GitHub actually serve, so it
+  # must wait for release to cut the object and attach the tarball - a bare
+  # `needs: publish` let verify race release and red-flag a cut that landed
+  # (the packstruct 1.1.0 first run). It ALSO stands alone in verify-only mode
+  # (publish skipped, release skipped, the ladder judged against what is
+  # already served and released).
+  verify:
+    needs: [publish, release]
+    if: >-
+      always() &&
+      (needs.publish.result == 'success' ||
+       (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '22' }
+      - name: the post-publish trust ladder (npm + GH release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          # This shell ships the whole rig on purpose (web/, docs/, tests/,
+          # labs/, packs/, .github/ - the copy source an adopter diffs), so
+          # those prefixes are permitted by name; the family defaults still
+          # refuse source maps, .env*, and node_modules. An adopter narrows
+          # --allow to its own shape.
+          ALLOW="web/,docs/,tests/,labs/,packs/,templates/,.github/"
+          # --exports only when the package declares an exports map (this
+          # shell has none; a library adopter does).
+          node lib/verify-release.cjs --npm --version "$V" --allow "$ALLOW"
+          node lib/verify-release.cjs --gh --tag "v$V" --asset "coreforge-$V.tgz"

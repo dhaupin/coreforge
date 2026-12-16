@@ -42,6 +42,11 @@ export default {
     'The shell the struct family ships sites from: a landing rig, a docs rig, and the CI/release plumbing, all driven from one brand file.',
   url: 'https://coreforge.creadev.org',
   docsOnly: false,
+  // Which registries this tree publishes to: npm is the default, and the
+  // publish lane is rendered from the set.
+  // refuseZero: the 0.x publish refusal, opt-in. Off, because most projects
+  // start at 0.x and the refusal was a family policy, not a safety property.
+  release: { publishers: ['npm'], refuseZero: false },
   repo: 'https://github.com/dhaupin/coreforge',
   npm: npmUrl,
   author: 'dhaupin',
