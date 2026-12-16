@@ -1,5 +1,5 @@
   publish:
-    name: ${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}
+    {{mode_name}}
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
     permissions:

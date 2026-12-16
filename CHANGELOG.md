@@ -1169,6 +1169,18 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 
 ### Added
 
+- **A real release lane is declared, not hand-edited.** `release.tagTrigger` arms
+  the adopter lane on `v*` tags and serializes cuts per ref; `release.environments`
+  binds every publisher job to a GitHub environment named for its registry (the
+  dry-run leg rides the unprotected `dry-run` environment). Both are off by
+  default - a stamped site is private and should stay light - and both are
+  opt-in through `publish declare --tag-trigger --environments`. mycelium's lane
+  was the receipt: it carried a tag trigger, a concurrency group, and per-job
+  environments the renderer could not produce, so every `declare` threw them
+  away. The fragments now take a `{{mode_name}}` token the renderer fills either
+  way, and a render that leaves any token behind is refused instead of shipped.
+  Defaults render byte for byte as before (npm-only shell and adopter lanes both).
+
 ### Added: the shipped audit arms the prose pack
 
 `check-shipped` now arms poststruct's `prose` pack (no emoji, AI cliches, caps shout, straight double quotes, filler words) whenever the resolved poststruct ships it, so the pin bump to 1.4.0 is the only switch left. The pack is armed from a throwaway config directory with an absolute audit target, because poststruct reads its config from the cwd and a gate must not write the repo root. The tree audits clean today: five baked pages, zero FAILs, with the core rules (dashes, lorem, whitespace, leaked markup) as before.

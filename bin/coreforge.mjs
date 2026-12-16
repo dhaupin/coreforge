@@ -116,7 +116,12 @@ if (cmd === 'publish') {
   try {
     const cfgText = readFileSync(join(target, 'site.config.js'), 'utf8')
     const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
-    if (!applyPublishers(target, publishers, false, null, pkg)) {
+    // A real release lane fires on a tag and serializes per ref; a stamped site
+    // ships neither. Both are opt-in, and a flag that names neither leaves the
+    // tree's current answer alone.
+    const boolFlag = (on, off) => (rest.includes(on) ? true : rest.includes(off) ? false : null)
+    const knobs = { tagTrigger: boolFlag('--tag-trigger', '--no-tag-trigger'), environments: boolFlag('--environments', '--no-environments') }
+    if (!applyPublishers(target, publishers, false, null, pkg, knobs)) {
       console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
       process.exit(1)
     }

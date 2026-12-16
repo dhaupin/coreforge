@@ -52,7 +52,7 @@ name: publish
 # shell does not ship one: a stamped site has no environment configured, and
 # the default should stay light. Add it in your own tree if you want the gate.
 on:
-  workflow_dispatch:
+{{on_push}}  workflow_dispatch:
     inputs:
       mode:
         description: 'publish = registry cut | dry-run = build and check every declared registry, publish nothing | verify-only = re-run the trust ladder against what is already served'
@@ -61,7 +61,7 @@ on:
         type: choice
         options: ['publish', 'dry-run', 'verify-only']
 
-permissions:
+{{concurrency}}permissions:
   contents: read
 
 jobs:

@@ -304,3 +304,79 @@ test('a tree-owned fragment cannot reach a publish command in a dry-run', () => 
   assert.match(String(step.if), /inputs\.mode != 'dry-run'/, 'the renderer must guard a step the tree forgot')
   fs.rmSync(root, { recursive: true, force: true })
 })
+
+// A stamped site is private: no tag fires it and nothing serializes it. A real
+// release lane is the opposite on both counts, and mycelium's hand-edited lane
+// was the proof - it had a tag trigger and a concurrency group the renderer
+// could not produce, so every declare threw them away.
+test('a stamped lane carries no tag trigger and no concurrency group', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }))
+  assert.deepEqual(Object.keys(doc.on), ['workflow_dispatch'])
+  assert.equal(doc.concurrency, undefined)
+})
+
+test('tagTrigger arms the lane on a version tag and serializes per ref', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'], tagTrigger: true }))
+  assert.deepEqual(doc.on.push, { tags: ['v*'] })
+  assert.deepEqual(doc.concurrency, { group: 'publish-${{ github.ref }}', 'cancel-in-progress': false })
+  assert.ok(doc.on.workflow_dispatch, 'the manual dispatch stays available')
+})
+
+test('environments binds every publisher job to its gate, dry-run included', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true }),
+  )
+  const gates = Object.entries(doc.jobs)
+    .filter(([id]) => id.startsWith('publish'))
+    .map(([id, job]) => [id, job.environment && job.environment.name, job.name])
+  assert.deepEqual(gates, [
+    ['publish', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}", undefined],
+    ['publish-pypi', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}", undefined],
+    ['publish-pypi-native', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}", undefined],
+    ['publish-crates', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'crates' }}", undefined],
+  ])
+  // the release and verify jobs publish nothing, so no environment gates them
+  assert.equal(doc.jobs.release.environment, undefined)
+  assert.equal(doc.jobs.verify.environment, undefined)
+})
+
+test('a dry run still reaches no publish in an environment-gated lane', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'crates'], environments: true, tagTrigger: true }),
+  )
+  const DRY = "inputs.mode != 'dry-run'"
+  const verbs = /npm publish|gh-action-pypi-publish|cargo publish|crates-io-auth-action/
+  const proofs = /verify-release|prove the version is served|prove the served bytes/
+  for (const [id, job] of Object.entries(doc.jobs)) {
+    // a job whose own guard names the dry run is read as one that cannot run in it
+    const jobRuns = !String(job.if || '').includes(DRY)
+    for (const step of job.steps || []) {
+      const text = `${step.uses || ''}\n${step.run || ''}`
+      if (!verbs.test(text) && !proofs.test(text)) continue
+      assert.ok(!jobRuns || String(step.if || '').includes(DRY), `${id}: ${step.name || step.uses} reaches a publish in a dry run`)
+    }
+  }
+})
+
+test('a fragment that leaves an unknown token is refused, not shipped', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'lane-token-'))
+  try {
+    mkdirSync(join(dir, 'lib/publish/lane/jobs'), { recursive: true })
+    writeFileSync(
+      join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'),
+      '  publish:\n    name: native\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo {{mystery}}\n',
+    )
+    assert.throws(
+      () => renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], root: dir }),
+      /\{\{mystery\}\}: the rendered lane still carries a template token/,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

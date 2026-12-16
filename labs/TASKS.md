@@ -912,3 +912,19 @@ Dispatched `mode=dry-run` on mycelium `feat/multi-registry-lane` (run 4981100425
 - **The evidence that the proof fix works:** the native job went green on all four OSes. Its proof step polls pypi for a version nothing published, and before the marker it ran unconditionally - it is the step that made the dry run fail partway with a green publish above it.
 - **Still open for a real crates cut (not a dry-run problem):** mycelium's crates.io trusted-publishing config names the environment `crates-io`, and the crates job declares none. The token exchange will fail the same way on a real cut until the job declares `environment: crates-io` or the TP config stops requiring one. Owner decision - the environment name is tree config, not shell config.
 - Receipts: publish-render 23/23 with the credential case named explicitly in the dry-run test.
+
+- Release-lane knobs (2026-12-16): mycelium's lane was the receipt for a hole in
+  the renderer. It carried a tag trigger, a `concurrency` group, and per-job
+  `environment:` gates that a render could not produce, so `publish declare`
+  would have deleted all three; the prototype had been hand-edited because the
+  shell had no way to say them. `release.tagTrigger` and `release.environments`
+  are now declared keys (both off by default - a stamped site is private), the
+  fragments take a `{{mode_name}}` token the renderer fills either way, and a
+  render that leaves any token behind throws instead of shipping. Defaults are
+  byte-identical for both flavors (`tests/publish-render.test.cjs` holds that),
+  474 tests pass, 31 gates 0 fails, `template:check` and ACTION PINS PASS.
+  Not ported from mycelium's lane, on purpose: its npm manual-publish gate
+  (refuses a dispatch from a non-tag ref unless the version is live everywhere),
+  its `scripts/verify_release.py` four-registry recheck (each publisher job
+  already proves its own registry), and its `environment.url` links (cosmetic;
+  the knob emits the environment name, and a url a tree wants is its own edit).
