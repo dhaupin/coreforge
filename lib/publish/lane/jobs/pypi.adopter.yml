@@ -33,11 +33,16 @@
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - if: steps.probe.outputs.skip != 'true'
+      # A dry run builds even when the version is already served: the point of
+      # the run is the build and the metadata check, and skipping both because
+      # the registry happens to have the version proves nothing (mycelium's
+      # lane, the multi-registry prototype, found this).
+      - if: inputs.mode == 'dry-run' || steps.probe.outputs.skip != 'true'
         name: what will ship (a files mistake is cheaper to catch here)
         run: |
-          python3 -m pip install --upgrade build
+          python3 -m pip install --upgrade build twine
           python3 -m build
+          twine check dist/*
           ls -l dist/
 
       - if: steps.probe.outputs.skip != 'true'

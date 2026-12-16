@@ -928,3 +928,8 @@ Dispatched `mode=dry-run` on mycelium `feat/multi-registry-lane` (run 4981100425
   its `scripts/verify_release.py` four-registry recheck (each publisher job
   already proves its own registry), and its `environment.url` links (cosmetic;
   the knob emits the environment name, and a url a tree wants is its own edit).
+- Two more receipts ported from mycelium's lane (same day): a dry run now always
+  builds the Python artifacts (the probe's skip made a dry run against an
+  already-served version prove nothing) and `twine check dist/*` runs before the
+  upload. Both landed in `pypi.{adopter,shell}.yml`; the dogfood's own lane is
+  npm-only, so `sync` reported it unchanged and the byte-for-byte tests still hold.

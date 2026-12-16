@@ -1180,6 +1180,12 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
   away. The fragments now take a `{{mode_name}}` token the renderer fills either
   way, and a render that leaves any token behind is refused instead of shipped.
   Defaults render byte for byte as before (npm-only shell and adopter lanes both).
+- **A dry run builds the Python artifacts even when the version is already
+  served, and `twine check` guards the metadata.** The build step skipped on a
+  probe hit, so a dry run against a published version proved nothing about the
+  build; it now always builds in a dry run, installs `twine`, and refuses a
+  distribution whose metadata is broken before anything is uploaded. Both are
+  receipts from mycelium's lane (the multi-registry prototype).
 
 ### Added: the shipped audit arms the prose pack
 
