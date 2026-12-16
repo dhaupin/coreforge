@@ -12,9 +12,15 @@
         name: is this version already served?
         run: |
           set -e
-          NAME=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('Cargo.toml').read_text())['package']['name'])")
-          VERSION=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('Cargo.toml').read_text())['package']['version'])")
-          case "$VERSION" in *{*) echo "crates: Cargo.toml inherits its version; state it in the member manifest"; exit 1 ;; esac
+          # cargo knows the resolved name and version, including a workspace
+          # member that inherits [workspace.package] - which a TOML read at the
+          # root cannot see at all.
+          SEL='{{crates_package}}'
+          read -r NAME VERSION <<< "$(cargo metadata --no-deps --format-version 1 --quiet | SEL="$SEL" python3 -c 'import json,os,sys; ps=json.load(sys.stdin)["packages"]; sel=os.environ["SEL"]; hit=[p for p in ps if p["name"]==sel] if sel else ps; print(hit[0]["name"], hit[0]["version"]) if len(hit)==1 else print("", "")')"
+          if [ -z "$NAME" ]; then
+            echo "crates: cannot pick one package - declare release.cratesPackage (candidates: $(cargo metadata --no-deps --format-version 1 --quiet | python3 -c "import json,sys;print(', '.join(p['name'] for p in json.load(sys.stdin)['packages']))"))"
+            exit 1
+          fi
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if curl -sf "https://crates.io/api/v1/crates/$NAME/$VERSION" > /dev/null; then
@@ -26,7 +32,7 @@
 
       - if: steps.probe.outputs.skip != 'true'
         name: package the crate this build produced
-        run: cargo package
+        run: cargo package {{crates_package_flag}}
 
       - if: steps.probe.outputs.skip != 'true'
         id: auth
@@ -34,7 +40,7 @@
 
       - if: steps.probe.outputs.skip != 'true'
         name: publish
-        run: cargo publish
+        run: cargo publish {{crates_package_flag}}
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 

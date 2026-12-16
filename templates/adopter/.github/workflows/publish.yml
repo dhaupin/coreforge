@@ -165,7 +165,7 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG already exists - not re-minting; the verify job judges its truth"
           else
-            gh release create "$TAG" --verify-tag --title "__NAME__ $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --verify-tag --title "${{ github.event.repository.name }} $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

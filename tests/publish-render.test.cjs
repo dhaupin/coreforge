@@ -95,17 +95,52 @@ test('the adopter fragments are the shell fragments plus the installed tool', ()
   }
 })
 
-test('an unfilled lane is refused rather than stamped with a token', () => {
-  const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = require('node:fs')
+test('a lane written without a fill carries no template token', () => {
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } = require('node:fs')
   const { tmpdir } = require('node:os')
   const { applyPublishers } = require('../lib/publish/render.cjs')
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-apply-'))
   try {
     writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n")
     mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
-    assert.throws(() => applyPublishers(dir, ['npm']), /__NAME__: the rendered lane still carries a template token/)
-    assert.equal(applyPublishers(dir, ['npm'], false, (t) => t.split('__NAME__').join('demo')), true)
+    // the adopter lane carries no identity token: the release title is the repo
+    // name, so any tree can render it without a fill
+    assert.equal(applyPublishers(dir, ['npm']), true)
+    const lane = readFileSync(join(dir, '.github', 'workflows', 'publish.yml'), 'utf8')
+    assert.doesNotMatch(lane, /__[A-Z_]{3,}__/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a qualified entry names its own job and fills its distribution', () => {
+  const yaml = require('js-yaml')
+  const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'] })
+  const doc = yaml.load(text)
+  assert.deepEqual(Object.keys(doc.jobs), ['publish', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
+  assert.match(text, /DIST='native'/)
+})
+
+test('a tree owns the fragment for its own distribution', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-owned-'))
+  try {
+    const dir = join(root, 'lib', 'publish', 'lane', 'jobs')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'pypi.native.adopter.yml'), '  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo OWNED-BY-THE-TREE\n')
+    const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], root })
+    assert.match(text, /OWNED-BY-THE-TREE/)
+    assert.match(text, /^ {2}publish-pypi-native:$/m)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a workspace crate is selected by package, not guessed from the root', () => {
+  const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'crates'], cratesPackage: 'mycelium-db' })
+  assert.match(text, /SEL='mycelium-db'/)
+  assert.match(text, /run: cargo package -p mycelium-db/)
+  assert.match(text, /run: cargo publish -p mycelium-db/)
+  assert.doesNotMatch(text, /run: cargo publish\n/)
 })

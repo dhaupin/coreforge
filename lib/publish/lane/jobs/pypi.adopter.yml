@@ -15,7 +15,12 @@
         name: is this version already served?
         run: |
           set -e
-          NAME=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['name'])")
+          DIST='{{distribution}}'
+          if [ -n "$DIST" ]; then
+            NAME="$DIST"
+          else
+            NAME=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['name'])")
+          fi
           VERSION=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
           case "$VERSION" in *{*) echo "pypi: pyproject.toml inherits its version; state it in the member manifest"; exit 1 ;; esac
           echo "name=$NAME" >> "$GITHUB_OUTPUT"

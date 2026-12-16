@@ -22,8 +22,10 @@
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
 import { applyPublishers, normalizePublishers } from '../lib/publish/render.cjs'
+import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
+import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
@@ -87,6 +89,44 @@ create also selects the site-owned layers, and vendors a pack the site keeps:
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
+if (cmd === 'publish') {
+  const sub = rest[0]
+  if (sub !== 'declare') {
+    console.error('coreforge publish: usage - publish declare --publishes npm,pypi,crates [dir]')
+    process.exit(2)
+  }
+  const dirIdx = rest.findIndex((a) => a !== 'publish' && a !== 'declare' && !a.startsWith('--') && rest[rest.indexOf(a) - 1] !== '--publishes')
+  const target = resolvePath(rest[dirIdx] || '.')
+  const flag = rest.indexOf('--publishes')
+  const { applyPublishers, normalizePublishers } = renderPublish
+  let publishers
+  try {
+    if (flag === -1) {
+      const cfg = readFileSync(path.join(target, 'site.config.js'), 'utf8')
+      const m = cfg.match(/publishers: \[([^\]]*)\]/)
+      if (!m) throw new Error('site.config.js declares no publishers; pass --publishes npm,pypi,crates')
+      publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
+    } else {
+      publishers = normalizePublishers(rest[flag + 1])
+    }
+  } catch (e) {
+    console.error(`publish declare: FAIL (${e.message})`)
+    process.exit(1)
+  }
+  try {
+    if (!applyPublishers(target, publishers)) {
+      console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
+      process.exit(1)
+    }
+  } catch (e) {
+    console.error(`publish declare: FAIL (${e.message})`)
+    process.exit(1)
+  }
+  console.log(`publish declare: ${target} publishes to ${publishers.join(', ')} (config + lane)`)
+  process.exit(0)
+}
+
+
 const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
   '--theme', '--layout', '--profile', '--publishes',
   '--tagline', '--description', '--keywords', '--badge', '--version',
@@ -425,7 +465,7 @@ function create(root) {
       console.error(`create: FAIL (${e.message})`)
       return 1
     }
-    if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site))) {
+    if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)) {
       console.error('create: FAIL (site.config.js has no release line to declare publishers in - the template moved)')
       return 1
     }

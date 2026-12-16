@@ -19,6 +19,16 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: qualified distributions, workspace crates, and the adopter's door
+
+The mycelium dry run said the model was registry-shaped and the world is distribution-shaped. Three fixes follow from it.
+
+A publisher entry may name a distribution: `pypi:native` renders `publish-pypi-native`, fills `{{distribution}}` in the fragment, and looks for a tree-owned fragment (`lib/publish/lane/jobs/pypi.native.adopter.yml`) before the shell's. A maturin-built wheel is not a `python -m build` wheel, and the shell cannot know every build system - so the tree that owns the build owns the step.
+
+A crate is selected by package: `release.cratesPackage` puts `-p mycelium-db` on both `cargo package` and `cargo publish`, and the name and version come from `cargo metadata` rather than a TOML read of the root. That is what makes a workspace resolve - the member inherits `[workspace.package]`, which a root manifest read cannot see at all - and a tree with several members is refused by name with the candidates listed.
+
+`coreforge publish declare --publishes npm,pypi,crates [dir]` is the adopter's door: it writes the declaration and renders the lane for a tree already on the shell, with no `create`. The adopter lane no longer carries `__NAME__` (the release title is the repo name), so a declare needs no fill; the residue guard stays as the net for any future token.
+
 ### Added: create --publishes
 
 `coreforge create --publishes pypi,crates` writes both halves at once: the declaration into the new tree's `site.config.js`, and that tree's `publish.yml` rendered for the same set. A stamped project can no longer claim a registry its lane does not publish to - the failure this model exists to prevent, caught at birth instead of at the first tag.
