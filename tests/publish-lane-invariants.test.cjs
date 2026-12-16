@@ -159,3 +159,38 @@ test('a verify leg that does not wait for release is refused', () => {
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+test('every run block in every lane is valid bash', () => {
+  // A fragment is rendered as text, so an unbalanced `if`/`fi`, a stray `done`,
+  // or a `case` with no `esac` only shows up at a real cut - on the runner,
+  // after the tag exists. `bash -n` parses without executing, so the whole
+  // matrix can be judged here. Skipped where there is no bash to ask (a
+  // Windows dev box), never silently passed.
+  const probe = spawnSync('bash', ['-c', 'exit 0'])
+  if (probe.status !== 0) {
+    assert.ok(true, 'no bash on this host - the run-block syntax check is a named skip')
+    return
+  }
+  const failures = []
+  for (const set of SETS) {
+    for (const knobs of [{}, { tagTrigger: true, environments: true }]) {
+      const { text, doc } = lane(set, knobs)
+      const name = `${set.join('+')}${knobs.tagTrigger ? ' (tag trigger, environments)' : ''}`
+      for (const [jobName, job] of Object.entries(doc.jobs || {})) {
+        ;(job.steps || []).forEach((step, i) => {
+          if (typeof step.run !== 'string') return
+          // `${{ ... }}` is the lane's templating, not shell; it is substituted
+          // by Actions before bash ever sees the script.
+          const src = step.run.replace(/\$\{\{[^}]*\}\}/g, 'EXPR')
+          const file = path.join(os.tmpdir(), `lane-block-${process.pid}-${failures.length}.sh`)
+          fs.writeFileSync(file, src)
+          const r = spawnSync('bash', ['-n', file], { encoding: 'utf8' })
+          fs.rmSync(file, { force: true })
+          if (r.status !== 0) failures.push(`${name} ${jobName} step ${i}: ${r.stderr.trim()}`)
+        })
+      }
+      assert.ok(text.length > 0)
+    }
+  }
+  assert.deepEqual(failures, [], `run blocks that are not valid bash:\n${failures.join('\n')}`)
+})

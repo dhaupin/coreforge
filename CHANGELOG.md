@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the seam between a pin bump and the lane it renders
+
+`doctor` now says it out loud: if the publish lane on disk is not the lane this coreforge renders, it prints `LANE: ...` next to the `UPDATE:` line. Nothing else in the battery compares the two, so a pin bump used to leave a lane rendered by the old tool with no signal at all - the lane is what publishes, and it was the one shipped surface with no owner check.
+
+`release-notes` takes `--root <dir>` (the family's flag) and refuses an unknown flag by name. A flag read as a version used to produce `no "## [--version]" section in CHANGELOG.md - the tag and the changelog disagree`, which blames the changelog for a caller's mistake.
+
+`verify-release`'s set comparison now names the tree it packed (`packed HEAD abc1234, tree version 1.8.4`) instead of "the release commit", and adds a drift hint when the tree's version is not the version being verified. The check was always right - the lane runs at the tag, so the pack is the release commit - but a hand-run on a tree that has moved read as a registry problem.
+
+`tests/publish-lane-invariants.test.cjs` grew a `bash -n` pass over every `run:` block of all 16 lanes: an unbalanced `if`/`fi` or a `case` with no `esac` in a fragment used to surface only on the runner, after the tag existed.
+
 ### Fixed: a refusal is not a missing version, and the lane can be re-run
 
 The pypi probes read `curl -sf`'s exit status, which is non-zero for a 404 (this version is new) and for a 403/429/5xx (the index is declining to answer) alike - so a refusal published over a version that was already served. Both fragments read the status code now: 200 skip, 404 publish, anything else stops the job with the code. Same shape as the crates probe, and the same reason: crates.io refuses a client it does not recognise.

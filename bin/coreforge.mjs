@@ -558,6 +558,22 @@ function doctor(root) {
   const stamp = readStamp(root)
   if (!stamp) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
   else if (stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
+  // The lane is rendered, and a pin bump re-renders it - so an `update` that
+  // moved the pin leaves a lane the new renderer would not produce, and nothing
+  // else in the battery compares the two. Say it here, where UPDATE is already
+  // the line the reader is looking at.
+  try {
+    const want = renderPublish.laneFor(root)
+    if (want) {
+      const laneFile = join(root, '.github', 'workflows', 'publish.yml')
+      const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8') : ''
+      if (have !== want) {
+        console.log('LANE: the publish lane is not the lane this coreforge renders - run `coreforge publish declare` (then `coreforge sync`)')
+      }
+    }
+  } catch (e) {
+    console.log(`LANE: could not render this tree's lane (${e.message})`)
+  }
   const updatesDir = join(root, '.coreforge', 'updates')
   if (existsSync(updatesDir)) {
     const ups = []

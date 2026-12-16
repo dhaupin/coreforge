@@ -998,3 +998,11 @@ Each earlier finding was found one at a time. This pass states the properties an
 - **The three "deliberately not changed" items, decided:** the pypi probe now reads the status code (a 403/429/5xx read as "not served" publishes over a served version - the same bug as crates, one layer down); a re-run rewrites the notes (`release-notes` refuses an empty section, not a wrong one, so a re-run is the only way to land corrected notes); `release.environments` accepts a full publisher id (`pypi:native`) with the registry as fallback, and the map parser keeps the `:` it used to drop.
 - **`publish declare --check`** - the lane on disk must be the lane this renderer produces; names the first differing line. Not wired into `check-release-lane` on purpose: a tree whose pin is older than its lane would red for the right reason but at the wrong time. Adopt it in CI after the pin bump.
 - Receipts: coreforge 510 tests / 0 fail (+20), `check` 31 gates 0 fails, `lint:docs` 6 PASS, `template:check` + `sync --check` current, `publish declare --check` PASS on the shell.
+
+### The sixth pass: the seams around the lane
+
+- **`doctor` reports a stale lane.** A pin bump re-renders the lane, and nothing compared the two; `doctor` prints `LANE: ...` when they differ (test in `tests/update.test.cjs`, both directions).
+- **`release-notes --root <dir>`** and an unknown-flag refusal (exit 2, usage). `--version 1.2.3` used to be read as a version and produced "no \"## [--version]\" section - the tag and the changelog disagree", blaming the changelog for the caller's mistake.
+- **`verify-release` names the tree it packed** on a set mismatch. Found by hand-running the npm ladder against mycelium 0.3.0: `extra: ["integrations/vant/README.md"]` was a packaging-rule difference between the 0.3.0 tree and today's, not a registry problem, and the old message said "of the release commit".
+- **`bash -n` over every `run:` block of every lane** (16 lanes, 24 blocks in mycelium's alone) - the fragment layer had no syntax check at all.
+- Cross-tree edges proved: `create` stamps a tree that passes 26 gates and whose lane is exactly what the renderer produces; a declared publisher with the lane deleted fails both `publish declare --check` and `check-release-lane` by name; `publish declare` is idempotent on mycelium (no diff); `release-notes` extracts 0.3.0 and refuses 9.9.9.
