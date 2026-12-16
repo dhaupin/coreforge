@@ -1,0 +1,42 @@
+'use strict'
+
+// tests/publish-render.test.cjs - the renderer's acceptance test is the
+// shell's own lane: an npm-only render must reproduce the file byte for byte,
+// so any drift after this point is a bug in the render, not in the change.
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { join, resolve } = require('node:path')
+const { renderPublishLane } = require('../lib/publish/render.cjs')
+
+const ROOT = resolve(__dirname, '..')
+
+test('an npm-only shell render is the shipped lane, byte for byte', () => {
+  const rendered = renderPublishLane({ flavor: 'shell', publishers: ['npm'] })
+  assert.equal(rendered, readFileSync(join(ROOT, '.github/workflows/publish.yml'), 'utf8'))
+})
+
+test('an npm-only adopter render is the stamped template, byte for byte', () => {
+  const rendered = renderPublishLane({ flavor: 'adopter', publishers: ['npm'] })
+  assert.equal(rendered, readFileSync(join(ROOT, 'templates/adopter/.github/workflows/publish.yml'), 'utf8'))
+})
+
+test('no declaration still means npm', () => {
+  assert.equal(
+    renderPublishLane({ flavor: 'shell' }),
+    renderPublishLane({ flavor: 'shell', publishers: ['npm'] }),
+  )
+})
+
+test('a declared publisher with no job fragment is refused by name', () => {
+  assert.throws(
+    () => renderPublishLane({ flavor: 'shell', publishers: ['npm', 'maven'] }),
+    /maven: no shell job fragment in lib\/publish\/lane\/jobs/,
+  )
+})
+
+test('the rendered lane parses as YAML', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'shell', publishers: ['npm'] }))
+  assert.deepEqual(Object.keys(doc.jobs), ['publish', 'release', 'verify'])
+})

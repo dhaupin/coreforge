@@ -1,0 +1,74 @@
+  publish:
+    if: github.event_name == 'push' || inputs.mode != 'verify-only'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      tag: ${{ steps.gate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: npm floor for trusted publishing (11.5.1+)
+        run: npm install -g npm@^11
+
+      - id: gate
+        name: the gate - 0.x refused, tag == packaged version
+        env:
+          TAG_REF: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          case "$V" in
+            0.*) echo "publish gate: refusing $V - the OIDC lane serves 1.0.0+ only (0.x is the manual ship lane)"; exit 1 ;;
+          esac
+          REF="$TAG_REF"
+          EVENT="$EVENT_NAME"
+          if [ "$EVENT" = "push" ] && [ "$REF" != "v$V" ]; then
+            echo "publish gate: refusing - tag $REF does not equal the packaged version v$V"; exit 1
+          fi
+          TAG="v$V"
+          echo "publish gate: $TAG passes the 0.x refusal and the tag==version gate"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Install (hermetic when a lockfile ships)
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
+          else npm install --no-fund --no-audit; fi
+
+      - name: what will ship (a files mistake is cheaper to catch here)
+        run: npm pack --dry-run
+
+      - name: npm publish (OIDC - no token secret; skip if the registry already has this version)
+        run: |
+          LOCAL=$(node -p "require('./package.json').version")
+          NAME=$(node -p "require('./package.json').name")
+          REMOTE=$(npm view "$NAME@$LOCAL" version 2>/dev/null || true)
+          if [ "$REMOTE" = "$LOCAL" ]; then
+            echo "$NAME@$LOCAL already on the registry -- skipping publish"
+          else
+            npm publish --provenance
+          fi
+
+      # The tarball this job minted, captured once so the release job attaches
+      # it with no registry poll (a five-minute poll can still miss a
+      # seven-minute CDN lag). Same job, same npm, same tree as the publish,
+      # so these are the bytes npm received; the verify leg's --asset check
+      # still proves them against the registry's integrity.
+      - name: pack the tarball the registry received
+        run: mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/ship/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+

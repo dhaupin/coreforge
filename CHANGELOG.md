@@ -19,6 +19,14 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: the lane is rendered from the declaration, and the shell dogfoods it
+
+`lib/publish/render.cjs` composes `publish.yml` from the publisher set a tree declares, so the lane is ready to become a generated surface like the theme files. The template carries what is the same for every tree (the docblock, the gate, the release and verify stages); a connector carries the job that differs. The first publisher keeps the historical job name `publish`, because `release` and `verify` need it by name and renaming it would churn every adopter's lane for nothing.
+
+The acceptance test is the shipped file: an npm-only render reproduces `.github/workflows/publish.yml` and the stamped adopter copy byte for byte, and the template was derived from those files rather than written fresh, so the generator cannot drift from the lane without a test failing. Wiring it into `sync` is the next step: the test fixtures that copy `lib/` piecemeal have to carry `lib/publish/` before a fixture tree can run the renderer at all.
+
+A declared publisher with no job fragment is refused by name, which is why `pypi` and `crates` are not usable yet: their descriptors exist, their lane jobs do not, and a config that claims pypi while the lane publishes npm is exactly the drift this model exists to end.
+
 ### Added: the verify legs, and one version across manifests
 
 `lib/verify-release.cjs` gained the two legs the connectors promised. `--pypi <dist-dir> --name <pkg> --version <v>` compares every local wheel and sdist against the digest the registry publishes and refuses a served file this build did not produce - an sdist that never made it, or a wheel from an older build, is a broken version even when the name and version look right. `--crates <file> --name <crate>` compares the local `.crate` checksum against the version record the registry serves. Both are proven against a real HTTP server in `tests/publish-verify-legs.test.cjs`, so the assertions have a standing receipt instead of living only on release day.
