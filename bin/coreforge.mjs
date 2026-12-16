@@ -102,7 +102,7 @@ if (cmd === 'publish') {
   let publishers
   try {
     if (flag === -1) {
-      const cfg = readFileSync(path.join(target, 'site.config.js'), 'utf8')
+      const cfg = readFileSync(join(target, 'site.config.js'), 'utf8')
       const m = cfg.match(/publishers: \[([^\]]*)\]/)
       if (!m) throw new Error('site.config.js declares no publishers; pass --publishes npm,pypi,crates')
       publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
@@ -114,7 +114,9 @@ if (cmd === 'publish') {
     process.exit(1)
   }
   try {
-    if (!applyPublishers(target, publishers)) {
+    const cfgText = readFileSync(join(target, 'site.config.js'), 'utf8')
+    const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
+    if (!applyPublishers(target, publishers, false, null, pkg)) {
       console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
       process.exit(1)
     }
