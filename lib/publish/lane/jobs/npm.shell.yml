@@ -63,6 +63,7 @@
         run: npm pack --dry-run
 
       - name: npm publish (OIDC - no token secret involved; skip if the registry already has this version)
+        if: inputs.mode != 'dry-run'
         # prepublishOnly rides this automatically: npm test && npm run check
         # && npm run lint:docs && npm run lint:pins. A dirty or unproven tree
         # cannot pack.

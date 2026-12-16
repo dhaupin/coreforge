@@ -38,7 +38,7 @@
         id: auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
 
-      - if: steps.probe.outputs.skip != 'true'
+      - if: inputs.mode != 'dry-run' && (steps.probe.outputs.skip != 'true')
         name: publish
         run: cargo publish {{crates_package_flag}}
         env:

@@ -45,6 +45,7 @@
         run: npm pack --dry-run
 
       - name: npm publish (OIDC - no token secret; skip if the registry already has this version)
+        if: inputs.mode != 'dry-run'
         run: |
           LOCAL=$(node -p "require('./package.json').version")
           NAME=$(node -p "require('./package.json').name")

@@ -69,11 +69,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'publish = registry cut | verify-only = re-run the trust ladder against what is already served'
+        description: 'publish = registry cut | dry-run = build and check every declared registry, publish nothing | verify-only = re-run the trust ladder against what is already served'
         required: false
         default: 'publish'
         type: choice
-        options: ['publish', 'verify-only']
+        options: ['publish', 'dry-run', 'verify-only']
 
 # One publish per ref, serialized and never cancelled: a release run that dies
 # halfway leaves a tag with no release object, and the verify leg would then
@@ -151,6 +151,7 @@ jobs:
         run: npm pack --dry-run
 
       - name: npm publish (OIDC - no token secret involved; skip if the registry already has this version)
+        if: inputs.mode != 'dry-run'
         # prepublishOnly rides this automatically: npm test && npm run check
         # && npm run lint:docs && npm run lint:pins. A dirty or unproven tree
         # cannot pack.
@@ -179,6 +180,7 @@ jobs:
           retention-days: 1
 
   release:
+    if: inputs.mode != 'dry-run'
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -244,6 +246,7 @@ jobs:
   verify:
     needs: [publish, release]
     if: >-
+      inputs.mode != 'dry-run' &&
       always() &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))
