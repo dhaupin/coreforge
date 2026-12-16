@@ -6,6 +6,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the dry run completes - a proof is a step class, not a verb
+
+`mode: dry-run` got partway on a real tree and failed. Two classes of step must not run when nothing was published, and the renderer only knew one of them.
+
+A publish step names a publish verb (`npm publish`, `gh-action-pypi-publish`, `cargo publish`, `twine upload`), so the renderer finds it wherever it came from. A proof step asserts that a registry serves the bytes this build made, and its command belongs to the tree - a maturin wheel is proved by the tree's own script - so no verb can recognise it. On mycelium's lane three proof steps would have run against registries that received nothing: the pypi and crates proofs whenever the version was not already served (0.4.0's case) and the native one unconditionally.
+
+The fragment now declares the class: `x-proof: true` on the step. The renderer composes the same `inputs.mode != 'dry-run'` guard it composes for a publish step, and strips the marker, because an unknown step key is a workflow error.
+
+Two things had to change for that to be safe.
+
+Composition moved from the assembled lane to the fragment. A line scan over the assembled text cannot tell a step from an item of `strategy.matrix` or of a `with:` array, and a guard spliced into one of those is not a workflow - it is a parse error four hundred lines from the cause. A fragment is one job with one `steps:` list, so its items are unambiguous. The indent comes from the first item rather than from the `steps:` key, because YAML allows the list at the key's own indent as well as one deeper; a comment is never structural, and a sibling key after the last step ends the list.
+
+The composer parses what it composed. js-yaml runs on the result, and the fragment that produced bad YAML names itself and the offending line; the same check proves every step it meant to guard carries the guard and that no marker survived. The four earlier attempts at this composition each discovered their breakage in an unrelated test four hundred lines away.
+
+The hand-written guards left the six shipped fragments. A guard written twice is a guard that drifts, and the composer reproduces the shipped lane byte for byte from fragments that no longer carry it.
+
 ### Fixed: the tools the battery runs are declared, not installed mid-lane
 
 `npm run verify` could not pass on a fresh `npm ci`. Its `lint:packs` leg needs packstruct, and packstruct was not a devDependency - the lane installed it `--no-save` inside the step. So the only tree that could run the full ladder was one where someone had already installed the tool by hand, and the failure read as a red tree (`PACKSTRUCT_MISSING`) rather than a missing declaration.

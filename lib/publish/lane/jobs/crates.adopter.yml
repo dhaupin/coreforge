@@ -39,7 +39,7 @@
         id: auth
         uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
 
-      - if: inputs.mode != 'dry-run' && (steps.probe.outputs.skip != 'true')
+      - if: steps.probe.outputs.skip != 'true'
         name: publish
         run: cargo publish {{crates_package_flag}}
         env:
@@ -54,6 +54,7 @@
 
       - if: steps.probe.outputs.skip != 'true'
         name: prove the served bytes are the bytes this build made
+        x-proof: true
         env:
           VERIFY_RELEASE_ATTEMPTS: '40'
           VERIFY_RELEASE_DELAY_MS: '15000'

@@ -151,34 +151,124 @@ test('an empty qualifier is the plain connector, not a second distribution', () 
   assert.deepEqual(normalizePublishers('pypi:native,pypi'), ['npm', 'pypi:native', 'pypi'])
 })
 
-test('a dry-run dispatch cannot reach a publish command - in both flavors', () => {
+test('a dry-run dispatch cannot reach a publish or a proof - in both flavors', () => {
   const yaml = require('js-yaml')
   const { renderPublishLane } = require('../lib/publish/render.cjs')
   // Both flavors, always: a lane change that only reaches the shell is the
   // mistake this test exists to catch, and it caught itself once already.
+  //
+  // A proof step counts as an offender here. It is meaningless in a dry-run -
+  // it asserts a registry serves bytes nothing published - and it used to run
+  // unconditionally, which is what made a real dry-run fail partway with a
+  // green publish job above it.
+  const DRY = "inputs.mode != 'dry-run'"
   const runs = (cond) => {
-    if (!cond) return true
-    const js = String(cond)
+    if (cond === undefined || cond === null || cond === '') return true
+    const text = String(cond)
+    if (text.includes(DRY)) return false
+    // the verify job's condition reads `needs.`, which cannot be evaluated here;
+    // the guard in its text is what skips it, and that was checked above.
+    if (/needs\./.test(text)) return true
+    const js = text
       .replace(/\$\{\{|\}\}/g, '')
       .replace(/github\.event_name/g, 'event')
       .replace(/inputs\.mode/g, 'mode')
       .replace(/always\(\)/g, 'true')
     return new Function('event', 'mode', `return (${js})`)('workflow_dispatch', 'dry-run')
   }
-  const verbs = /npm publish|gh-action-pypi-publish|cargo publish/
+  const verbs = /npm publish|gh-action-pypi-publish|cargo publish|twine upload/
+  const proof = /verify-release\.cjs|coreforge verify-release/
   for (const flavor of ['shell', 'adopter']) {
-    const lane = yaml.load(renderPublishLane({ flavor, publishers: ['npm', 'pypi', 'crates'] }))
+    const lane = yaml.load(renderPublishLane({ flavor, publishers: ['npm', 'pypi', 'crates'], cratesPackage: 'mycelium-db' }))
     const offenders = []
     for (const [job, def] of Object.entries(lane.jobs || {})) {
+      if (!runs(def.if)) continue
       for (const step of def.steps || []) {
         const text = `${step.uses || ''}\n${step.run || ''}`
-        if (verbs.test(text) && runs(step.if)) offenders.push(`${job}: ${step.name || step.uses}`)
+        const kind = verbs.test(text) ? 'publish' : proof.test(text) ? 'proof' : null
+        if (kind && runs(step.if)) offenders.push(`${job}: ${step.name || step.uses} (${kind})`)
       }
     }
-    assert.deepEqual(offenders, [], `${flavor}: these steps would publish during a dry-run dispatch`)
+    assert.deepEqual(offenders, [], `${flavor}: these steps would run during a dry-run dispatch`)
     assert.ok(lane.on.workflow_dispatch.inputs.mode.options.includes('dry-run'), `${flavor}: the dispatch must offer dry-run`)
     assert.equal(runs(lane.jobs.release.if), false, `${flavor}: release must skip in a dry-run`)
   }
+})
+
+test('a proof step is declared by the fragment, not guessed by the renderer', () => {
+  // The renderer finds a publish step by verb. It cannot find a proof that way:
+  // the command belongs to the tree (a maturin wheel is proved by the tree's own
+  // script), so the fragment says `x-proof: true` and the renderer composes the
+  // guard. Both halves of the lane must say it - a marker in one flavor is the
+  // half-covered lane this repo keeps catching.
+  for (const id of ['pypi', 'crates']) {
+    for (const flavor of ['shell', 'adopter']) {
+      const text = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.${flavor}.yml`), 'utf8')
+      assert.match(text, /^\s*x-proof: true$/m, `${id}.${flavor}: the proof step must be marked x-proof`)
+    }
+  }
+  // npm's proof lives in the verify job, which is skipped at job level.
+  const npm = readFileSync(join(ROOT, 'lib/publish/lane/jobs/npm.shell.yml'), 'utf8')
+  assert.doesNotMatch(npm, /x-proof/, 'npm.shell: its proof is the verify job, not a marked step')
+})
+
+test('a marked proof step comes out guarded, and the marker never reaches the lane', () => {
+  const fs = require('fs')
+  const os = require('os')
+  const path = require('path')
+  const yaml = require('js-yaml')
+  const { renderPublishLane } = require('../lib/publish/render.cjs')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-proof-'))
+  fs.mkdirSync(path.join(root, 'lib/publish/lane/jobs'), { recursive: true })
+  // A tree's own distribution: its proof command is its own, so only the marker
+  // tells the renderer this step asserts what a registry serves.
+  fs.writeFileSync(
+    path.join(root, 'lib/publish/lane/jobs/pypi.native.adopter.yml'),
+    ['  publish:',
+     '    runs-on: ubuntu-latest',
+     '    steps:',
+     '      - name: prove the version is served',
+     '        x-proof: true',
+     '        run: curl -sf https://pypi.org/pypi/example/json',
+     ''].join('\n')
+  )
+  try {
+    const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], root })
+    const doc = yaml.load(text)
+    const step = Object.values(doc.jobs).flatMap((j) => j.steps || []).find((s) => /curl -sf/.test(s.run || ''))
+    assert.ok(step, 'the tree fragment must render')
+    assert.match(String(step.if), /inputs\.mode != 'dry-run'/, 'a marked proof step must carry the dry-run guard')
+    assert.doesNotMatch(text, /x-proof/, 'the marker is a renderer instruction - GitHub rejects an unknown step key')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the composer refuses what it cannot compose onto, by name', () => {
+  const { guardFragmentSteps } = require('../lib/publish/render.cjs')
+  // A marker with no step list would ride the lane as an unknown step key.
+  assert.throws(
+    () => guardFragmentSteps('  publish:\n    runs-on: ubuntu-latest\n        x-proof: true\n', 'nowhere.yml'),
+    /nowhere\.yml: x-proof is marked on a step this fragment does not declare/,
+  )
+  // A flow-style step cannot take a composed guard; the parse error names the
+  // fragment and the line rather than leaving a broken workflow behind.
+  assert.throws(
+    () => guardFragmentSteps(['  publish:', '    steps:', '      - {name: x, run: npm publish}', ''].join('\n'), 'flow.yml'),
+    /flow\.yml: the composed fragment does not parse as YAML[\s\S]*flow-style/,
+  )
+})
+
+test('the step list may sit at its key\'s own indent, and a sibling key is not a step', () => {
+  const { guardFragmentSteps } = require('../lib/publish/render.cjs')
+  // YAML allows `steps:` followed by `- name:` at the same column. Reading the
+  // indent from the key instead of from the first item skipped that list, and a
+  // skipped list is a publish step that never gets its guard.
+  const flat = ['  publish:', '    steps:', '    - name: x', '      run: npm publish', ''].join('\n')
+  assert.match(guardFragmentSteps(flat, 'flat.yml'), /^ {6}if: inputs\.mode != 'dry-run'$/m)
+  // A job key after the last step ends the list; it must not be read as a step.
+  const sibling = ['  publish:', '    steps:', '      - name: x', '        run: echo hi', '    timeout-minutes: 5', ''].join('\n')
+  assert.equal(guardFragmentSteps(sibling, 'sibling.yml'), sibling)
 })
 
 test('a tree-owned fragment cannot reach a publish command in a dry-run', () => {
