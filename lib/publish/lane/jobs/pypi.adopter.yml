@@ -58,6 +58,17 @@
           if-no-files-found: warn
           retention-days: 1
 
+      # The proof below runs the INSTALLED tool. `npx --no-install coreforge`
+      # with no devDependency on disk exits "canceled due to missing packages"
+      # - and it runs after the publish has already landed, so the cut ships
+      # and then reds. The install rides this job for that reason.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '22' }
+      - name: Install the tool the proof runs (hermetic when a lockfile ships)
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
+          else npm install --no-fund --no-audit; fi
+
       - if: steps.probe.outputs.skip != 'true'
         name: prove the served bytes are the bytes this build made
         x-proof: true

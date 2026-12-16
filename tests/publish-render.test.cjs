@@ -88,10 +88,21 @@ test('the adopter flavor renders all three publishers with the installed tool', 
 
 test('the adopter fragments are the shell fragments plus the installed tool', () => {
   const { readFileSync } = require('node:fs')
+  // The shell runs `node lib/` because the shell IS the tree. An adopter has no
+  // lib/, so it runs the installed package - and installs it in the same job:
+  // `npx --no-install` with nothing on disk exits "canceled due to missing
+  // packages" AFTER the publish landed, which ships a version and reds the cut.
+  const INSTALL = readFileSync(join(ROOT, 'lib/publish/lane/jobs/pypi.adopter.yml'), 'utf8').match(
+    / {6}# The proof below runs the INSTALLED tool[\s\S]*?npm install --no-fund --no-audit; fi\n\n/,
+  )[0]
   for (const id of ['pypi', 'crates']) {
     const shell = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.shell.yml`), 'utf8')
     const adopter = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.adopter.yml`), 'utf8')
-    assert.equal(adopter, shell.replaceAll('node lib/verify-release.cjs', 'npx --no-install coreforge verify-release'))
+    assert.ok(adopter.includes(INSTALL), `${id}: the adopter fragment carries the install verbatim`)
+    assert.equal(
+      adopter.replace(INSTALL, ''),
+      shell.replaceAll('node lib/verify-release.cjs', 'npx --no-install coreforge verify-release'),
+    )
   }
 })
 
@@ -436,4 +447,37 @@ test('the mode gate lands at the fragment\'s own indent', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('an environments map names the gate after the tree\'s own registration', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({
+      flavor: 'adopter',
+      publishers: ['npm', 'pypi', 'crates'],
+      environments: { crates: 'crates-io' },
+    }),
+  )
+  assert.equal(doc.jobs.publish.environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}")
+  assert.equal(doc.jobs['publish-crates'].environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'crates-io' }}")
+  assert.equal(doc.jobs['publish-pypi'].environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+})
+
+test('a job that runs the installed tool installs it first', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true }),
+  )
+  const ran = []
+  for (const [id, job] of Object.entries(doc.jobs)) {
+    const steps = job.steps || []
+    if (!steps.some((s) => /npx --no-install coreforge/.test(s.run || ''))) continue
+    ran.push(id)
+    assert.ok(
+      steps.some((s) => /npm (?:ci|install)\b/.test(s.run || '')),
+      `${id}: runs \`npx --no-install coreforge\` with no install in the job - the proof reds after the publish landed`,
+    )
+  }
+  // the shell has no native fragment, so pypi:native renders the pypi job
+  assert.deepEqual(ran.sort(), ['publish-crates', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
 })

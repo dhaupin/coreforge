@@ -50,6 +50,18 @@ Two refusals keep it honest. A wildcard, a negation, or a whole-tree entry is re
 
 Three tests. The live tree's own tarball passes with the derived list, which is the receipt the literal never had. The derivation and its two refusals are pinned directly. And a doctored tarball carrying a directory `files` never declared is still refused by name, which is what makes `auto` a derivation and not a blanket pass.
 
+### Fixed: the proof runs the installed tool, and the environment has to be named
+
+The cross-repo pass over mycelium's four-registry lane (`dhaupin/mycelium#122`) found three things a rendered lane could not say for itself. None is a render bug; each is a fact about the world outside the renderer that the lane had assumed.
+
+**An adopter's proof step had nothing to run.** The pypi and crates adopter fragments end with `npx --no-install coreforge verify-release`, and `--no-install` means what it says: with no devDependency on disk it exits `npx canceled due to missing packages and no YES option` (reproduced on a clean clone). The shell never noticed because it runs `node lib/verify-release.cjs` - the shell IS the tree - so the adopter fragments were the only ones that could fail this way, and they fail *after* the publish landed: the cut ships, then reds. Both fragments now carry `actions/setup-node` and the `npm ci`/`npm install` line the publish job already used, and `check-release-lane` refuses the shape: a job that runs the installed tool must install it.
+
+**The environment name belongs to the registry.** `release.environments: true` named every publisher's gate after its registry id, which is a guess about a value the tree cannot change: a trusted publisher is registered on the registry's side, under a name, and mycelium's crates.io registration is `crates-io`. A mismatch does not fail at the render - it fails the OIDC exchange on the first real cut. The knob takes a map now (`{ crates: 'crates-io' }`), the registry id is still the default, and `publish declare` reads and preserves the map: a bare `--environments` leaves a tree's own answer alone, and only `--no-environments` replaces it.
+
+**The adopter's release page carried only the tarball.** The shell's release job has attached every artifact since the multi-artifact shape landed (`mapfile -t ASSETS < <(find ...)`); the adopter template still uploaded `$(ls .../*.tgz)`. An npm-only site cannot tell the difference, which is how it survived: a multi-registry tree's release page silently hid the wheels, the sdist, and the crate. The adopter carries the shell's block verbatim, guard included.
+
+Receipts: `node lib/publish/render.cjs` rewrote the stamped lane, `templates/site` was untouched (the adopter lane renders npm-only), the two byte-for-byte render tests still hold, and the battery is 478 tests with 28 gates green. Two tests are new (the environment map, and "a job that runs the installed tool installs it first") and one changed: "the adopter fragments are the shell fragments plus the installed tool" strips the install block before comparing, because the adopter now needs one step the shell does not.
+
 ## [1.8.4] - 2026-12-05
 
 ### Fixed: the dry-run guard is the renderer's job
