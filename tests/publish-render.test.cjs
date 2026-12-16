@@ -380,3 +380,30 @@ test('a fragment that leaves an unknown token is refused, not shipped', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// A tree-owned fragment may indent its job body however it likes; the gate it
+// gets back has to sit at that indent, or the lane it renders is broken YAML
+// (mycelium's native fragment indents at six, the shell's at four).
+test('the mode gate lands at the fragment\'s own indent', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const yaml = require('js-yaml')
+  const dir = mkdtempSync(join(tmpdir(), 'lane-indent-'))
+  try {
+    mkdirSync(join(dir, 'lib/publish/lane/jobs'), { recursive: true })
+    writeFileSync(
+      join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'),
+      '  publish:\n      {{mode_name}}\n      needs: publish\n      runs-on: ubuntu-latest\n      steps:\n        - run: echo hi\n',
+    )
+    for (const environments of [false, true]) {
+      const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], environments, root: dir }))
+      const job = doc.jobs['publish-pypi-native']
+      assert.equal(job.needs, 'publish')
+      if (environments) assert.equal(job.environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+      else assert.equal(job.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+    }
+    assert.match(readFileSync(join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'), 'utf8'), /\{\{mode_name\}\}/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
