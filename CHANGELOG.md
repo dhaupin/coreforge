@@ -6,6 +6,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-05
+
+### Fixed: everything the first real cut of the lane found
+
+v1.8.0 was the first tag cut by the generated lane, and it earned its keep by failing in four places that only a real cut can reach.
+
+The release job looked for its assets with a `ship/*/*` glob, which was a guess about where `actions/download-artifact` puts files. It finds them with `find` now, and the emptiness check counts rather than testing a string that a failed glob leaves behind.
+
+A draft release is not a shipped release. Deleting and re-pushing a tag after the lane ran orphans the release, and GitHub re-attaches it as a draft; the lane's idempotent branch then said "already exists" forever, and the API hid the draft from a read-only token, so every later run reported the release missing. The release job publishes an existing draft, a freshly created release is asserted published, and the gh ladder names the draft instead of reporting a 404.
+
+The gh ladder also polls for the release object, the way the npm leg already polls for a version. And `mode=verify-only` derives the version from the tree, so a lane can be proved green without cutting a new tag.
+
+### Fixed: two declaration edges
+
+`pypi:` with nothing after the colon was accepted and written back as a second distribution, which would have rendered a job reading a distribution named `''`. It normalizes to `pypi`. And a qualified entry is validated by its connector (`pypi`), not by its whole string, so `pypi:native` is no longer refused as an unknown registry.
+
 ## [1.8.0] - 2026-12-05
 
 ### Changed: the release lane takes what mycelium's had, minus the weight

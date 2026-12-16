@@ -4,7 +4,7 @@ layout: default
 title: Announcing coreforge v1.6.0
 description: coreforge v1.6.0 makes a migration finishable - update names and can seed the site-owned seams it cannot write, a moved pin keeps its lock, and the shell and the tree read one warning budget.
 version: 1.6.0
-nav_order: 2
+nav_order: 3
 ---
 
 # Announcing coreforge v1.6.0

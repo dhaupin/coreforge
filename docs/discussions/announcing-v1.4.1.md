@@ -4,7 +4,7 @@ layout: default
 title: Announcing coreforge v1.4.1
 description: coreforge v1.4.1 fixes the five defects that only an installed consumer could see - create's theme, build's gates, the poststruct lookup, a fresh site's first build, and the form controls on a phone.
 version: 1.4.1
-nav_order: 2
+nav_order: 3
 ---
 
 # Announcing coreforge v1.4.1
