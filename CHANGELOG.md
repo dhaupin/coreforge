@@ -19,6 +19,14 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: create --publishes
+
+`coreforge create --publishes pypi,crates` writes both halves at once: the declaration into the new tree's `site.config.js`, and that tree's `publish.yml` rendered for the same set. A stamped project can no longer claim a registry its lane does not publish to - the failure this model exists to prevent, caught at birth instead of at the first tag.
+
+Two things the work taught. `npm` is always first, because the tag-equals-version gate lives in its job; a caller who lists it later gets it moved rather than an error, since the intent is unambiguous. And the rendered lane goes through the same `fill()` the rest of the template does - writing the raw render put `__NAME__` back into the stamped file, which the existing placeholder-residue check caught immediately. That check earned its keep.
+
+`tests/create-publishers.test.cjs` stamps three trees: one with pypi and crates, one without the flag, one asking for an uncurated registry. Each asserts what the tree got, and the first also asserts no placeholder survives.
+
 ### Added: the adopter lane, and the 0.x refusal as a declaration
 
 The stamped lane is generated now, not authored: `npm run template` writes `templates/adopter/.github/workflows/publish.yml` from the same renderer the shell uses, and `template:check` refuses drift. The adopter fragments for pypi and crates are the shell fragments with `npx --no-install coreforge verify-release` in place of the in-repo script, and a test pins that relationship rather than trusting two copies to stay in step.

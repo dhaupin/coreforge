@@ -21,6 +21,7 @@
 // site half travels by `create` (templates/site + templates/adopter). The
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
+import { applyPublishers, normalizePublishers } from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -87,7 +88,7 @@ create also selects the site-owned layers, and vendors a pack the site keeps:
 
 const [cmd, ...rest] = process.argv.slice(2)
 const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
-  '--theme', '--layout', '--profile',
+  '--theme', '--layout', '--profile', '--publishes',
   '--tagline', '--description', '--keywords', '--badge', '--version',
   '--docsHost', '--docsUrl', '--docsBaseurl', '--makerLabel', '--orgName',
   '--wordmarkAccent', '--wordmarkRest', '--root', '--template'])
@@ -243,6 +244,7 @@ function readAnswers(root) {
     else if (a === '--keywords') flags.keywords = rest[++i]
     else if (a === '--badge') flags.badge = rest[++i]
     else if (a === '--version') flags.version = rest[++i]
+    else if (a === '--publishes') flags.publishes = rest[++i]
     else if (a === '--docsHost') flags.docsHost = rest[++i]
     else if (a === '--docsUrl') flags.docsUrl = rest[++i]
     else if (a === '--docsBaseurl') flags.docsBaseurl = rest[++i]
@@ -410,6 +412,21 @@ function create(root) {
   // Placeholder residue: a token that survived the fill (the answer set missed
   // a form) would ship a broken site. Refuse at cause, named.
   const residue = []
+  if (site.publishers) {
+    let publishers
+    try {
+      publishers = normalizePublishers(site.publishers.join(','))
+    } catch (e) {
+      console.error(`create: FAIL (${e.message})`)
+      return 1
+    }
+    if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site))) {
+      console.error('create: FAIL (site.config.js has no release line to declare publishers in - the template moved)')
+      return 1
+    }
+    console.log(`create: publishing to ${publishers.join(', ')} (site.config.js + the lane)`)
+  }
+
   for (const rel of created) {
     if (isBinary(rel)) continue
     const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
