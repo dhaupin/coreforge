@@ -21,9 +21,15 @@ const TOKEN = /__[A-Z][A-Z0-9_]*__/
 
 const read = (...p) => fs.readFileSync(path.join(...p), 'utf8')
 
-test('the built-in pack still carries the placeholder, so the fill is load-bearing', async () => {
-  const { readThemePack } = await import('../lib/theme-pack.mjs')
-  assert.match(readThemePack(REPO, 'default'), TOKEN)
+test('the built-in pack still carries the placeholder, so the fill is load-bearing', () => {
+  // The TEMPLATE's pack is the built-in one a stamp ships; the dogfood's own
+  // pack is the site's vendored copy and carries the site's name (the two were
+  // one file until 1.7.1, so the dogfood shipped `__NAME__` in its header).
+  assert.match(read(REPO, 'templates', 'site', 'web', 'src', 'themes', 'default.css'), TOKEN)
+})
+
+test('the dogfood\'s own pack names the site, not the scaffold token', () => {
+  assert.match(read(REPO, 'web', 'src', 'themes', 'default.css'), /^\/\* coreforge shell theme/)
 })
 
 test('the dogfood\'s own generated surfaces carry no scaffold token', () => {

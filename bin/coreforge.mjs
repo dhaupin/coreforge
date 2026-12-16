@@ -422,7 +422,10 @@ function create(root) {
   // A docs-only site keeps exactly one file from web/: the apps-menu sheet the
   // docs include links. Everything else in web/ is the app surface it does not
   // ship.
-  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/') || rel === 'web/src/apps-menu.css')
+  // A docs-only site has no web build, but the shared pages are content, not a
+  // build surface: the docs half projects them, so they must land with the tree.
+  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/')
+    || rel === 'web/src/apps-menu.css' || rel.startsWith('web/src/shared/'))
   const created = []
   const skipped = []
   const stampFiles = {}
