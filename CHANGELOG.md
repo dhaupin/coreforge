@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a refusal is not a missing version, and the lane can be re-run
+
+The pypi probes read `curl -sf`'s exit status, which is non-zero for a 404 (this version is new) and for a 403/429/5xx (the index is declining to answer) alike - so a refusal published over a version that was already served. Both fragments read the status code now: 200 skip, 404 publish, anything else stops the job with the code. Same shape as the crates probe, and the same reason: crates.io refuses a client it does not recognise.
+
+A re-run of the combined lane now rewrites the release notes (`gh release edit`) instead of leaving the first render's notes in place. `release-notes` refuses an *empty* changelog section, not a wrong one, so before this the only way to correct published notes was a manual edit - the doc claimed the job "mints or updates" the release, and it only minted.
+
+`release.environments` can name a publisher's gate by its full id (`pypi:native`), falling back to the registry (`pypi`), so a tree whose native project is registered under its own environment can say so; the map parser also keeps a `:` in the key, which it silently dropped before.
+
+`coreforge publish declare --check` compares the lane on disk to the lane this renderer produces and names the first differing line. A hand-edited lane, or one rendered by an older coreforge, drifts silently otherwise - and the lane is what publishes.
+
 ### Fixed: a gate read the virtualenv, and a gate the battery could not run
 
 `coreforge check` failed in any tree with a virtualenv: the fiction-signature walk skipped `node_modules`, `_site`, `.git` and `dist`, and read everything else - so a third-party README inside `.venv/lib/python3.12/site-packages/` was judged as the site's own claim. mycelium's faiss README ("blazingly fast") red the whole battery for a tree that had done nothing wrong. One shared skip list now covers dependencies, caches and build outputs (`.venv`, `site-packages`, `target`, `__pycache__`, `vendor`, ...) and the three gates that walk the tree use it.

@@ -178,7 +178,11 @@ jobs:
         run: |
           TAG="$BLOCK_TAG"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+            # Re-minting is not the point (the assets are attached below), but
+            # the notes are GENERATED from the changelog: `release-notes`
+            # refuses an empty section, not a wrong one, so a re-run after a
+            # changelog fix is the only way to land corrected notes.
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create "$TAG" --verify-tag --title "${{ github.event.repository.name }} $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi

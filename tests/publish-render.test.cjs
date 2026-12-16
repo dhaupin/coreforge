@@ -514,3 +514,31 @@ test('the verify leg looks for the tarball npm actually packs', () => {
   assert.match(lane, /--asset "\$ASSET"/)
   assert.doesNotMatch(lane, /--asset "\$NAME-\$V\.tgz"/)
 })
+
+test('publish declare --check refuses a lane the renderer would not produce', () => {
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawnSync } = require('node:child_process')
+  const { renderPublishLane: render } = require('../lib/publish/render.cjs')
+  const root = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'coreforge-declare-check-'))
+  const laneFile = pathx.join(root, '.github', 'workflows', 'publish.yml')
+  const cli = pathx.join(__dirname, '..', 'bin', 'coreforge.mjs')
+  try {
+    fsx.mkdirSync(pathx.dirname(laneFile), { recursive: true })
+    fsx.writeFileSync(pathx.join(root, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }))
+    fsx.writeFileSync(pathx.join(root, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n")
+    fsx.writeFileSync(laneFile, render({ flavor: 'adopter', publishers: ['npm'] }))
+    const pass = spawnSync(process.execPath, [cli, 'publish', 'declare', '--check', root], { encoding: 'utf8' })
+    assert.equal(pass.status, 0, `${pass.stdout}${pass.stderr}`)
+    assert.match(pass.stdout, /PASS/)
+    // a hand edit is drift, and drift in the lane is what actually publishes
+    fsx.appendFileSync(laneFile, '\n# hand-edited\n')
+    const fail = spawnSync(process.execPath, [cli, 'publish', 'declare', '--check', root], { encoding: 'utf8' })
+    assert.equal(fail.status, 1, `${fail.stdout}${fail.stderr}`)
+    assert.match(fail.stderr, /first difference at line/)
+    assert.match(fail.stderr, /hand-edited/)
+  } finally {
+    fsx.rmSync(root, { recursive: true, force: true })
+  }
+})

@@ -49,6 +49,7 @@ ${downloadStep}      - run: |
           set -e
 ${pollBlock}          gh release upload "v$V" "$RUNNER_TEMP/ship/pkg-$V.tgz" --clobber
   verify:
+    needs: [publish, release]
     runs-on: ubuntu-latest
     steps:
       - run: |

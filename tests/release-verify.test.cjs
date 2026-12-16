@@ -331,3 +331,42 @@ test('--allow auto is not a blanket pass: a dir `files` never declared still fai
   assert.ok(!out.includes('(forbidden path prefix packs/)'), `the declared dir was not exempted:\n${out}`)
   fs.rmSync(toy, { recursive: true, force: true })
 })
+
+test('a refused registry read fails at once, not after the poll (crates.io 403)', async () => {
+  // crates.io refuses any User-Agent it will not accept. The ladder sent node's
+  // default, every attempt came back 403, the poll read that as propagation lag
+  // and after 60 attempts (six minutes) reported a SERVED version as missing.
+  //
+  // The child is spawned async on purpose: `spawnSync` blocks this process's
+  // event loop, so the in-process server below could never answer it.
+  const http = require('node:http')
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawn } = require('node:child_process')
+  const crate = pathx.join(osx.tmpdir(), `coreforge-verify-403-${process.pid}.crate`)
+  fsx.writeFileSync(crate, 'not really a crate')
+  let hits = 0
+  const server = http.createServer((req, res) => {
+    hits += 1
+    res.statusCode = 403
+    res.end('no')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    const child = spawn(process.execPath, [script, '--crates', crate, '--name', 'demo', '--version', '1.0.0'], {
+      cwd: root,
+      env: { ...process.env, VERIFY_RELEASE_CRATES: `http://127.0.0.1:${server.address().port}`, VERIFY_RELEASE_ATTEMPTS: '5', VERIFY_RELEASE_DELAY_MS: '10' },
+    })
+    let out = ''
+    child.stdout.on('data', (c) => { out += c })
+    child.stderr.on('data', (c) => { out += c })
+    const code = await new Promise((resolve) => child.on('close', resolve))
+    assert.equal(code, 1, out)
+    assert.match(out, /refusing this client/, 'a refusal must be named as a refusal')
+    assert.equal(hits, 1, `a refusal must not be retried (saw ${hits} request(s))`)
+  } finally {
+    server.close()
+    fsx.rmSync(crate, { force: true })
+  }
+})

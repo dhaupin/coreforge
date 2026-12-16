@@ -98,7 +98,33 @@ if (cmd === 'publish') {
   const dirIdx = rest.findIndex((a) => a !== 'publish' && a !== 'declare' && !a.startsWith('--') && rest[rest.indexOf(a) - 1] !== '--publishes')
   const target = resolvePath(rest[dirIdx] || '.')
   const flag = rest.indexOf('--publishes')
-  const { applyPublishers, normalizePublishers } = renderPublish
+  const { applyPublishers, normalizePublishers, laneFor } = renderPublish
+
+  // --check: the lane on disk must be the lane this tool renders from the tree's
+  // own config. A hand-edited lane, or one rendered by an older coreforge,
+  // drifts silently otherwise - and the lane is what actually publishes.
+  if (rest.includes('--check')) {
+    const want = laneFor(target)
+    if (want === null) {
+      console.error('publish declare --check: FAIL (site.config.js declares no publishers)')
+      process.exit(2)
+    }
+    const laneFile = join(target, '.github', 'workflows', 'publish.yml')
+    const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8') : ''
+    if (have === want) {
+      console.log(`publish declare --check: PASS (${target} lane is the lane this renderer produces)`)
+      process.exit(0)
+    }
+    const a = have.split('\n')
+    const b = want.split('\n')
+    const at = a.findIndex((line, i) => line !== b[i])
+    const lineNo = at === -1 ? Math.min(a.length, b.length) + 1 : at + 1
+    console.error(`publish declare --check: FAIL (${target} lane is not what this renderer produces; first difference at line ${lineNo})`)
+    console.error(`  on disk: ${JSON.stringify(a[at] ?? '<end of file>')}`)
+    console.error(`  rendered: ${JSON.stringify(b[at] ?? '<end of file>')}`)
+    console.error('  run `coreforge publish declare` to rewrite it (then `coreforge sync`)')
+    process.exit(1)
+  }
   let publishers
   try {
     if (flag === -1) {
