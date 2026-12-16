@@ -144,3 +144,9 @@ test('a workspace crate is selected by package, not guessed from the root', () =
   assert.match(text, /run: cargo publish -p mycelium-db/)
   assert.doesNotMatch(text, /run: cargo publish\n/)
 })
+
+test('an empty qualifier is the plain connector, not a second distribution', () => {
+  const { normalizePublishers } = require('../lib/publish/render.cjs')
+  assert.deepEqual(normalizePublishers('pypi:,crates'), ['npm', 'pypi', 'crates'])
+  assert.deepEqual(normalizePublishers('pypi:native,pypi'), ['npm', 'pypi:native', 'pypi'])
+})
