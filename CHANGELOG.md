@@ -12,6 +12,8 @@ The release page carried only the npm tarball on a four-registry cut, and the fi
 
 The verify leg asked for `$NAME-$V.tgz`. npm flattens the scope into the filename it packs (`@acme/widget` -> `acme-widget-1.2.3.tgz`) and the release attaches that basename, so the leg red on the first cut of every scoped package - the name the template itself tells adopters to use. It derives the flattened name.
 
+The verify leg packs the release commit and compares that set to the tarball the registry serves, so the two legs have to pack with the same npm - and they did not. The publish job installed the trusted-publishing floor (`npm@^11`) while the verify job used whatever setup-node's node 22 carries (npm 10). The pack set is npm-version sensitive: mycelium's tarball carries a nested `integrations/vant/README.md` under npm 10 and 11 and loses it under npm 12, so a verify leg on a different major reds a cut that landed. Both lanes install the floor in the verify job now.
+
 The adopter lane's header stopped contradicting its own body. It said the tag trigger was off until you uncomment it, when `release.tagTrigger` renders it; that the file was yours to edit, when a tree that declares publishers re-renders it from the fragments and a hand edit is lost; and it named one adopter's environment gate where the `release.environments` knob now belongs.
 
 ### Fixed: the dry run completes - a proof is a step class, not a verb
