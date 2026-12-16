@@ -19,6 +19,16 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: pypi and crates publish jobs, each proving its own bytes
+
+The lane can now publish to all three registries. `lib/publish/lane/jobs/pypi.shell.yml` builds with `python -m build`, publishes through `pypa/gh-action-pypi-publish` on OIDC, and then runs the `--pypi` verify leg on the served files. `crates.shell.yml` runs `cargo package`, mints a token with `rust-lang/crates-io-auth-action`, publishes, and runs the `--crates` leg on the `.crate` it built. Both actions are SHA-pinned, and both jobs are idempotent: they ask the registry whether the version is already served and skip rather than fail a re-run.
+
+The proof sits inside the publishing job, not only in the verify stage. A lane that can push to PyPI without checking what PyPI serves would break the law the registry states, and a separate job that can be skipped is not a law.
+
+Two rules fell out of writing them. `npm` must be declared first, because the 0.x refusal and the tag-equals-version gate live in its job - the renderer refuses any other order by name. And the release job now downloads every artifact and attaches all of them instead of one hard-coded tarball, so it does not care how many publishers ran; an empty ship directory is refused rather than released.
+
+The pypi and crates legs also poll now, on the same knobs the npm ladder uses: every one of these registries serves a version before the API that answers for it catches up, and calling that first miss a failure would red a cut that landed.
+
 ### Added: the lane is rendered from the declaration, and the shell dogfoods it
 
 `lib/publish/render.cjs` composes `publish.yml` from the publisher set a tree declares, and `sync` writes it - the lane is a generated surface like the theme files, with `sync --check` refusing drift. The shell dogfoods it: `release: { publishers: ['npm'] }` in its own `site.config.js` renders its own lane, and `sync` said `up to date` on the first run because the template was split out of that file. The template carries what is the same for every tree (the docblock, the gate, the release and verify stages); a connector carries the job that differs. The first publisher keeps the historical job name `publish`, because `release` and `verify` need it by name and renaming it would churn every adopter's lane for nothing.

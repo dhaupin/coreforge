@@ -40,3 +40,30 @@ test('the rendered lane parses as YAML', () => {
   const doc = yaml.load(renderPublishLane({ flavor: 'shell', publishers: ['npm'] }))
   assert.deepEqual(Object.keys(doc.jobs), ['publish', 'release', 'verify'])
 })
+
+test('a three-registry render carries one job per publisher', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'shell', publishers: ['npm', 'pypi', 'crates'] }))
+  assert.deepEqual(Object.keys(doc.jobs), ['publish', 'publish-pypi', 'publish-crates', 'release', 'verify'])
+  assert.equal(doc.jobs['publish-pypi'].needs, 'publish')
+  assert.equal(doc.jobs['publish-crates'].needs, 'publish')
+})
+
+test('every publisher job proves its own bytes in its own job', () => {
+  const text = renderPublishLane({ flavor: 'shell', publishers: ['npm', 'pypi', 'crates'] })
+  assert.match(text, /--pypi dist --name/)
+  assert.match(text, /--crates "target\/package\//)
+})
+
+test('npm must be declared first - the gate lives in its job', () => {
+  assert.throws(
+    () => renderPublishLane({ flavor: 'shell', publishers: ['pypi', 'npm'] }),
+    /npm must be declared first/,
+  )
+})
+
+test('the release job attaches every artifact, not one hard-coded tarball', () => {
+  const text = renderPublishLane({ flavor: 'shell', publishers: ['npm', 'pypi'] })
+  assert.match(text, /ship\/\*\/\*/)
+  assert.doesNotMatch(text, /TARBALL="\$\(ls/)
+})
