@@ -1187,6 +1187,12 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
   distribution whose metadata is broken before anything is uploaded. Both are
   receipts from mycelium's lane (the multi-registry prototype).
 
+### Fixed: a declared key lands in the config, whatever the line already ends with
+
+`publish declare --tag-trigger` on a tree whose `release:` line ended `, }` wrote `, , tagTrigger: true }` and the tree stopped parsing - the one failure a config editor cannot make. `release.cratesPackage` had carried the same flaw since it landed.
+
+The append is one helper now, and it replaces the line's closing `}` instead of inserting before it, so a trailing comma, no space before the brace, or no trailing comma all land the key exactly once. Three shapes are pinned by a test that parses the result, because the file it writes is JavaScript.
+
 ### Added: the shipped audit arms the prose pack
 
 `check-shipped` now arms poststruct's `prose` pack (no emoji, AI cliches, caps shout, straight double quotes, filler words) whenever the resolved poststruct ships it, so the pin bump to 1.4.0 is the only switch left. The pack is armed from a throwaway config directory with an absolute audit target, because poststruct reads its config from the cwd and a gate must not write the repo root. The tree audits clean today: five baked pages, zero FAILs, with the core rules (dashes, lorem, whitespace, leaked markup) as before.

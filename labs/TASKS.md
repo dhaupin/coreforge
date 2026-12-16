@@ -933,3 +933,15 @@ Dispatched `mode=dry-run` on mycelium `feat/multi-registry-lane` (run 4981100425
   already-served version prove nothing) and `twine check dist/*` runs before the
   upload. Both landed in `pypi.{adopter,shell}.yml`; the dogfood's own lane is
   npm-only, so `sync` reported it unchanged and the byte-for-byte tests still hold.
+- `publish declare` could corrupt the config it edits: a `release:` line ending
+  `, }` became `, , tagTrigger: true }` and the tree stopped parsing.
+  `cratesPackage` had carried the same flaw. Both append through one helper that
+  replaces the line's closing brace, so a trailing comma, a tight `}`, or no
+  comma all land the key once; three shapes are pinned by a test that parses the
+  written file. Found while proving the knobs on a scratch tree, not by a report.
+- The consumer proof: mycelium re-rendered its lane with this build
+  (`dhaupin/mycelium#122`), `publish declare` reproduces it byte for byte on a
+  second run, and its `coreforge check` is green. Its release tests asserted the
+  hand-edited gate, so they were rewritten to the rendered contract: the tag must
+  equal the packaged version (a branch dispatch passes), each publisher job
+  proves its own registry, and the verify leg is the two-step ladder.

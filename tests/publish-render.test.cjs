@@ -113,6 +113,36 @@ test('a lane written without a fill carries no template token', () => {
   }
 })
 
+test('a declared key lands in the config whatever the line already ends with', () => {
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const { applyPublishers } = require('../lib/publish/render.cjs')
+  const lines = [
+    "  release: { publishers: ['npm'] },",
+    "  release: { publishers: ['npm'], },",
+    "  release: { publishers: ['npm']},",
+  ]
+  for (const line of lines) {
+    const dir = mkdtempSync(join(tmpdir(), 'coreforge-append-'))
+    try {
+      writeFileSync(join(dir, 'site.config.js'), `module.exports = {\n${line}\n}\n`)
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      applyPublishers(dir, ['npm', 'crates'], null, null, 'pkg-crate', { tagTrigger: true, environments: true })
+      const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+      assert.doesNotMatch(cfg, /,\s*,/, `double comma after ${JSON.stringify(line)}`)
+      const release = new Function(cfg.replace('module.exports =', 'return'))().release
+      assert.deepEqual(release, {
+        publishers: ['npm', 'crates'],
+        cratesPackage: 'pkg-crate',
+        tagTrigger: true,
+        environments: true,
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+})
+
 test('a qualified entry names its own job and fills its distribution', () => {
   const yaml = require('js-yaml')
   const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'] })
