@@ -63,3 +63,38 @@ test('the gate still bites a planted fiction line', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// The claim is assembled at runtime so this file - which the gate scans - does
+// not itself carry the signature it tests for.
+const CLAIM = 'blaz' + 'ingly fast index.'
+
+test('a virtualenv is not the site prose: a third-party README is not scanned', () => {
+  // mycelium's .venv carried a faiss README with a superlative performance
+  // claim and the gate failed the whole battery for it. A dependency's copy is
+  // not this site's claim, so the walk skips what it did not author.
+  const dir = tmp()
+  try {
+    fs.mkdirSync(path.join(dir, '.venv/lib/python3.12/site-packages/faiss'), { recursive: true })
+    fs.writeFileSync(path.join(dir, '.venv/lib/python3.12/site-packages/faiss/README.md'), `The ${CLAIM}\n`)
+    fs.writeFileSync(path.join(dir, 'site.config.js'), 'export default { name: "x" }\n')
+    const r = run(dir)
+    assert.equal(r.code, 0, r.out)
+    assert.match(r.out, /FICTION SIGNATURES: PASS/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the same claim in the site own docs still refuses', () => {
+  const dir = tmp()
+  try {
+    fs.mkdirSync(path.join(dir, 'docs'), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'docs', 'claim.md'), `The ${CLAIM}\n`)
+    fs.writeFileSync(path.join(dir, 'site.config.js'), 'export default { name: "x" }\n')
+    const r = run(dir)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /claim\.md:1/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

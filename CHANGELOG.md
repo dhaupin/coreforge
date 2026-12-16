@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a gate read the virtualenv, and a gate the battery could not run
+
+`coreforge check` failed in any tree with a virtualenv: the fiction-signature walk skipped `node_modules`, `_site`, `.git` and `dist`, and read everything else - so a third-party README inside `.venv/lib/python3.12/site-packages/` was judged as the site's own claim. mycelium's faiss README ("blazingly fast") red the whole battery for a tree that had done nothing wrong. One shared skip list now covers dependencies, caches and build outputs (`.venv`, `site-packages`, `target`, `__pycache__`, `vendor`, ...) and the three gates that walk the tree use it.
+
+The Liquid-filters leg was worse: `coreforge check` passes `--root <tree>` to every gate, and that gate read only `argv[2]` - so the battery ran it against a directory literally named `--root`, found nothing, and exited 0. The tree's Liquid was never scanned by `check` at all, and the silence hid it. It takes `--root` (scanning `<root>/docs`), keeps the positional for its own battery, and says SKIP when there is no `docs/` instead of passing in silence.
+
 ### Fixed: crates.io refused the client, and a version census that read two files of five
 
 `verify-release --crates` polled for six minutes and then reported that a version which WAS served was missing. crates.io refuses any request whose `User-Agent` it will not accept, node's default is one it refuses, and the poll read the 403 as propagation lag. Every registry read names the client now (`coreforge-verify/<version>`), and a 401 or 403 fails at once with the refusal in the message - a refusal is not a lag, and retrying it reports the wrong cause. The crates job's probe had the same defect in the other direction: `curl -sf` treats a 403 as "not served", so a re-cut would have published over a served version. It reads the status code and names the refusal.

@@ -981,3 +981,11 @@ mycelium#124 merged (`ca35b809`). Then the parts of the lane that have never exe
 - **Found while testing:** `mycelium-db 0.3.0` IS served on crates.io (HTTP 200 with a real UA), so the crate bootstrap that the earlier log called pending has happened.
 - **Verified end to end for the first time:** `verify-release --gh --tag v0.3.0 --asset mycelium-db-0.3.0.tgz` passes all three legs (release object targets the tag commit, GH source tarball == `git archive` of it, attached tarball sha512 == registry integrity) - that is the exact command the merged lane's verify job runs.
 - Receipts: coreforge 486 tests / 0 fail (was 482; +4 census), 31 gates 0 fails, `lint:docs` green, both lanes re-synced.
+
+### The fourth pass, continued: the gates themselves
+
+Reported by mycelium's lane work, then found one of my own while reproducing it.
+
+- **A gate read the virtualenv.** The fiction walk skipped `node_modules`/`_site`/`.git`/`dist` only, so mycelium's `.venv/.../faiss/README.md` ("blazingly fast") red the battery. One shared `lib/skip-dirs.cjs` (dependencies, caches, build outputs) now feeds the fiction, prestruct-pins and jekyll-filters walks. Two tests: a venv copy is not scanned; the same claim in the site's own docs still refuses.
+- **A gate `check` could not run.** `coreforge check` passes `--root <tree>` to every gate; `check-jekyll-filters.cjs` read `argv[2]` only, resolved a directory named `--root`, `existsSync` failed and it exited 0 - so the Liquid leg of the battery was vacuous in every tree, and `lint:docs` was the only thing actually scanning. It takes `--root` now (scanning `<root>/docs`), keeps the positional for its own tests, and prints SKIP when there is no `docs/`.
+- Receipts: coreforge 490 tests / 0 fail (+4), `check` 31 gates 0 fails, `lint:docs` 6 PASS / 0 FAIL.
