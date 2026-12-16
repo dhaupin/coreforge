@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-05
+
 ### Changed: the release lane takes what mycelium's had, minus the weight
 
 mycelium publishes to four registries (pypi, native wheels, npm, crates.io) and its `release.yml` had things the shell's npm lane did not. Two came across, in both copies of the lane:

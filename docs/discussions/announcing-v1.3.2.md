@@ -4,7 +4,7 @@ layout: default
 title: Announcing coreforge v1.3.2
 description: coreforge v1.3.2 spends poststruct's --max-warnings budget, so the shipped-tree gate holds the rendered text at zero warnings instead of reporting them forever.
 version: 1.3.2
-nav_order: 1
+nav_order: 2
 ---
 
 # Announcing coreforge v1.3.2
