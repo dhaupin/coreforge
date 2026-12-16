@@ -945,3 +945,14 @@ Dispatched `mode=dry-run` on mycelium `feat/multi-registry-lane` (run 4981100425
   hand-edited gate, so they were rewritten to the rendered contract: the tag must
   equal the packaged version (a branch dispatch passes), each publisher job
   proves its own registry, and the verify leg is the two-step ladder.
+
+## 2026-12-16 - the mycelium cross-repo pass (the lane knobs, second round)
+
+The "will it work" audit over `dhaupin/mycelium#122` - mycelium's rendered four-registry lane - and the three things it could not say for itself:
+
+- **An adopter's proof step had nothing to run.** `npx --no-install coreforge` exits 1 on a clean clone (`npx canceled due to missing packages and no YES option`), and the pypi/crates proofs run *after* their publish, so a cut would ship and then red. The shell is immune: it runs `node lib/`, because the shell IS the tree. Both adopter fragments now install the tool in the job, and `check-release-lane` refuses a job that runs the installed tool without installing it.
+- **`release.environments` takes a map.** mycelium's crates.io trusted publisher is registered for `crates-io`; the knob emitted `crates`, which fails the OIDC exchange on the first cut. `{ crates: 'crates-io' }` renders the registered name, the registry id stays the default, and `publish declare` reads and preserves the map (a bare `--environments` leaves it alone; only `--no-environments` replaces it).
+- **The adopter release job attached only the npm tarball** while the shell attached every artifact. The adopter carries the shell's `mapfile` block now, so a multi-registry release page carries the wheels, the sdist, and the crate instead of hiding them.
+- Receipt: `publish declare` on a pristine clone of `lane/dry-run-proof-fix` produced an **empty diff** before these changes, and reproduces the new lane byte for byte after them. Battery 478 tests / 28 gates, `template:check`, `lint:docs`, `lint:pins`, `check-action-pins` green.
+- **Not ours, worth knowing:** the npm verify leg compares the served tarball to `npm pack` of the checkout, and the pack set is npm-version sensitive - npm 10 and 11 include `integrations/vant/README.md`, npm 12 omits it. The lane pins `npm@^11` in the publish job and uses setup-node's bundled npm elsewhere, so the two agree today; a verify-only re-run under npm 12 against a tarball packed by 11 would red on that one file.
+- **Still open:** `#240` is NOT merged (state OPEN at `0d106d0a`; neither `main` nor `staging` carries the knobs), and `package.json` is already 1.8.4 in both, so these knobs ship in **1.8.5**, not 1.8.4. mycelium's `coreforge` pin stays at 1.8.1 until that cut.
