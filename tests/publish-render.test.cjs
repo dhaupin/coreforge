@@ -481,3 +481,36 @@ test('a job that runs the installed tool installs it first', () => {
   // the shell has no native fragment, so pypi:native renders the pypi job
   assert.deepEqual(ran.sort(), ['publish-crates', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
 })
+
+test('the release waits for every publisher that uploads an artifact', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], tagTrigger: true }),
+  )
+  const uploaders = Object.entries(doc.jobs)
+    .filter(([, job]) => (job.steps || []).some((s) => /^actions\/upload-artifact@/.test(s.uses || '')))
+    .map(([id]) => id)
+  // `needs: publish` alone cut the release as soon as npm finished, while the
+  // wheels and the crate were still building - the release page then attached
+  // only what had been uploaded by then, which is not what the cut shipped.
+  assert.deepEqual(uploaders.sort(), ['publish', 'publish-crates', 'publish-pypi', 'publish-pypi-native'])
+  assert.deepEqual([].concat(doc.jobs.release.needs).sort(), uploaders.sort())
+  // verify judges the release, so it waits for it (and transitively for them)
+  assert.deepEqual([].concat(doc.jobs.verify.needs).sort(), ['publish', 'release'])
+})
+
+test('an npm-only lane still waits on the one job it has', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }))
+  assert.deepEqual(doc.jobs.release.needs, ['publish'])
+})
+
+test('the verify leg looks for the tarball npm actually packs', () => {
+  const lane = renderPublishLane({ flavor: 'adopter', publishers: ['npm'] })
+  // @acme/widget packs as acme-widget-1.2.3.tgz, and the release attaches that
+  // basename - a verify leg that asks for "$NAME-$V.tgz" reds on the first cut
+  // of every scoped package, which is the name the template tells adopters to use.
+  assert.match(lane, /ASSET="\$\{NAME#@\}"/)
+  assert.match(lane, /--asset "\$ASSET"/)
+  assert.doesNotMatch(lane, /--asset "\$NAME-\$V\.tgz"/)
+})

@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the release waits for every publisher, and a scope keeps its tarball
+
+The release page carried only the npm tarball on a four-registry cut, and the first fix for that was half a fix. `release` declared `needs: publish`, so it started the moment npm finished and attached whatever had been uploaded by then - the tarball, and sometimes the crate - while the native wheels were still building on four operating systems. Those wheels reached their registries and never reached the release. The renderer waits for every publisher job it composes now (`needs: [publish, publish-pypi, publish-pypi-native, publish-crates]`), and `check-release-lane` refuses a lane whose release does not wait for every job that uploads an artifact, naming the ones it left out.
+
+The verify leg asked for `$NAME-$V.tgz`. npm flattens the scope into the filename it packs (`@acme/widget` -> `acme-widget-1.2.3.tgz`) and the release attaches that basename, so the leg red on the first cut of every scoped package - the name the template itself tells adopters to use. It derives the flattened name.
+
+The adopter lane's header stopped contradicting its own body. It said the tag trigger was off until you uncomment it, when `release.tagTrigger` renders it; that the file was yours to edit, when a tree that declares publishers re-renders it from the fragments and a hand edit is lost; and it named one adopter's environment gate where the `release.environments` knob now belongs.
+
 ### Fixed: the dry run completes - a proof is a step class, not a verb
 
 `mode: dry-run` got partway on a real tree and failed. Two classes of step must not run when nothing was published, and the renderer only knew one of them.

@@ -18,7 +18,7 @@ const GATE = join(REPO_ROOT, 'lib', 'gates', 'check-release-lane.cjs')
 const UPLOAD = 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4'
 const DOWNLOAD = 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4'
 
-function lane({ poll = false, upload = true, download = true, gh = true, tags = false } = {}) {
+function lane({ poll = false, upload = true, download = true, gh = true, tags = false, needs = 'publish' } = {}) {
   const pollBlock = poll
     ? `          for i in $(seq 1 60); do
             if npm pack pkg@1 --pack-destination "$RUNNER_TEMP" > /dev/null 2>&1; then break; fi
@@ -42,6 +42,7 @@ ${uploadStep}      - run: |
           npm publish --provenance
           mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
   release:
+    needs: ${needs}
     runs-on: ubuntu-latest
     steps:
 ${downloadStep}      - run: |
@@ -83,6 +84,12 @@ test('a release job that polls the registry fails by name', () => {
   const res = runGate(both(lane({ poll: true })))
   assert.equal(res.status, 1)
   assert.match(res.stderr, /must not poll the registry/)
+})
+
+test('a release that does not wait for every uploader fails by name', () => {
+  const res = runGate(both(lane({ needs: '[]' })))
+  assert.equal(res.status, 1)
+  assert.match(res.stderr, /release must wait for every job that uploads an artifact \(not in needs: publish\)/)
 })
 
 test('a publish job with no uploaded artifact fails by name', () => {

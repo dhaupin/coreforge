@@ -182,7 +182,10 @@ jobs:
 
   release:
     if: inputs.mode != 'dry-run'
-    needs: publish
+    # Every publisher, not just npm: the job that publishes is the job that
+    # uploads its artifact, and this job attaches whatever has been uploaded by
+    # the time it runs (an npm-only lane renders `[publish]`).
+    needs: [publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
