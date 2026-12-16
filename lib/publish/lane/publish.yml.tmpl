@@ -190,5 +190,5 @@ jobs:
           # The family defaults still refuse source maps, .env*, and node_modules.
           # --exports only when the package declares an exports map (this
           # shell has none; a library adopter does).
-          node lib/verify-release.cjs --npm --version "$V" --allow auto
+          node lib/verify-release.cjs --npm --version "$V" --allow auto{{bin_probe_flag}}
           node lib/verify-release.cjs --gh --tag "v$V" --asset "coreforge-$V.tgz"

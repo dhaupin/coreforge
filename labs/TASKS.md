@@ -1016,3 +1016,12 @@ A heavy pass over mycelium (npm + PyPI + native wheels + crates), run from a bra
 - **The bin `--version` contract** was enforced and undocumented: mycelium's served 0.3.0 answers `unknown option: --version`, so the ladder refused it. `--no-bin-probe` is the named opt-out; docs/release-lanes.md states the contract.
 - **A release knob typo was read as its default** (`publishers: 'npm'` -> "no publishers", `tagTrigger: 'yes'` -> false) or threw a stack trace (unknown registry). All refused by name now.
 - Proved on the way: `create` stamps a tree passing 36 gates; the npm ladder's set comparison went green once `integrations/vant/README.md` joined `files` (served 0.3.0 had it, the pack did not); version-census catches a one-surface bump by naming all five; `update --check` reports the two lane conflicts and the `devDependencies.coreforge=1.8.4` merge without writing.
+
+### The eighth pass: create and update must agree
+
+Stamped a tree from `create`, installed `web/`, built it (`7/7 pages rendered`), audited the dist (`check-head` PASS 8 pages, `check-shipped` PASS via poststruct), and ran `update --check` on it - which said `updated: site.config.js` on a tree seconds old.
+
+- **`update` blanked three config values `create` had just written**: `profile`, `theme.pack`, `layout.kit` were missing from `siteFromConfig`'s fill map, and `fill` reads a missing key as `''`. The config read `profile: ''`, `kit: ''`, `pack: ''` after one update; nothing failed, because the gates default an empty value. Fixed, with a test that a fresh stamp is already up to date.
+- **`--no-bin-probe` was unreachable for adopters**: the lane is generated and `publish declare --check` refuses a hand edit, so the flag needs a knob. `release.binProbe: false` renders it. Adding the knob exposed that `laneFor` and `applyPublishers` are two readers of the same line - the first learned it, the second did not, and `declare` wrote a lane `--check` refused.
+- **The crates ladder works live**: `verify-release --crates <file> --name mycelium-db --version 0.3.0` PASSed against the served 0.3.0 `.crate` digest, and one appended byte reddened it with both digests named.
+- **The stale PRs are resolved**: #231 and #230 rebased onto staging, gated (521 tests, 31 gates, template 74 files, `lint:docs` 6 PASS), merged as `38a0788e` and `f98362d6`; #232 closed as already landed (`15b301ff` carries the same packstruct devDependency).
