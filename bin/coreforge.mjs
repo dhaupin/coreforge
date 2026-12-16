@@ -125,6 +125,8 @@ if (cmd === 'publish') {
     process.exit(1)
   }
   console.log(`publish declare: ${target} publishes to ${publishers.join(', ')} (config + lane)`)
+    // declare writes the root config and the lane, not the derived surfaces.
+    console.log('publish declare: run `coreforge sync` to derive the surfaces from the new config')
   process.exit(0)
 }
 

@@ -247,3 +247,17 @@ The boundary the family keeps: edge validation only - bounded input, data-only, 
 ## The two lanes
 
 `publish.yml` publishes to the registries; `release.yml` mirrors what it shipped and can be re-run on its own without evoking the publish chain. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).
+
+## The stamp receipt is a version surface
+
+`.coreforge/stamp.json` records the version this tree last adopted, and the prepublish gate refuses a cut where it disagrees with `package.json`. A version bump therefore moves it too:
+
+```
+npm version <x.y.z> --no-git-tag-version   # package.json + lock
+# then web/package.json and its lock, the README status line, the CHANGELOG heading
+coreforge update --adopt                   # .coreforge/stamp.json
+npm run template                           # the stamped template copies the surfaces
+npm run check                              # STAMP RECEIPT must pass before you tag
+```
+
+The 1.8.1 cut was refused here after the tag was pushed, which cost a tag move. A tag that never published is not a moved release, but the gate was right: a tree whose own record disagrees with its package.json is not ready to ship.

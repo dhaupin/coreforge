@@ -150,3 +150,30 @@ test('an empty qualifier is the plain connector, not a second distribution', () 
   assert.deepEqual(normalizePublishers('pypi:,crates'), ['npm', 'pypi', 'crates'])
   assert.deepEqual(normalizePublishers('pypi:native,pypi'), ['npm', 'pypi:native', 'pypi'])
 })
+
+test('a dry-run dispatch cannot reach a publish command', () => {
+  const yaml = require('js-yaml')
+  const { renderPublishLane } = require('../lib/publish/render.cjs')
+  const lane = yaml.load(renderPublishLane({ flavor: 'shell', publishers: ['npm', 'pypi', 'crates'] }))
+  // Evaluate a composed step condition as GitHub would for a dry-run dispatch.
+  const runs = (cond) => {
+    if (!cond) return true
+    const js = String(cond)
+      .replace(/\$\{\{|\}\}/g, '')
+      .replace(/github\.event_name/g, 'event')
+      .replace(/inputs\.mode/g, 'mode')
+      .replace(/always\(\)/g, 'true')
+    return new Function('event', 'mode', `return (${js})`)('workflow_dispatch', 'dry-run')
+  }
+  const verbs = /npm publish|gh-action-pypi-publish|cargo publish/
+  const offenders = []
+  for (const [job, def] of Object.entries(lane.jobs || {})) {
+    for (const step of def.steps || []) {
+      const text = `${step.uses || ''}\n${step.run || ''}`
+      if (verbs.test(text) && runs(step.if)) offenders.push(`${job}: ${step.name || step.uses}`)
+    }
+  }
+  assert.deepEqual(offenders, [], 'these steps would publish during a dry-run dispatch')
+  assert.ok(lane.on.workflow_dispatch.inputs.mode.options.includes('dry-run'), 'the dispatch must offer dry-run')
+  assert.equal(runs(lane.jobs.release.if), false, 'release must skip in a dry-run')
+})
