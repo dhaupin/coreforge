@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: what the probes demand, and what a knob typo does
+
+A heavy pass over mycelium (npm + PyPI + native wheels + crates) found four ways the tool could answer a question nobody asked:
+
+- `check-action-pins --root .` scanned the tree's own directory instead of `.github/workflows`, found no YAML, and reported `PASS (0 ref(s) across 0 workflow(s))` on a tree with 67 real refs. The flag was filtered out as a flag and `.` taken as the workflows dir. `--root <dir>` is now the family's flag, and a scan that finds nothing is a **FAIL** - absence of evidence is not evidence.
+- `verify-release --pypi --name mycelium-db` made `--name` the dist directory and answered "`--pypi: --name does not exist`". Every value-taking flag now refuses a flag as its value (`--pypi expects a value, got --name`).
+- the bin probe demands `--version` from any package with a `bin`, and that contract was documented nowhere and had no opt-out. mycelium's published 0.3.0 CLI answers `mycelium-db: unknown option: --version`, so the ladder refused it - correctly, and with no way to say "this CLI has no version output". `--no-bin-probe` is that way, the SKIP is named, and the refusal names the contract and the opt-out. `docs/release-lanes.md` states all three probe contracts.
+- `publish declare --check` on a tree with a typo'd release knob either threw a raw stack trace (`rubygems: no connector in lib/publish`) or silently read the typo as the default: `publishers: 'npm'` (a string) read as "no publishers", `tagTrigger: 'yes'` read as false. Each knob is refused by name now, the unknown-registry message lists the known set, and the CLI reports the refusal as a FAIL.
+
 ### Fixed: the seam between a pin bump and the lane it renders
 
 `doctor` now says it out loud: if the publish lane on disk is not the lane this coreforge renders, it prints `LANE: ...` next to the `UPDATE:` line. Nothing else in the battery compares the two, so a pin bump used to leave a lane rendered by the old tool with no signal at all - the lane is what publishes, and it was the one shipped surface with no owner check.

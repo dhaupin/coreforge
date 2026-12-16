@@ -194,3 +194,34 @@ test('every run block in every lane is valid bash', () => {
   }
   assert.deepEqual(failures, [], `run blocks that are not valid bash:\n${failures.join('\n')}`)
 })
+
+test('a release knob typo is refused by name, never read as its default', () => {
+  // `laneFor` reads the release line with regexes, so a value of the wrong
+  // shape used to fall through to the default: `publishers: 'npm'` read as
+  // "no publishers", `tagTrigger: 'yes'` read as false, and an unknown
+  // registry threw a raw stack trace out of `publish declare --check`.
+  const { laneFor } = require('../lib/publish/render.cjs')
+  const CLI = path.join(REPO, 'bin', 'coreforge.mjs')
+  const tree = (line) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-knob-'))
+    fs.writeFileSync(path.join(dir, 'site.config.js'), `export default {\n  release: ${line},\n}\n`)
+    return dir
+  }
+  const cases = [
+    ["{ publishers: 'npm' }", /release\.publishers must be an array literal - got 'npm'/],
+    ["{ publishers: ['npm','rubygems'] }", /rubygems: no connector in lib\/publish \(known: npm, pypi, crates\)/],
+    ["{ publishers: ['npm'], tagTrigger: 'yes' }", /release\.tagTrigger must be true or false - got 'yes'/],
+    ["{ publishers: ['npm'], refuseZero: 'no' }", /release\.refuseZero must be true or false - got 'no'/],
+    ["{ publishers: ['npm'], environments: 'prod' }", /release\.environments must be true, false, or a \{ registry: 'name' \} map - got 'prod'/],
+  ]
+  for (const [line, re] of cases) {
+    const dir = tree(line)
+    assert.throws(() => laneFor(dir), re, `${line} was not refused by name`)
+    // And the CLI reports it as a FAIL, not as a stack trace.
+    const r = spawnSync('node', [CLI, 'publish', 'declare', '--check', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 2, `${line}: ${r.stdout}${r.stderr}`)
+    assert.match(r.stderr, /publish declare --check: FAIL \(/, `${line}: ${r.stderr}`)
+    assert.ok(!/at normalizePublishers|at laneFor/.test(r.stderr), `${line} printed a stack trace:\n${r.stderr}`)
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

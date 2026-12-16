@@ -104,7 +104,16 @@ if (cmd === 'publish') {
   // own config. A hand-edited lane, or one rendered by an older coreforge,
   // drifts silently otherwise - and the lane is what actually publishes.
   if (rest.includes('--check')) {
-    const want = laneFor(target)
+    // `laneFor` refuses a config it cannot read honestly (an unknown registry,
+    // a string where an array belongs). That refusal is the answer, not a
+    // stack trace: name it and stop.
+    let want
+    try {
+      want = laneFor(target)
+    } catch (e) {
+      console.error(`publish declare --check: FAIL (${e.message})`)
+      process.exit(2)
+    }
     if (want === null) {
       console.error('publish declare --check: FAIL (site.config.js declares no publishers)')
       process.exit(2)

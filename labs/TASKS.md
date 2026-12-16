@@ -1006,3 +1006,13 @@ Each earlier finding was found one at a time. This pass states the properties an
 - **`verify-release` names the tree it packed** on a set mismatch. Found by hand-running the npm ladder against mycelium 0.3.0: `extra: ["integrations/vant/README.md"]` was a packaging-rule difference between the 0.3.0 tree and today's, not a registry problem, and the old message said "of the release commit".
 - **`bash -n` over every `run:` block of every lane** (16 lanes, 24 blocks in mycelium's alone) - the fragment layer had no syntax check at all.
 - Cross-tree edges proved: `create` stamps a tree that passes 26 gates and whose lane is exactly what the renderer produces; a declared publisher with the lane deleted fails both `publish declare --check` and `check-release-lane` by name; `publish declare` is idempotent on mycelium (no diff); `release-notes` extracts 0.3.0 and refuses 9.9.9.
+
+### The seventh pass: what the probes demand
+
+A heavy pass over mycelium (npm + PyPI + native wheels + crates), run from a branch cut on the staging that carries #240.
+
+- **`check-action-pins --root .` was a vacuous PASS**: the flag was filtered out as a flag, `.` became the workflows dir, and the scan reported `PASS (0 ref(s) across 0 workflow(s))` on mycelium's 67 refs. `--root` is a real flag now and an empty scan is a FAIL.
+- **`verify-release --pypi --name x` misparsed** (`--name` as the dist dir). Value flags refuse flag values.
+- **The bin `--version` contract** was enforced and undocumented: mycelium's served 0.3.0 answers `unknown option: --version`, so the ladder refused it. `--no-bin-probe` is the named opt-out; docs/release-lanes.md states the contract.
+- **A release knob typo was read as its default** (`publishers: 'npm'` -> "no publishers", `tagTrigger: 'yes'` -> false) or threw a stack trace (unknown registry). All refused by name now.
+- Proved on the way: `create` stamps a tree passing 36 gates; the npm ladder's set comparison went green once `integrations/vant/README.md` joined `files` (served 0.3.0 had it, the pack did not); version-census catches a one-surface bump by naming all five; `update --check` reports the two lane conflicts and the `devDependencies.coreforge=1.8.4` merge without writing.
