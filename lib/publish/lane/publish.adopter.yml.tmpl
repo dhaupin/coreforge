@@ -153,9 +153,9 @@ jobs:
         with: { node-version: '22' }
       # The --npm ladder compares the served tarball to a fresh `npm pack` of the
       # release commit, so both legs must pack with the SAME npm: the pack set is
-      # npm-version sensitive (npm 10 and 11 carry a nested
-      # integrations/vant/README.md that npm 12 omits), and a mismatch reds a cut
-      # that landed. Same floor the publish job installs, same reason.
+      # npm-version sensitive (a nested README that one major includes and the
+      # next omits is enough), and a mismatch reds a cut that landed. Same floor
+      # the publish job installs, same reason.
       - name: npm floor - the packer the publish job used
         run: npm install -g npm@^11
       - run: npm install --no-audit --no-fund
