@@ -318,3 +318,25 @@ test('doctor names a publish lane this coreforge would not render', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('create and update agree: a fresh stamp is already up to date', () => {
+  // They did not. `update` re-renders site.config.js from the template, and the
+  // fill map carried no profile / theme.pack / layout.kit, so the first update
+  // of a fresh stamp blanked all three (fill treats a missing key as ''), and
+  // `update --check` on a tree seconds old said "updated: site.config.js".
+  const dir = tmp('coreforge-agree-')
+  stamp(dir, 'agreeforge')
+  const check = cli(['update', '--check', dir])
+  assert.equal(check.status, 0, check.stdout + check.stderr)
+  assert.match(check.stdout, /up to date/, check.stdout)
+
+  const wrote = cli(['update', dir])
+  assert.equal(wrote.status, 0, wrote.stdout + wrote.stderr)
+  const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+  assert.match(cfg, /^ {2}profile: 'landing',$/m)
+  assert.match(cfg, /^ {4}kit: 'default',$/m)
+  assert.match(cfg, /^ {4}pack: 'default',$/m)
+  const again = cli(['update', '--check', dir])
+  assert.match(again.stdout, /up to date/, again.stdout)
+  rmSync(dir, { recursive: true, force: true })
+})
