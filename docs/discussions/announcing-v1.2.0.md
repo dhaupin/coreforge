@@ -1,10 +1,12 @@
 ---
+nav_order: 9
 permalink: discussions/announcing-v1.2.0/
 layout: default
 title: Announcing coreforge v1.2.0
 description: coreforge v1.2.0 - the shell-contracts release. The theme is a pack, the pages are a route table, the engine runs in the build lifecycle, and a stamped site no longer ships the family.
 version: 1.2.0
 ---
+nav_order: 9
 
 # Announcing coreforge v1.2.0
 

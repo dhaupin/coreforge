@@ -1,10 +1,12 @@
 ---
+nav_order: 9
 permalink: discussions/announcing-v1.1.8/
 layout: default
 title: Announcing coreforge v1.1.8
 description: coreforge v1.1.8 - the content-site patch. Update creates a missing docs tree, and a site's full SEO route list is honored.
 version: 1.1.8
 ---
+nav_order: 9
 
 # Announcing coreforge v1.1.8
 

@@ -1,10 +1,12 @@
 ---
+nav_order: 9
 permalink: discussions/announcing-v1.1.1/
 layout: default
 title: Announcing coreforge v1.1.1
 description: coreforge v1.1.1 - the whitebox tarball. The package drops the dogfood site and ships only the shell, the templates, and the tool.
 version: 1.1.1
 ---
+nav_order: 9
 
 # Announcing coreforge v1.1.1
 

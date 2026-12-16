@@ -1,10 +1,12 @@
 ---
+nav_order: 9
 permalink: discussions/announcing-v1.1.0/
 layout: default
 title: Announcing coreforge v1.1.0
 description: coreforge v1.1.0 - the family-prep cut. The shell ships the 20-app family suite, the consistent footer, a docs-only mode, and the update receipt.
 version: 1.1.0
 ---
+nav_order: 9
 
 # Announcing coreforge v1.1.0
 

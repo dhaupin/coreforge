@@ -1,10 +1,12 @@
 ---
+nav_order: 9
 permalink: discussions/announcing-v1.1.7/
 layout: default
 title: Announcing coreforge v1.1.7
 description: coreforge v1.1.7 - the content-site extension. Six site-owned hooks let a content site add routes, nav, layout, SEO, page styles, and head markup without forking the shell.
 version: 1.1.7
 ---
+nav_order: 9
 
 # Announcing coreforge v1.1.7
 

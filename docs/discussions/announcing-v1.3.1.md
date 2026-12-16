@@ -1,10 +1,12 @@
 ---
+nav_order: 9
 permalink: discussions/announcing-v1.3.1/
 layout: default
 title: Announcing coreforge v1.3.1
 description: coreforge v1.3.1 points the shipped-tree gate at the text a reader sees. The prose pack arms, and the dogfood found the gate's own defect first.
 version: 1.3.1
 ---
+nav_order: 9
 
 # Announcing coreforge v1.3.1
 

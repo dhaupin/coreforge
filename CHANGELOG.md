@@ -6,6 +6,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-05
+
+### Added: `mode: dry-run`
+
+A third dispatch mode. Every declared publisher runs its gates, installs, builds, and package checks; every publish step is skipped; `release` and `verify` skip. `verify-only` judges what is already served, `dry-run` judges what would be.
+
+The probe's skip guard is inverted under the mode, so a dry-run of an already-released version still builds - the normal case, and the whole reason to run one. Job names carry the mode, so a dry-run artifact is never mistaken for a publish artifact.
+
+Every publish step's guard is composed into the condition it already carried (`inputs.mode != 'dry-run' && <existing>`), never a second `if:` key: a duplicate key makes the whole lane unparseable.
+
+Proved on a dispatch: the npm job ran green, release and verify skipped.
+
+### Fixed: the docs and the runbook
+
+`docs/release-lanes.md` and `docs/connectors.md` describe the third mode and the composed-guard rule. `DEPLOY.md` names `.coreforge/stamp.json` as a version surface with the bump sequence - the 1.8.1 cut was refused there after the tag was pushed. And `publish declare` says that it writes the config and the lane but not the derived surfaces, which is how a tree's `web/src/site.config.js` drifts until `sync-check` catches it.
+
 ## [1.8.1] - 2026-12-05
 
 ### Fixed: everything the first real cut of the lane found
