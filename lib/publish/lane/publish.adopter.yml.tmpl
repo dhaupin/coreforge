@@ -55,11 +55,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'publish = registry cut | verify-only = re-run the trust ladder against what is already served'
+        description: 'publish = registry cut | dry-run = build and check every declared registry, publish nothing | verify-only = re-run the trust ladder against what is already served'
         required: false
         default: 'publish'
         type: choice
-        options: ['publish', 'verify-only']
+        options: ['publish', 'dry-run', 'verify-only']
 
 permissions:
   contents: read
@@ -67,6 +67,7 @@ permissions:
 jobs:
 {{publish_jobs}}
   release:
+    if: inputs.mode != 'dry-run'
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -121,6 +122,7 @@ jobs:
   verify:
     needs: [publish, release]
     if: >-
+      inputs.mode != 'dry-run' &&
       always() &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))

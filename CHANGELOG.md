@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.8.3] - 2026-12-05
+
+### Fixed: the adopter lane missed the third mode
+
+1.8.2 added `mode: dry-run` to the shell's lane template only. The adopter template - the one every family tree renders - still offered two modes, so the first dispatch against a real tree was refused with `Provided value 'dry-run' for input 'mode' not in the list of allowed values`.
+
+The guard test rendered the shell flavor, so it was green on the half that worked and silent on the half that did not. Both templates now carry the mode, and the test renders **both flavors**: a lane change that reaches only the shell fails the battery.
+
+The same shape of mistake as a floating Action ref: a guard that covers one surface reads as coverage and is not.
+
 ## [1.8.2] - 2026-12-05
 
 ### Added: `mode: dry-run`
