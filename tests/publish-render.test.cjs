@@ -180,3 +180,30 @@ test('a dry-run dispatch cannot reach a publish command - in both flavors', () =
     assert.equal(runs(lane.jobs.release.if), false, `${flavor}: release must skip in a dry-run`)
   }
 })
+
+test('a tree-owned fragment cannot reach a publish command in a dry-run', () => {
+  const fs = require('fs')
+  const os = require('os')
+  const path = require('path')
+  const yaml = require('js-yaml')
+  const { renderPublishLane } = require('../lib/publish/render.cjs')
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lane-tree-'))
+  fs.mkdirSync(path.join(root, 'lib/publish/lane/jobs'), { recursive: true })
+  // A tree writes its own fragment and forgets the mode guard - the exact shape
+  // that reached pypa/gh-action-pypi-publish on four OSes of a dry-run matrix.
+  fs.writeFileSync(
+    path.join(root, 'lib/publish/lane/jobs/pypi.native.adopter.yml'),
+    ['  publish:',
+     '    runs-on: ubuntu-latest',
+     '    steps:',
+     '      - name: publish the wheels',
+     '        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086',
+     ''].join('\n')
+  )
+  const lane = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'], root }))
+  const step = Object.values(lane.jobs).flatMap((j) => j.steps || [])
+    .find((s) => /gh-action-pypi-publish/.test(s.uses || ''))
+  assert.ok(step, 'the tree fragment must render')
+  assert.match(String(step.if), /inputs\.mode != 'dry-run'/, 'the renderer must guard a step the tree forgot')
+  fs.rmSync(root, { recursive: true, force: true })
+})

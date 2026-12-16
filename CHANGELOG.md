@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-05
+
+### Fixed: the dry-run guard is the renderer's job
+
+A dry-run dispatch on a real tree reached `pypa/gh-action-pypi-publish` on four OSes of the native matrix. The shell's publish steps were guarded; the tree-owned fragment was not, and no test could see it - the guard was hand-written per fragment, so a tree that writes its own got nothing and nothing said so.
+
+The renderer composes the guard now. Any step whose `uses` or `run` names a publish verb gets `inputs.mode != 'dry-run'`, wherever the fragment came from, composed into the condition it already carries rather than added beside it. A tree-owned fragment is covered by construction.
+
+Two tests prove it: the dry-run check renders **both flavors**, and a new one renders a synthetic tree fragment with an unguarded publish step and asserts the renderer guards it. The second is the one that would have caught the failure.
+
+Hand-written guards in the shipped fragments are now redundant. They stay for one release because they document the intent, and because removing them and the renderer's coverage in the same commit would leave nothing to compare against.
+
 ## [1.8.3] - 2026-12-05
 
 ### Fixed: the adopter lane missed the third mode
