@@ -221,8 +221,8 @@ jobs:
           # pack reds instead of shipping.
           # One subdirectory per artifact name (tarball, dist, crate), so the
           # glob is what makes this publisher-count agnostic.
-          ASSETS=("$RUNNER_TEMP"/ship/*/*)
-          [ -e "${ASSETS[0]}" ] || { echo "release: no artifact was published - refusing an empty release"; exit 1; }
+          mapfile -t ASSETS < <(find "$RUNNER_TEMP/ship" -type f)
+          [ "${#ASSETS[@]}" -gt 0 ] || { echo "release: no artifact was published - refusing an empty release"; exit 1; }
           gh release upload "$BLOCK_TAG" "${ASSETS[@]}" --clobber
 
   # The verify leg judges what the registry and GitHub actually serve, so it
