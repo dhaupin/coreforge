@@ -9,7 +9,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
 const {
-  mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync, appendFileSync,
+  mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync, appendFileSync,
 } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
@@ -292,3 +292,29 @@ test('the dogfood package never depends on itself', () => {
   assert.equal(pkg.devDependencies?.coreforge, undefined)
 })
 
+
+test('doctor names a publish lane this coreforge would not render', () => {
+  const dir = tmp('coreforge-doctor-lane-')
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }, null, 2))
+    writeFileSync(
+      join(dir, 'site.config.js'),
+      "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n",
+    )
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+    const { renderPublishLane } = require('../lib/publish/render.cjs')
+    writeFileSync(
+      join(dir, '.github', 'workflows', 'publish.yml'),
+      renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }),
+    )
+
+    const current = cli(['doctor', dir])
+    assert.doesNotMatch(current.stdout, /LANE:/, current.stdout)
+
+    appendFileSync(join(dir, '.github', 'workflows', 'publish.yml'), '\n# hand edit\n')
+    const stale = cli(['doctor', dir])
+    assert.match(stale.stdout, /LANE: the publish lane is not the lane this coreforge renders/, stale.stdout)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

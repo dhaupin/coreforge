@@ -88,10 +88,21 @@ test('the adopter flavor renders all three publishers with the installed tool', 
 
 test('the adopter fragments are the shell fragments plus the installed tool', () => {
   const { readFileSync } = require('node:fs')
+  // The shell runs `node lib/` because the shell IS the tree. An adopter has no
+  // lib/, so it runs the installed package - and installs it in the same job:
+  // `npx --no-install` with nothing on disk exits "canceled due to missing
+  // packages" AFTER the publish landed, which ships a version and reds the cut.
+  const INSTALL = readFileSync(join(ROOT, 'lib/publish/lane/jobs/pypi.adopter.yml'), 'utf8').match(
+    / {6}# The proof below runs the INSTALLED tool[\s\S]*?npm install --no-fund --no-audit; fi\n\n/,
+  )[0]
   for (const id of ['pypi', 'crates']) {
     const shell = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.shell.yml`), 'utf8')
     const adopter = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.adopter.yml`), 'utf8')
-    assert.equal(adopter, shell.replaceAll('node lib/verify-release.cjs', 'npx --no-install coreforge verify-release'))
+    assert.ok(adopter.includes(INSTALL), `${id}: the adopter fragment carries the install verbatim`)
+    assert.equal(
+      adopter.replace(INSTALL, ''),
+      shell.replaceAll('node lib/verify-release.cjs', 'npx --no-install coreforge verify-release'),
+    )
   }
 })
 
@@ -110,6 +121,36 @@ test('a lane written without a fill carries no template token', () => {
     assert.doesNotMatch(lane, /__[A-Z_]{3,}__/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a declared key lands in the config whatever the line already ends with', () => {
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const { applyPublishers } = require('../lib/publish/render.cjs')
+  const lines = [
+    "  release: { publishers: ['npm'] },",
+    "  release: { publishers: ['npm'], },",
+    "  release: { publishers: ['npm']},",
+  ]
+  for (const line of lines) {
+    const dir = mkdtempSync(join(tmpdir(), 'coreforge-append-'))
+    try {
+      writeFileSync(join(dir, 'site.config.js'), `module.exports = {\n${line}\n}\n`)
+      mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+      applyPublishers(dir, ['npm', 'crates'], null, null, 'pkg-crate', { tagTrigger: true, environments: true })
+      const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+      assert.doesNotMatch(cfg, /,\s*,/, `double comma after ${JSON.stringify(line)}`)
+      const release = new Function(cfg.replace('module.exports =', 'return'))().release
+      assert.deepEqual(release, {
+        publishers: ['npm', 'crates'],
+        cratesPackage: 'pkg-crate',
+        tagTrigger: true,
+        environments: true,
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }
 })
 
@@ -303,4 +344,201 @@ test('a tree-owned fragment cannot reach a publish command in a dry-run', () => 
   assert.ok(step, 'the tree fragment must render')
   assert.match(String(step.if), /inputs\.mode != 'dry-run'/, 'the renderer must guard a step the tree forgot')
   fs.rmSync(root, { recursive: true, force: true })
+})
+
+// A stamped site is private: no tag fires it and nothing serializes it. A real
+// release lane is the opposite on both counts, and mycelium's hand-edited lane
+// was the proof - it had a tag trigger and a concurrency group the renderer
+// could not produce, so every declare threw them away.
+test('a stamped lane carries no tag trigger and no concurrency group', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }))
+  assert.deepEqual(Object.keys(doc.on), ['workflow_dispatch'])
+  assert.equal(doc.concurrency, undefined)
+})
+
+test('tagTrigger arms the lane on a version tag and serializes per ref', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'], tagTrigger: true }))
+  assert.deepEqual(doc.on.push, { tags: ['v*'] })
+  assert.deepEqual(doc.concurrency, { group: 'publish-${{ github.ref }}', 'cancel-in-progress': false })
+  assert.ok(doc.on.workflow_dispatch, 'the manual dispatch stays available')
+})
+
+test('environments binds every publisher job to its gate, dry-run included', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true }),
+  )
+  const gates = Object.entries(doc.jobs)
+    .filter(([id]) => id.startsWith('publish'))
+    .map(([id, job]) => [id, job.environment && job.environment.name, job.name])
+  assert.deepEqual(gates, [
+    ['publish', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}", undefined],
+    ['publish-pypi', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}", undefined],
+    ['publish-pypi-native', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}", undefined],
+    ['publish-crates', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'crates' }}", undefined],
+  ])
+  // the release and verify jobs publish nothing, so no environment gates them
+  assert.equal(doc.jobs.release.environment, undefined)
+  assert.equal(doc.jobs.verify.environment, undefined)
+})
+
+test('a dry run still reaches no publish in an environment-gated lane', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'crates'], environments: true, tagTrigger: true }),
+  )
+  const DRY = "inputs.mode != 'dry-run'"
+  const verbs = /npm publish|gh-action-pypi-publish|cargo publish|crates-io-auth-action/
+  const proofs = /verify-release|prove the version is served|prove the served bytes/
+  for (const [id, job] of Object.entries(doc.jobs)) {
+    // a job whose own guard names the dry run is read as one that cannot run in it
+    const jobRuns = !String(job.if || '').includes(DRY)
+    for (const step of job.steps || []) {
+      const text = `${step.uses || ''}\n${step.run || ''}`
+      if (!verbs.test(text) && !proofs.test(text)) continue
+      assert.ok(!jobRuns || String(step.if || '').includes(DRY), `${id}: ${step.name || step.uses} reaches a publish in a dry run`)
+    }
+  }
+})
+
+test('a fragment that leaves an unknown token is refused, not shipped', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const dir = mkdtempSync(join(tmpdir(), 'lane-token-'))
+  try {
+    mkdirSync(join(dir, 'lib/publish/lane/jobs'), { recursive: true })
+    writeFileSync(
+      join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'),
+      '  publish:\n    name: native\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo {{mystery}}\n',
+    )
+    assert.throws(
+      () => renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], root: dir }),
+      /\{\{mystery\}\}: the rendered lane still carries a template token/,
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A tree-owned fragment may indent its job body however it likes; the gate it
+// gets back has to sit at that indent, or the lane it renders is broken YAML
+// (mycelium's native fragment indents at six, the shell's at four).
+test('the mode gate lands at the fragment\'s own indent', () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const yaml = require('js-yaml')
+  const dir = mkdtempSync(join(tmpdir(), 'lane-indent-'))
+  try {
+    mkdirSync(join(dir, 'lib/publish/lane/jobs'), { recursive: true })
+    writeFileSync(
+      join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'),
+      '  publish:\n      {{mode_name}}\n      needs: publish\n      runs-on: ubuntu-latest\n      steps:\n        - run: echo hi\n',
+    )
+    for (const environments of [false, true]) {
+      const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], environments, root: dir }))
+      const job = doc.jobs['publish-pypi-native']
+      assert.equal(job.needs, 'publish')
+      if (environments) assert.equal(job.environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+      else assert.equal(job.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+    }
+    assert.match(readFileSync(join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'), 'utf8'), /\{\{mode_name\}\}/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('an environments map names the gate after the tree\'s own registration', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({
+      flavor: 'adopter',
+      publishers: ['npm', 'pypi', 'crates'],
+      environments: { crates: 'crates-io' },
+    }),
+  )
+  assert.equal(doc.jobs.publish.environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}")
+  assert.equal(doc.jobs['publish-crates'].environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'crates-io' }}")
+  assert.equal(doc.jobs['publish-pypi'].environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+})
+
+test('a job that runs the installed tool installs it first', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true }),
+  )
+  const ran = []
+  for (const [id, job] of Object.entries(doc.jobs)) {
+    const steps = job.steps || []
+    if (!steps.some((s) => /npx --no-install coreforge/.test(s.run || ''))) continue
+    ran.push(id)
+    assert.ok(
+      steps.some((s) => /npm (?:ci|install)\b/.test(s.run || '')),
+      `${id}: runs \`npx --no-install coreforge\` with no install in the job - the proof reds after the publish landed`,
+    )
+  }
+  // the shell has no native fragment, so pypi:native renders the pypi job
+  assert.deepEqual(ran.sort(), ['publish-crates', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
+})
+
+test('the release waits for every publisher that uploads an artifact', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], tagTrigger: true }),
+  )
+  const uploaders = Object.entries(doc.jobs)
+    .filter(([, job]) => (job.steps || []).some((s) => /^actions\/upload-artifact@/.test(s.uses || '')))
+    .map(([id]) => id)
+  // `needs: publish` alone cut the release as soon as npm finished, while the
+  // wheels and the crate were still building - the release page then attached
+  // only what had been uploaded by then, which is not what the cut shipped.
+  assert.deepEqual(uploaders.sort(), ['publish', 'publish-crates', 'publish-pypi', 'publish-pypi-native'])
+  assert.deepEqual([].concat(doc.jobs.release.needs).sort(), uploaders.sort())
+  // verify judges the release, so it waits for it (and transitively for them)
+  assert.deepEqual([].concat(doc.jobs.verify.needs).sort(), ['publish', 'release'])
+})
+
+test('an npm-only lane still waits on the one job it has', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }))
+  assert.deepEqual(doc.jobs.release.needs, ['publish'])
+})
+
+test('the verify leg looks for the tarball npm actually packs', () => {
+  const lane = renderPublishLane({ flavor: 'adopter', publishers: ['npm'] })
+  // @acme/widget packs as acme-widget-1.2.3.tgz, and the release attaches that
+  // basename - a verify leg that asks for "$NAME-$V.tgz" reds on the first cut
+  // of every scoped package, which is the name the template tells adopters to use.
+  assert.match(lane, /ASSET="\$\{NAME#@\}"/)
+  assert.match(lane, /--asset "\$ASSET"/)
+  assert.doesNotMatch(lane, /--asset "\$NAME-\$V\.tgz"/)
+})
+
+test('publish declare --check refuses a lane the renderer would not produce', () => {
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawnSync } = require('node:child_process')
+  const { renderPublishLane: render } = require('../lib/publish/render.cjs')
+  const root = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'coreforge-declare-check-'))
+  const laneFile = pathx.join(root, '.github', 'workflows', 'publish.yml')
+  const cli = pathx.join(__dirname, '..', 'bin', 'coreforge.mjs')
+  try {
+    fsx.mkdirSync(pathx.dirname(laneFile), { recursive: true })
+    fsx.writeFileSync(pathx.join(root, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }))
+    fsx.writeFileSync(pathx.join(root, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n")
+    fsx.writeFileSync(laneFile, render({ flavor: 'adopter', publishers: ['npm'] }))
+    const pass = spawnSync(process.execPath, [cli, 'publish', 'declare', '--check', root], { encoding: 'utf8' })
+    assert.equal(pass.status, 0, `${pass.stdout}${pass.stderr}`)
+    assert.match(pass.stdout, /PASS/)
+    // a hand edit is drift, and drift in the lane is what actually publishes
+    fsx.appendFileSync(laneFile, '\n# hand-edited\n')
+    const fail = spawnSync(process.execPath, [cli, 'publish', 'declare', '--check', root], { encoding: 'utf8' })
+    assert.equal(fail.status, 1, `${fail.stdout}${fail.stderr}`)
+    assert.match(fail.stderr, /first difference at line/)
+    assert.match(fail.stderr, /hand-edited/)
+  } finally {
+    fsx.rmSync(root, { recursive: true, force: true })
+  }
 })

@@ -189,6 +189,17 @@ test('release-notes reads Keep-a-Changelog sections and refuses an absent versio
     const r = spawnSync('node', [notes, pkg.version], { cwd: root, encoding: 'utf8' })
     assert.equal(r.status, 0, `release-notes refused the current version: ${r.stderr}`)
     assert.ok(r.stdout.trim().length > 0, 'release-notes produced an empty section')
+
+    // A flag read as a version blames the changelog for the caller's mistake.
+    const flag = spawnSync('node', [notes, '--version', pkg.version], { cwd: root, encoding: 'utf8' })
+    assert.equal(flag.status, 2, flag.stdout + flag.stderr)
+    assert.match(flag.stderr, /unknown flag --version - usage: release-notes \[version\] \[--root <dir>\]/)
+
+    // `--root` is the family's flag, and the version stays positional in
+    // either order.
+    const rooted = spawnSync('node', [notes, '--root', root, pkg.version], { cwd: os.tmpdir(), encoding: 'utf8' })
+    assert.equal(rooted.status, 0, rooted.stderr)
+    assert.ok(rooted.stdout.trim().length > 0, 'release-notes --root produced an empty section')
   }
 });
 
@@ -330,4 +341,66 @@ test('--allow auto is not a blanket pass: a dir `files` never declared still fai
   assert.ok(out.includes('models/smuggled.bin (forbidden path prefix models/)'), `the refusal does not name the undeclared dir:\n${out}`)
   assert.ok(!out.includes('(forbidden path prefix packs/)'), `the declared dir was not exempted:\n${out}`)
   fs.rmSync(toy, { recursive: true, force: true })
+})
+
+test('a refused registry read fails at once, not after the poll (crates.io 403)', async () => {
+  // crates.io refuses any User-Agent it will not accept. The ladder sent node's
+  // default, every attempt came back 403, the poll read that as propagation lag
+  // and after 60 attempts (six minutes) reported a SERVED version as missing.
+  //
+  // The child is spawned async on purpose: `spawnSync` blocks this process's
+  // event loop, so the in-process server below could never answer it.
+  const http = require('node:http')
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawn } = require('node:child_process')
+  const crate = pathx.join(osx.tmpdir(), `coreforge-verify-403-${process.pid}.crate`)
+  fsx.writeFileSync(crate, 'not really a crate')
+  let hits = 0
+  const server = http.createServer((req, res) => {
+    hits += 1
+    res.statusCode = 403
+    res.end('no')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    const child = spawn(process.execPath, [script, '--crates', crate, '--name', 'demo', '--version', '1.0.0'], {
+      cwd: root,
+      env: { ...process.env, VERIFY_RELEASE_CRATES: `http://127.0.0.1:${server.address().port}`, VERIFY_RELEASE_ATTEMPTS: '5', VERIFY_RELEASE_DELAY_MS: '10' },
+    })
+    let out = ''
+    child.stdout.on('data', (c) => { out += c })
+    child.stderr.on('data', (c) => { out += c })
+    const code = await new Promise((resolve) => child.on('close', resolve))
+    assert.equal(code, 1, out)
+    assert.match(out, /refusing this client/, 'a refusal must be named as a refusal')
+    assert.equal(hits, 1, `a refusal must not be retried (saw ${hits} request(s))`)
+  } finally {
+    server.close()
+    fsx.rmSync(crate, { force: true })
+  }
+})
+
+test('a served set that drifts from the tree names the tree it packed', () => {
+  // The lane runs at the tag, so the pack IS the release commit. A hand-run on
+  // a tree that has moved (or a tree whose packaging rules changed since the
+  // cut) is a different tree, and the refusal must say so instead of blaming
+  // "the release commit".
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-drift-'))
+  const tgz = packTree(work)
+  const doctored = path.join(work, 'doctored.tgz')
+  const extra = path.join(work, 'extra')
+  fs.mkdirSync(extra, { recursive: true })
+  fs.writeFileSync(path.join(extra, 'NOTES-EXTRA.md'), 'shipped but not packed\n')
+  assert.equal(spawnSync('tar', ['-czf', doctored, '-C', extra, 'NOTES-EXTRA.md']).status, 0)
+  assert.equal(spawnSync('tar', ['-xzf', tgz, '-C', extra]).status, 0)
+  assert.equal(spawnSync('tar', ['-czf', doctored, '-C', extra, 'package', 'NOTES-EXTRA.md']).status, 0)
+
+  const r = spawnSync('node', [script, '--pack', doctored, '--version', pkg.version, '--allow', allow], { cwd: root, encoding: 'utf8', timeout: 300000 })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.equal(r.status, 1, `a drifted set must fail:\n${out}`)
+  assert.match(out, /served set != pack set of this tree \(packed HEAD [0-9a-f]+, tree version [\d.]+\)/, out)
+  assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
+  fs.rmSync(work, { recursive: true, force: true })
 })

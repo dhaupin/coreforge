@@ -6,6 +6,48 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the seam between a pin bump and the lane it renders
+
+`doctor` now says it out loud: if the publish lane on disk is not the lane this coreforge renders, it prints `LANE: ...` next to the `UPDATE:` line. Nothing else in the battery compares the two, so a pin bump used to leave a lane rendered by the old tool with no signal at all - the lane is what publishes, and it was the one shipped surface with no owner check.
+
+`release-notes` takes `--root <dir>` (the family's flag) and refuses an unknown flag by name. A flag read as a version used to produce `no "## [--version]" section in CHANGELOG.md - the tag and the changelog disagree`, which blames the changelog for a caller's mistake.
+
+`verify-release`'s set comparison now names the tree it packed (`packed HEAD abc1234, tree version 1.8.4`) instead of "the release commit", and adds a drift hint when the tree's version is not the version being verified. The check was always right - the lane runs at the tag, so the pack is the release commit - but a hand-run on a tree that has moved read as a registry problem.
+
+`tests/publish-lane-invariants.test.cjs` grew a `bash -n` pass over every `run:` block of all 16 lanes: an unbalanced `if`/`fi` or a `case` with no `esac` in a fragment used to surface only on the runner, after the tag existed.
+
+### Fixed: a refusal is not a missing version, and the lane can be re-run
+
+The pypi probes read `curl -sf`'s exit status, which is non-zero for a 404 (this version is new) and for a 403/429/5xx (the index is declining to answer) alike - so a refusal published over a version that was already served. Both fragments read the status code now: 200 skip, 404 publish, anything else stops the job with the code. Same shape as the crates probe, and the same reason: crates.io refuses a client it does not recognise.
+
+A re-run of the combined lane now rewrites the release notes (`gh release edit`) instead of leaving the first render's notes in place. `release-notes` refuses an *empty* changelog section, not a wrong one, so before this the only way to correct published notes was a manual edit - the doc claimed the job "mints or updates" the release, and it only minted.
+
+`release.environments` can name a publisher's gate by its full id (`pypi:native`), falling back to the registry (`pypi`), so a tree whose native project is registered under its own environment can say so; the map parser also keeps a `:` in the key, which it silently dropped before.
+
+`coreforge publish declare --check` compares the lane on disk to the lane this renderer produces and names the first differing line. A hand-edited lane, or one rendered by an older coreforge, drifts silently otherwise - and the lane is what publishes.
+
+### Fixed: a gate read the virtualenv, and a gate the battery could not run
+
+`coreforge check` failed in any tree with a virtualenv: the fiction-signature walk skipped `node_modules`, `_site`, `.git` and `dist`, and read everything else - so a third-party README inside `.venv/lib/python3.12/site-packages/` was judged as the site's own claim. mycelium's faiss README ("blazingly fast") red the whole battery for a tree that had done nothing wrong. One shared skip list now covers dependencies, caches and build outputs (`.venv`, `site-packages`, `target`, `__pycache__`, `vendor`, ...) and the three gates that walk the tree use it.
+
+The Liquid-filters leg was worse: `coreforge check` passes `--root <tree>` to every gate, and that gate read only `argv[2]` - so the battery ran it against a directory literally named `--root`, found nothing, and exited 0. The tree's Liquid was never scanned by `check` at all, and the silence hid it. It takes `--root` (scanning `<root>/docs`), keeps the positional for its own battery, and says SKIP when there is no `docs/` instead of passing in silence.
+
+### Fixed: crates.io refused the client, and a version census that read two files of five
+
+`verify-release --crates` polled for six minutes and then reported that a version which WAS served was missing. crates.io refuses any request whose `User-Agent` it will not accept, node's default is one it refuses, and the poll read the 403 as propagation lag. Every registry read names the client now (`coreforge-verify/<version>`), and a 401 or 403 fails at once with the refusal in the message - a refusal is not a lag, and retrying it reports the wrong cause. The crates job's probe had the same defect in the other direction: `curl -sf` treats a 403 as "not served", so a re-cut would have published over a served version. It reads the status code and names the refusal.
+
+The version census read `package.json`, a root `pyproject.toml` and a root `Cargo.toml`, and nothing else - so mycelium's five version surfaces were censused as two. A workspace root states its version under `[workspace.package]` and has no `[package]` table, which read as "no version"; the dotted spelling of an inherited field (`version.workspace = true`) was not recognised at all; and the native wheel's own `pyproject.toml` was never opened, though it is a separate PyPI project that can drift from the npm package. All three are read now: the walk covers manifests three levels deep outside sample, fixture, and build directories, a member that inherits resolves to the root's workspace version, and a member that inherits from nothing is still refused rather than guessed.
+
+### Fixed: the release waits for every publisher, and a scope keeps its tarball
+
+The release page carried only the npm tarball on a four-registry cut, and the first fix for that was half a fix. `release` declared `needs: publish`, so it started the moment npm finished and attached whatever had been uploaded by then - the tarball, and sometimes the crate - while the native wheels were still building on four operating systems. Those wheels reached their registries and never reached the release. The renderer waits for every publisher job it composes now (`needs: [publish, publish-pypi, publish-pypi-native, publish-crates]`), and `check-release-lane` refuses a lane whose release does not wait for every job that uploads an artifact, naming the ones it left out.
+
+The verify leg asked for `$NAME-$V.tgz`. npm flattens the scope into the filename it packs (`@acme/widget` -> `acme-widget-1.2.3.tgz`) and the release attaches that basename, so the leg red on the first cut of every scoped package - the name the template itself tells adopters to use. It derives the flattened name.
+
+The verify leg packs the release commit and compares that set to the tarball the registry serves, so the two legs have to pack with the same npm - and they did not. The publish job installed the trusted-publishing floor (`npm@^11`) while the verify job used whatever setup-node's node 22 carries (npm 10). The pack set is npm-version sensitive: mycelium's tarball carries a nested `integrations/vant/README.md` under npm 10 and 11 and loses it under npm 12, so a verify leg on a different major reds a cut that landed. Both lanes install the floor in the verify job now.
+
+The adopter lane's header stopped contradicting its own body. It said the tag trigger was off until you uncomment it, when `release.tagTrigger` renders it; that the file was yours to edit, when a tree that declares publishers re-renders it from the fragments and a hand edit is lost; and it named one adopter's environment gate where the `release.environments` knob now belongs.
+
 ### Fixed: the dry run completes - a proof is a step class, not a verb
 
 `mode: dry-run` got partway on a real tree and failed. Two classes of step must not run when nothing was published, and the renderer only knew one of them.
@@ -49,6 +91,18 @@ The literal had also rotted. `web/`, `docs/`, `tests/`, `labs/`, and `.github/` 
 Two refusals keep it honest. A wildcard, a negation, or a whole-tree entry is refused by name rather than approximated - `files: ["*"]` would exempt the entire tarball from the prefix rule, which is the opposite of what `--allow` means - and so is a tree with no `files` at all, rather than an empty allow list passing in silence. The suffix and dotfile rules still apply inside an exempted prefix, so a smuggled `.env` or `.map` is still refused.
 
 Three tests. The live tree's own tarball passes with the derived list, which is the receipt the literal never had. The derivation and its two refusals are pinned directly. And a doctored tarball carrying a directory `files` never declared is still refused by name, which is what makes `auto` a derivation and not a blanket pass.
+
+### Fixed: the proof runs the installed tool, and the environment has to be named
+
+The cross-repo pass over mycelium's four-registry lane (`dhaupin/mycelium#122`) found three things a rendered lane could not say for itself. None is a render bug; each is a fact about the world outside the renderer that the lane had assumed.
+
+**An adopter's proof step had nothing to run.** The pypi and crates adopter fragments end with `npx --no-install coreforge verify-release`, and `--no-install` means what it says: with no devDependency on disk it exits `npx canceled due to missing packages and no YES option` (reproduced on a clean clone). The shell never noticed because it runs `node lib/verify-release.cjs` - the shell IS the tree - so the adopter fragments were the only ones that could fail this way, and they fail *after* the publish landed: the cut ships, then reds. Both fragments now carry `actions/setup-node` and the `npm ci`/`npm install` line the publish job already used, and `check-release-lane` refuses the shape: a job that runs the installed tool must install it.
+
+**The environment name belongs to the registry.** `release.environments: true` named every publisher's gate after its registry id, which is a guess about a value the tree cannot change: a trusted publisher is registered on the registry's side, under a name, and mycelium's crates.io registration is `crates-io`. A mismatch does not fail at the render - it fails the OIDC exchange on the first real cut. The knob takes a map now (`{ crates: 'crates-io' }`), the registry id is still the default, and `publish declare` reads and preserves the map: a bare `--environments` leaves a tree's own answer alone, and only `--no-environments` replaces it.
+
+**The adopter's release page carried only the tarball.** The shell's release job has attached every artifact since the multi-artifact shape landed (`mapfile -t ASSETS < <(find ...)`); the adopter template still uploaded `$(ls .../*.tgz)`. An npm-only site cannot tell the difference, which is how it survived: a multi-registry tree's release page silently hid the wheels, the sdist, and the crate. The adopter carries the shell's block verbatim, guard included.
+
+Receipts: `node lib/publish/render.cjs` rewrote the stamped lane, `templates/site` was untouched (the adopter lane renders npm-only), the two byte-for-byte render tests still hold, and the battery is 478 tests with 28 gates green. Two tests are new (the environment map, and "a job that runs the installed tool installs it first") and one changed: "the adopter fragments are the shell fragments plus the installed tool" strips the install block before comparing, because the adopter now needs one step the shell does not.
 
 ## [1.8.4] - 2026-12-05
 
@@ -1168,6 +1222,30 @@ The tool and the site become separate halves (PRD 7/9). The copyable shell and t
 - README / AGENTS / DEPLOY / MANIFEST / `labs/prd-flowforge.md` - the tool/site split recorded: the new layout, the `lib/` + `templates/` homes, the resolver rule, and the generated-template decision (PRD 9).
 
 ### Added
+
+- **A real release lane is declared, not hand-edited.** `release.tagTrigger` arms
+  the adopter lane on `v*` tags and serializes cuts per ref; `release.environments`
+  binds every publisher job to a GitHub environment named for its registry (the
+  dry-run leg rides the unprotected `dry-run` environment). Both are off by
+  default - a stamped site is private and should stay light - and both are
+  opt-in through `publish declare --tag-trigger --environments`. mycelium's lane
+  was the receipt: it carried a tag trigger, a concurrency group, and per-job
+  environments the renderer could not produce, so every `declare` threw them
+  away. The fragments now take a `{{mode_name}}` token the renderer fills either
+  way, and a render that leaves any token behind is refused instead of shipped.
+  Defaults render byte for byte as before (npm-only shell and adopter lanes both).
+- **A dry run builds the Python artifacts even when the version is already
+  served, and `twine check` guards the metadata.** The build step skipped on a
+  probe hit, so a dry run against a published version proved nothing about the
+  build; it now always builds in a dry run, installs `twine`, and refuses a
+  distribution whose metadata is broken before anything is uploaded. Both are
+  receipts from mycelium's lane (the multi-registry prototype).
+
+### Fixed: a declared key lands in the config, whatever the line already ends with
+
+`publish declare --tag-trigger` on a tree whose `release:` line ended `, }` wrote `, , tagTrigger: true }` and the tree stopped parsing - the one failure a config editor cannot make. `release.cratesPackage` had carried the same flaw since it landed.
+
+The append is one helper now, and it replaces the line's closing `}` instead of inserting before it, so a trailing comma, no space before the brace, or no trailing comma all land the key exactly once. Three shapes are pinned by a test that parses the result, because the file it writes is JavaScript.
 
 ### Added: the shipped audit arms the prose pack
 

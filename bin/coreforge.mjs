@@ -98,7 +98,33 @@ if (cmd === 'publish') {
   const dirIdx = rest.findIndex((a) => a !== 'publish' && a !== 'declare' && !a.startsWith('--') && rest[rest.indexOf(a) - 1] !== '--publishes')
   const target = resolvePath(rest[dirIdx] || '.')
   const flag = rest.indexOf('--publishes')
-  const { applyPublishers, normalizePublishers } = renderPublish
+  const { applyPublishers, normalizePublishers, laneFor } = renderPublish
+
+  // --check: the lane on disk must be the lane this tool renders from the tree's
+  // own config. A hand-edited lane, or one rendered by an older coreforge,
+  // drifts silently otherwise - and the lane is what actually publishes.
+  if (rest.includes('--check')) {
+    const want = laneFor(target)
+    if (want === null) {
+      console.error('publish declare --check: FAIL (site.config.js declares no publishers)')
+      process.exit(2)
+    }
+    const laneFile = join(target, '.github', 'workflows', 'publish.yml')
+    const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8') : ''
+    if (have === want) {
+      console.log(`publish declare --check: PASS (${target} lane is the lane this renderer produces)`)
+      process.exit(0)
+    }
+    const a = have.split('\n')
+    const b = want.split('\n')
+    const at = a.findIndex((line, i) => line !== b[i])
+    const lineNo = at === -1 ? Math.min(a.length, b.length) + 1 : at + 1
+    console.error(`publish declare --check: FAIL (${target} lane is not what this renderer produces; first difference at line ${lineNo})`)
+    console.error(`  on disk: ${JSON.stringify(a[at] ?? '<end of file>')}`)
+    console.error(`  rendered: ${JSON.stringify(b[at] ?? '<end of file>')}`)
+    console.error('  run `coreforge publish declare` to rewrite it (then `coreforge sync`)')
+    process.exit(1)
+  }
   let publishers
   try {
     if (flag === -1) {
@@ -116,7 +142,12 @@ if (cmd === 'publish') {
   try {
     const cfgText = readFileSync(join(target, 'site.config.js'), 'utf8')
     const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
-    if (!applyPublishers(target, publishers, false, null, pkg)) {
+    // A real release lane fires on a tag and serializes per ref; a stamped site
+    // ships neither. Both are opt-in, and a flag that names neither leaves the
+    // tree's current answer alone.
+    const boolFlag = (on, off) => (rest.includes(on) ? true : rest.includes(off) ? false : null)
+    const knobs = { tagTrigger: boolFlag('--tag-trigger', '--no-tag-trigger'), environments: boolFlag('--environments', '--no-environments') }
+    if (!applyPublishers(target, publishers, false, null, pkg, knobs)) {
       console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
       process.exit(1)
     }
@@ -527,6 +558,22 @@ function doctor(root) {
   const stamp = readStamp(root)
   if (!stamp) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
   else if (stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
+  // The lane is rendered, and a pin bump re-renders it - so an `update` that
+  // moved the pin leaves a lane the new renderer would not produce, and nothing
+  // else in the battery compares the two. Say it here, where UPDATE is already
+  // the line the reader is looking at.
+  try {
+    const want = renderPublish.laneFor(root)
+    if (want) {
+      const laneFile = join(root, '.github', 'workflows', 'publish.yml')
+      const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8') : ''
+      if (have !== want) {
+        console.log('LANE: the publish lane is not the lane this coreforge renders - run `coreforge publish declare` (then `coreforge sync`)')
+      }
+    }
+  } catch (e) {
+    console.log(`LANE: could not render this tree's lane (${e.message})`)
+  }
   const updatesDir = join(root, '.coreforge', 'updates')
   if (existsSync(updatesDir)) {
     const ups = []
