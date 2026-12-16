@@ -19,6 +19,12 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: the publish-connector registry
+
+`lib/publish/` is the registry the connector docs describe, and the first slice of the next version. One descriptor per registry - `npm`, `pypi`, `crates` - declaring where its version lives, what it ships, how it publishes, what proves the served bytes, and what a human must register. Two laws are enforced by the loader rather than documented and hoped for: a connector with no `verify` leg is refused (no publish without proof), and a publish command naming a secret or token is refused (OIDC only). A third is enforced by `check-release-lane`: a tree that publishes to a registry the shell does not know is refused by name, so the registry cannot silently fall behind the lanes.
+
+What is not built yet: the renderer that composes `publish.yml` from `release.publishers`, `create --publishes`, and the `--pypi`/`--crates` verify legs. The descriptors are inert until then, which is the point - the contract is reviewable and testable before anything generates a workflow.
+
 ### Docs: the two lanes, and the connector contract
 
 `docs/release-lanes.md` states the split and why it exists - a publish is irreversible and gets the hard gates, a mirror is repeatable and must be cheap to re-run, and `workflow_dispatch` on `release.yml` re-attaches assets and rewrites notes without evoking the publish chain at all. `docs/connectors.md` states the descriptor a registry must satisfy (`version`, `artifacts`, `publish`, `verify`, `trustedPublisher`), works a non-npm OIDC flow through it (Maven Central), and marks what ships today versus what the PRD proposes - one npm lane now, the connector layer next. `DEPLOY.md` points at both.

@@ -9,7 +9,7 @@ version: __SITE_VERSION__
 
 # Connectors, one per registry
 
-**Status.** Shipped today: one npm lane, and the publish/release split described in [publish and release](/release-lanes/). Designed and accepted, not yet built: the connector layer below, which is the next version of the shell (`labs/prd-multi-registry-release-lanes.md`). This page is the contract that version implements, written down first so the shape is reviewable before the code exists.
+**Status.** Shipped today: the registry itself (`lib/publish/`, with `npm`, `pypi`, and `crates` described), the two laws it enforces, the lane gate that requires a connector for every registry a tree publishes to, and the publish/release split described in [publish and release](/release-lanes/). Not yet built: the renderer that composes `publish.yml` from a declared set, the `--publishes` flag on `create`, and the `--pypi`/`--crates` verify legs. The contract below is what those implement (`labs/prd-multi-registry-release-lanes.md`).
 
 A registry is not a special case of npm. It has its own version file, its own artifacts, its own publish command, its own notion of a trusted publisher, and its own digest to compare against. The shell's answer is the same one vant uses for transports: a connector that speaks one protocol, an adapter that shapes the tree's data for it, and one door that composes them.
 
