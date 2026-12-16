@@ -412,6 +412,11 @@ function create(root) {
   // Placeholder residue: a token that survived the fill (the answer set missed
   // a form) would ship a broken site. Refuse at cause, named.
   const residue = []
+  for (const rel of created) {
+    if (isBinary(rel)) continue
+    const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
+    if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
+  }
   if (site.publishers) {
     let publishers
     try {
@@ -427,11 +432,6 @@ function create(root) {
     console.log(`create: publishing to ${publishers.join(', ')} (site.config.js + the lane)`)
   }
 
-  for (const rel of created) {
-    if (isBinary(rel)) continue
-    const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
-    if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
-  }
   console.log(`create: wrote ${created.length} file(s) into ${root}/`)
   if (skipped.length) console.log(`create: skipped ${skipped.length} existing file(s) (never clobber): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ', ...' : ''}`)
   if (residue.length) {

@@ -66,3 +66,17 @@ The first three replace the "at most one tag-armed workflow" rule shipped in 1.8
 ## Rollout
 
 Not a patch. The connector registry, the render path, the three built-ins, and the publish/release split land together, with mycelium as the first consumer.
+
+## Dry run against the first three-registry consumer (mycelium, 2026-12-05)
+
+Run on a scratch copy of `dhaupin/mycelium` @ 0.3.0 with the packed 1.8.0 shell, declaring `['npm', 'pypi', 'crates']` and rendering the lane. What it proved and what it exposed:
+
+Proved: the renderer produces the five jobs on a real tree, `check-version-census` passes (package.json and pyproject.toml both 0.3.0), and `check-release-lane` refuses mycelium's current two-lane shape by name (7 problems - `release.yml` still mints the release object and publishes npm, pypi, and crates), which is exactly the #97 migration.
+
+Exposed, in the order they bite:
+
+1. **One connector assumes one distribution per registry.** mycelium publishes two PyPI projects: `mycelium-db` (root `pyproject.toml`) and `mycelium-db-native` (maturin wheels built from the crate). The pypi job builds one `dist/` from the root manifest, so the native distribution has no home. Needs either a qualified declaration (`pypi:native`) or a per-connector distribution list.
+2. **A workspace crate is invisible.** The root `Cargo.toml` is `[workspace]` with the version in `[workspace.package]` and `version.workspace = true` in the member. The crates job reads `[package].version` from the root manifest, which does not exist here, and `cargo publish` needs `-p mycelium-db`. The census also skips the crate silently, so nothing checks that number at all.
+3. **An existing adopter cannot opt in through `sync`.** The lane render is shell-only, so a tree already on the shell has no path to a rendered lane except `applyPublishers` (what `create` calls). Either the guard widens once the fixture copies carry `lib/publish/`, or a `coreforge publish declare` verb gives adopters a door.
+4. **`applyPublishers` wrote an unfilled template token.** The release title carries `__NAME__`, so an unfilled render stamps a placeholder into a workflow. Now refused by name; a caller that cannot fill must not write.
+

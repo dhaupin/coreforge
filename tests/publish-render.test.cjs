@@ -94,3 +94,18 @@ test('the adopter fragments are the shell fragments plus the installed tool', ()
     assert.equal(adopter, shell.replaceAll('node lib/verify-release.cjs', 'npx --no-install coreforge verify-release'))
   }
 })
+
+test('an unfilled lane is refused rather than stamped with a token', () => {
+  const { mkdtempSync, writeFileSync, mkdirSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const { applyPublishers } = require('../lib/publish/render.cjs')
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-apply-'))
+  try {
+    writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n")
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+    assert.throws(() => applyPublishers(dir, ['npm']), /__NAME__: the rendered lane still carries a template token/)
+    assert.equal(applyPublishers(dir, ['npm'], false, (t) => t.split('__NAME__').join('demo')), true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
