@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: crates.io refused the client, and a version census that read two files of five
+
+`verify-release --crates` polled for six minutes and then reported that a version which WAS served was missing. crates.io refuses any request whose `User-Agent` it will not accept, node's default is one it refuses, and the poll read the 403 as propagation lag. Every registry read names the client now (`coreforge-verify/<version>`), and a 401 or 403 fails at once with the refusal in the message - a refusal is not a lag, and retrying it reports the wrong cause. The crates job's probe had the same defect in the other direction: `curl -sf` treats a 403 as "not served", so a re-cut would have published over a served version. It reads the status code and names the refusal.
+
+The version census read `package.json`, a root `pyproject.toml` and a root `Cargo.toml`, and nothing else - so mycelium's five version surfaces were censused as two. A workspace root states its version under `[workspace.package]` and has no `[package]` table, which read as "no version"; the dotted spelling of an inherited field (`version.workspace = true`) was not recognised at all; and the native wheel's own `pyproject.toml` was never opened, though it is a separate PyPI project that can drift from the npm package. All three are read now: the walk covers manifests three levels deep outside sample, fixture, and build directories, a member that inherits resolves to the root's workspace version, and a member that inherits from nothing is still refused rather than guessed.
+
 ### Fixed: the release waits for every publisher, and a scope keeps its tarball
 
 The release page carried only the npm tarball on a four-registry cut, and the first fix for that was half a fix. `release` declared `needs: publish`, so it started the moment npm finished and attached whatever had been uploaded by then - the tarball, and sometimes the crate - while the native wheels were still building on four operating systems. Those wheels reached their registries and never reached the release. The renderer waits for every publisher job it composes now (`needs: [publish, publish-pypi, publish-pypi-native, publish-crates]`), and `check-release-lane` refuses a lane whose release does not wait for every job that uploads an artifact, naming the ones it left out.
