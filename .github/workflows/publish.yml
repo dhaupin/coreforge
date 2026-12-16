@@ -266,13 +266,13 @@ jobs:
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
-          # This shell ships the whole rig on purpose (web/, docs/, tests/,
-          # labs/, packs/, .github/ - the copy source an adopter diffs), so
-          # those prefixes are permitted by name; the family defaults still
-          # refuse source maps, .env*, and node_modules. An adopter narrows
-          # --allow to its own shape.
-          ALLOW="web/,docs/,tests/,labs/,packs/,templates/,.github/"
+          # This shell ships the whole rig on purpose (packs/ rides the tarball
+          # so `create --theme ledger` has a pack to vendor), and `--allow auto`
+          # reads that intent from `files` rather than a list kept here by hand:
+          # a hand-kept one named five directories this tarball has never
+          # carried, and a hand-run without it reported packs/ as forbidden.
+          # The family defaults still refuse source maps, .env*, and node_modules.
           # --exports only when the package declares an exports map (this
           # shell has none; a library adopter does).
-          node lib/verify-release.cjs --npm --version "$V" --allow "$ALLOW"
+          node lib/verify-release.cjs --npm --version "$V" --allow auto
           node lib/verify-release.cjs --gh --tag "v$V" --asset "coreforge-$V.tgz"

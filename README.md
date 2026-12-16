@@ -39,12 +39,12 @@ Status: **1.8.4, the guard the renderer owns.** The shell was run over every ado
 ## Verify before shipping (the same gates the family runs)
 
 ```bash
-npm ci                                   # hermetic - js-yaml (the birth-gate parser) is the one runtime dep, poststruct the one devDep
+npm ci                                   # hermetic - js-yaml (the birth-gate parser) is the one runtime dep; packstruct + poststruct are the devDeps the battery runs
 npm test                                 # version-truth census + ship-lane behavior tests
-npm run check                            # node --check the gates + birth-gate + sync:check + template:check + brand census
+npm run check                            # node --check the gates + birth-gate + sync:check + template:check + brand census + packstruct lint
 npm run lint:docs                        # frontmatter, links, style, fiction signatures, liquid trap, theme parity
 npm run template                         # rebuild templates/site/ after a shell change (never hand-edit it)
-npm run lint:packs                       # packstruct over packs/ (needs a packstruct install; exit 2 names the fix)
+npm run lint:packs                       # packstruct over packs/ on its own (already in `check`; exit 2 names the fix when the devDep is missing)
 npm install --prefix web && npm run build --prefix web   # 3/3 prerender is healthy
 ```
 

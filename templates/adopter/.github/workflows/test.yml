@@ -15,8 +15,9 @@ name: test
 #   crashtest  - WIRED-WHEN-READY. `crashtest run` without a config is a hard
 #     exit 2, so the step arm-gates on crashtest.config.js existing. Add a
 #     config (your routes/adapters) and the campaign wakes on its own.
-#   poststruct - TBA. A post-build SEO check-profile host; wake it when you
-#     want your built dist/ graded, beside the pinned tool rows.
+#   poststruct - WIRED. Audits the BAKED tree (head tags, canonical, sitemap,
+#     JSON-LD, one-h1, skip link, the rendered prose). An exact devDependency
+#     in package.json, so the install is the `npm ci` above.
 #   eyestruct  - WIRED-WHEN-READY. Visual regression needs committed baselines
 #     (labs/.eyes/), so the step arm-gates on the manifest's existence.
 #     `eyestruct gate` is a browserless read-only pass over labs/.eyes/ (exit 1
@@ -27,7 +28,12 @@ name: test
 #     FAMILY roster, not an individual stamped site.
 #
 # Pins are EXACT (a moving `latest` is a supply-chain hole). A bump moves the
-# pin here in the same commit that justifies it.
+# pin here in the same commit that justifies it. The two tools this battery
+# cannot run without (packstruct, poststruct) are devDependencies in
+# package.json rather than --no-save installs below: the declared pin is what
+# `npm ci` installs and what a hand-run gets, and the lane still runs the verb,
+# so the version that ran is the version named. crashtest and eyestruct stay
+# install-on-demand - they are arm-gated slots.
 
 on:
   push:
@@ -69,9 +75,6 @@ jobs:
       # repo's own install, defaults to the packs ROOT, and names the exact
       # fix if packstruct is missing. Empty tree is a clean pass; the first
       # pack.json is gated from its first commit.
-      - name: Install packstruct (pinned)
-        run: npm install --no-save --no-audit --no-fund packstruct@1.1.5
-
       - name: packstruct lint packs/
         run: npm run lint:packs
 
@@ -110,12 +113,9 @@ jobs:
       # them: head tags, canonical, sitemap, JSON-LD, one-h1, skip link, and
       # the rendered text (the prose pack). The shell emits all of it, so a
       # stamped site starts clean; a hand-edit that drops a tag or leaves a
-      # filename in prose dies here instead of in a scraper. PINNED to npm
-      # 1.5.0, and the budget is zero: the voice rules report as warns by
-      # default, and this lane is where they become errors.
-      - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.6.0
-
+      # filename in prose dies here instead of in a scraper. The budget is
+      # zero: the voice rules report as warns by default, and this lane is
+      # where they become errors.
       - name: poststruct audit web/dist (the shipped tree)
         run: |
           printf '{"packs":["node_modules/poststruct/packs/public/prose"]}\n' > poststruct.config.json

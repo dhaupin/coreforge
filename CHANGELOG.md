@@ -6,6 +6,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the tools the battery runs are declared, not installed mid-lane
+
+`npm run verify` could not pass on a fresh `npm ci`. Its `lint:packs` leg needs packstruct, and packstruct was not a devDependency - the lane installed it `--no-save` inside the step. So the only tree that could run the full ladder was one where someone had already installed the tool by hand, and the failure read as a red tree (`PACKSTRUCT_MISSING`) rather than a missing declaration.
+
+The same shape sat one level out. poststruct was declared and also installed `--no-save` in the step, so the declared pin and the installed one were two facts that happened to agree. A stamped site had both tools only as ad-hoc installs, which meant its battery could not be reproduced locally at all.
+
+packstruct and poststruct are exact devDependencies now - in the shell's manifest and in the stamped site's - so `npm ci` is the install in both trees, and a hand-run gets the version CI runs. The lanes still run the verb, which is what proves the declared version is the one that ran; only the redundant install steps left. crashtest and eyestruct stay install-on-demand: they are arm-gated slots, and installing a browser harness on every push to run nothing is worse than a `--no-save` line that never fires.
+
+`check-manifest-pins` reads both sources now. It derived pins from `npm install <engine>@<version>` lines only, so the first removal would have reported the table's own rows as orphans; a manifest declaration counts as a pin, exact only (a range is a floor, and prestruct's floor is `check-prestruct-pins`' business), and a disagreement between the shell and the stamped manifest fails naming both sides. `coreforge update` already merges missing template keys into a site's `package.json`, so an existing adopter picks the two declarations up without a hand edit.
+
+`npm run check` runs the pack lint too, so a pack manifest that would ride the published tarball cannot break while the local battery is green, and `prepublishOnly` (which calls `check`) refuses the publish. `verify` no longer names the leg twice.
+
+### Fixed: the ladder's allow list is derived, not remembered
+
+The verify job passed `--allow "web/,docs/,tests/,labs/,packs/,templates/,.github/"` as a literal in its `run:` block, and that literal was the only place the exemptions were written down. Two things followed from it.
+
+A hand-run without it reported this shell's own `packs/` as forbidden. The 1.7.0 sign-off ran the ladder by hand, got four forbidden-prefix hits, and read them as a tarball defect - the remedy written down afterwards was to drop `packs` from `files`, which would have taken `create --theme ledger` away from every npm consumer, since the pack it vendors is the one riding that directory. The ladder was not wrong about the file; it was wrong about the tree, because the only statement that `packs/` is deliberate lived in a workflow.
+
+The literal had also rotted. `web/`, `docs/`, `tests/`, `labs/`, and `.github/` are not in `files` and have never been in a published tarball, so five of the seven names described a tree this is not. `packs/` was the one that mattered, and it was the one a careless edit could have dropped.
+
+`--allow auto` derives the prefixes from `package.json`'s `files`: every entry that names a directory becomes a prefix, decided against the tree on disk (a trailing slash decides it for a fixture with no tree behind it). `files` is the declaration npm publishes from, so a list read from it cannot drift from the tarball it describes. The lane passes `auto` now, and DEPLOY's cut sequence names the same command, so the hand-run and CI return one verdict.
+
+Two refusals keep it honest. A wildcard, a negation, or a whole-tree entry is refused by name rather than approximated - `files: ["*"]` would exempt the entire tarball from the prefix rule, which is the opposite of what `--allow` means - and so is a tree with no `files` at all, rather than an empty allow list passing in silence. The suffix and dotfile rules still apply inside an exempted prefix, so a smuggled `.env` or `.map` is still refused.
+
+Three tests. The live tree's own tarball passes with the derived list, which is the receipt the literal never had. The derivation and its two refusals are pinned directly. And a doctored tarball carrying a directory `files` never declared is still refused by name, which is what makes `auto` a derivation and not a blanket pass.
+
 ## [1.8.4] - 2026-12-05
 
 ### Fixed: the dry-run guard is the renderer's job
