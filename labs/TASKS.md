@@ -902,3 +902,13 @@ The 1.8.4 renderer guarded publish steps by verb. On mycelium's lane three proof
 - Tests: `tests/publish-render.test.cjs` 23 (four new - the dry-run test now counts a proof step as an offender and honours the job-level guard, the shipped fragments must declare their proof, a marked step comes out guarded with the marker gone, and the composer's two refusals plus the flat-list shape).
 
 Not done, on purpose: no tag and no cut, and mycelium's own fragment still needs its marker - that is a tree change, not a shell change.
+
+### 2026-12-16 - the dry run, on the real tree: 3 of 4 jobs, then a credential
+
+Dispatched `mode=dry-run` on mycelium `feat/multi-registry-lane` (run 49811004258) after the proof-step fix. Result: npm green, pypi green, pypi-native green on all four OSes, release and verify skipped - and crates red, on a class the proof fix did not cover.
+
+- **The failure:** `Failed to retrieve token from Cargo registry. Status: 400 ... The Trusted Publishing config for repository dhaupin/mycelium requires an environment, but the JWT does not specify one. Expected environments: crates-io`. The crates job fetches a publish token before it publishes, and in a dry run it fetched one for a publish that never happens.
+- **The fix:** a publish credential is a publish step. `crates-io-auth-action` joins the verb class, so the renderer guards it wherever it appears; the step's own `if` was `steps.probe.outputs.skip != 'true'`, which is about the version, not the mode.
+- **The evidence that the proof fix works:** the native job went green on all four OSes. Its proof step polls pypi for a version nothing published, and before the marker it ran unconditionally - it is the step that made the dry run fail partway with a green publish above it.
+- **Still open for a real crates cut (not a dry-run problem):** mycelium's crates.io trusted-publishing config names the environment `crates-io`, and the crates job declares none. The token exchange will fail the same way on a real cut until the job declares `environment: crates-io` or the TP config stops requiring one. Owner decision - the environment name is tree config, not shell config.
+- Receipts: publish-render 23/23 with the credential case named explicitly in the dry-run test.

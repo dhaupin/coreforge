@@ -176,7 +176,7 @@ test('a dry-run dispatch cannot reach a publish or a proof - in both flavors', (
       .replace(/always\(\)/g, 'true')
     return new Function('event', 'mode', `return (${js})`)('workflow_dispatch', 'dry-run')
   }
-  const verbs = /npm publish|gh-action-pypi-publish|cargo publish|twine upload/
+  const verbs = /npm publish|gh-action-pypi-publish|cargo publish|twine upload|crates-io-auth-action/
   const proof = /verify-release\.cjs|coreforge verify-release/
   for (const flavor of ['shell', 'adopter']) {
     const lane = yaml.load(renderPublishLane({ flavor, publishers: ['npm', 'pypi', 'crates'], cratesPackage: 'mycelium-db' }))
@@ -190,6 +190,13 @@ test('a dry-run dispatch cannot reach a publish or a proof - in both flavors', (
       }
     }
     assert.deepEqual(offenders, [], `${flavor}: these steps would run during a dry-run dispatch`)
+    // named explicitly: a publish credential is a publish step, and fetching one
+    // in a dry run fails outright on a tree whose trusted publishing wants an
+    // environment the job does not declare.
+    const crates = lane.jobs['publish-crates']
+    const auth = crates.steps.find((s) => /crates-io-auth-action/.test(s.uses || ''))
+    assert.ok(auth, `${flavor}: the crates job must still fetch its token to publish`)
+    assert.match(String(auth.if), /inputs\.mode != 'dry-run'/, `${flavor}: the token fetch must skip in a dry-run`)
     assert.ok(lane.on.workflow_dispatch.inputs.mode.options.includes('dry-run'), `${flavor}: the dispatch must offer dry-run`)
     assert.equal(runs(lane.jobs.release.if), false, `${flavor}: release must skip in a dry-run`)
   }
