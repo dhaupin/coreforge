@@ -889,3 +889,16 @@ Follow-on from the entry above: `npm run verify` could not pass on a fresh `npm 
 Owner call extended it to the local chain: `npm run check` now ends with `lint:packs` (and `verify` stopped naming the leg twice), so a pack manifest that would ride the published tarball cannot break while the local battery is green - `prepublishOnly` calls `check`, so it blocks the publish. The lane's own step stays, which is what proves the declared pin is the one CI runs.
 
 Not done, on purpose: no version bump and no cut.
+
+### 2026-12-16 - the dry run completes: a proof step is a class, not a verb
+
+The 1.8.4 renderer guarded publish steps by verb. On mycelium's lane three proof steps still ran against registries that received nothing - the pypi and crates proofs whenever the version was not already served (0.4.0's case) and the native one unconditionally - so `mode: dry-run` got partway and failed.
+
+- **The fragment declares the class.** `x-proof: true` on the step; the renderer composes the same `inputs.mode != 'dry-run'` guard and strips the marker (an unknown step key is a workflow error). A tree-owned distribution marks its own proof, which is the whole point: the command is the tree's, so no verb can find it.
+- **Composition moved to the fragment, and that is what fixed the 15 failures.** The four earlier attempts composed on the assembled lane, where `strategy.matrix` and `with:` array items look exactly like steps; a guard spliced into one is a parse error far from its cause. A fragment is one job with one `steps:` list, so its items are unambiguous. Two details that only show up in real YAML: the list may sit at its key's own indent (read the indent from the first item, not from `steps:`), and a comment at the item indent is not structural while a sibling key there ends the list.
+- **The parser is in the loop.** `guardFragmentSteps` parses its own output with js-yaml and throws naming the fragment, the line, and - for a flow-style `- { ... }` step - why that shape cannot take a composed guard. It also proves every step it meant to guard carries the guard, and that no marker survived. That net is what the previous attempts lacked: each one found its breakage in an unrelated test.
+- **The hand-written guards left the six fragments.** A guard written twice drifts; the composer reproduces the shipped lane byte for byte from fragments that no longer carry it, which is the proof that composition is faithful rather than approximate.
+- Receipts: `npm run sync` PASS, `npm run template` PASS, `node lib/publish/render.cjs --check` PASS, `npm test` 469 / 467 pass / 0 fail, `npm run check` PASS (STAMP RECEIPT at 1.8.4). A three-registry render now shows every publish AND proof step guarded in both flavors, with no marker in the lane.
+- Tests: `tests/publish-render.test.cjs` 23 (four new - the dry-run test now counts a proof step as an offender and honours the job-level guard, the shipped fragments must declare their proof, a marked step comes out guarded with the marker gone, and the composer's two refusals plus the flat-list shape).
+
+Not done, on purpose: no tag and no cut, and mycelium's own fragment still needs its marker - that is a tree change, not a shell change.

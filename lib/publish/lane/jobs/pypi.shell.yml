@@ -40,7 +40,7 @@
           python3 -m build
           ls -l dist/
 
-      - if: inputs.mode != 'dry-run' && (steps.probe.outputs.skip != 'true')
+      - if: steps.probe.outputs.skip != 'true'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist/
@@ -55,6 +55,7 @@
 
       - if: steps.probe.outputs.skip != 'true'
         name: prove the served bytes are the bytes this build made
+        x-proof: true
         env:
           VERIFY_RELEASE_ATTEMPTS: '40'
           VERIFY_RELEASE_DELAY_MS: '15000'
