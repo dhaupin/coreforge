@@ -61,3 +61,5 @@ A tree can ship `publish/<id>.cjs` in its own repo for an ecosystem the shell do
 ## Where the model comes from
 
 vant, the agent OS the shell's door is shaped after, separates transports (connectors) from the shape conversion that sits on top of them (adapters) and exposes one entry point. Releases have the same anatomy: the registry is the transport, the tree's manifests are the shape, and the lane is the door. Keeping the descriptor small is what makes a fourth or fifth ecosystem cheap to add - and keeping the verify leg mandatory is what keeps adding them safe.
+
+A rendered lane dispatches in three modes: `publish` (a registry cut), `dry-run` (build and check every declared registry, publish nothing), and `verify-only` (re-run the trust ladder against what is already served). A fragment marks its publish step with `inputs.mode != 'dry-run'`; the renderer composes that with whatever condition the step already carries.
