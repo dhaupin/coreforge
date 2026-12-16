@@ -22,6 +22,8 @@ The composer parses what it composed. js-yaml runs on the result, and the fragme
 
 The hand-written guards left the six shipped fragments. A guard written twice is a guard that drifts, and the composer reproduces the shipped lane byte for byte from fragments that no longer carry it.
 
+A publish credential is a publish step too. `crates-io-auth-action` exists only to mint the token `cargo publish` spends, and a dry run must not fetch one: crates.io refuses the exchange when the job does not declare the trusted-publishing environment, which turned mycelium's first real dry run red in the one job the proof fix had already made reachable. It joins the verb class.
+
 ### Fixed: the tools the battery runs are declared, not installed mid-lane
 
 `npm run verify` could not pass on a fresh `npm ci`. Its `lint:packs` leg needs packstruct, and packstruct was not a devDependency - the lane installed it `--no-save` inside the step. So the only tree that could run the full ladder was one where someone had already installed the tool by hand, and the failure read as a red tree (`PACKSTRUCT_MISSING`) rather than a missing declaration.
