@@ -66,6 +66,7 @@ permissions:
 
 jobs:
   publish:
+    name: ${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
     permissions:

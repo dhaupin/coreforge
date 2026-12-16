@@ -1,4 +1,5 @@
   publish:
+    name: ${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}
     needs: publish
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
