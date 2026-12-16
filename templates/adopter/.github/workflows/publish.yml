@@ -8,8 +8,8 @@ name: publish
 #   1. publish  - npm Trusted Publishing (OIDC): NO publish token exists
 #                 anywhere. npm >= 11.5.1 floor installed in-lane. The battery
 #                 rides automatically (npm publish runs prepublishOnly); the
-#                 gate refuses 0.x and, on a tag push, a tag that disagrees
-#                 with the packaged version.
+#                 gate refuses a tag that disagrees with the packaged version,
+#                 and refuses 0.x only when the tree declares release.refuseZero.
 #   2. release  - the GH release object is cut from the tag, its notes
 #                 extracted from the CHANGELOG's own [version] section. The
 #                 tarball the publish job packed rides an artifact into this
@@ -85,23 +85,21 @@ jobs:
         run: npm install -g npm@^11
 
       - id: gate
-        name: the gate - 0.x refused, tag == packaged version
+        name: the gate - tag == packaged version
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
-          case "$V" in
-            0.*) echo "publish gate: refusing $V - the OIDC lane serves 1.0.0+ only (0.x is the manual ship lane)"; exit 1 ;;
-          esac
+          # 0.x is allowed: release.refuseZero is false (the default).
           REF="$TAG_REF"
           EVENT="$EVENT_NAME"
           if [ "$EVENT" = "push" ] && [ "$REF" != "v$V" ]; then
             echo "publish gate: refusing - tag $REF does not equal the packaged version v$V"; exit 1
           fi
           TAG="v$V"
-          echo "publish gate: $TAG passes the 0.x refusal and the tag==version gate"
+          echo "publish gate: $TAG passes the gate"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
@@ -171,7 +169,6 @@ jobs:
           fi
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tarball
           path: ${{ runner.temp }}/ship
       - name: attach the served tarball to the release
         env:

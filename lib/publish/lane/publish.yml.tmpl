@@ -12,10 +12,12 @@ name: publish
 #                 THIS tree. npm >= 11.5.1 floor installed in-lane. The
 #                 battery rides automatically: npm publish runs
 #                 prepublishOnly (npm test && npm run check && npm run
-#                 lint:docs) - a red battery cannot mint a tarball. Gate:
-#                 0.x refused (the family ladder: 0.x is the manual ship
-#                 lane), and on a tag push the tag must equal the packaged
-#                 version. Every github context value reaches the script
+#                 lint:docs) - a red battery cannot mint a tarball. Gate: on
+#                 a tag push the tag must equal the packaged version, and 0.x
+#                 is refused only when the tree declares release.refuseZero
+#                 (off by default - most projects start at 0.x, and the old
+#                 refusal was a family policy, not a safety property). Every
+#                 github context value reaches the script
 #                 through env, never inline interpolation.
 #   2. release  - the GH release object is cut from the pushed tag. Its
 #                 notes are EXTRACTED from the CHANGELOG's own [version]

@@ -44,7 +44,9 @@ export default {
   docsOnly: false,
   // Which registries this tree publishes to: npm is the default, and the
   // publish lane is rendered from the set.
-  release: { publishers: ['npm'] },
+  // refuseZero: the 0.x publish refusal, opt-in. Off, because most projects
+  // start at 0.x and the refusal was a family policy, not a safety property.
+  release: { publishers: ['npm'], refuseZero: false },
   repo: 'https://github.com/dhaupin/coreforge',
   npm: npmUrl,
   author: 'dhaupin',

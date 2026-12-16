@@ -1,0 +1,55 @@
+  publish:
+    needs: publish
+    if: github.event_name == 'push' || inputs.mode != 'verify-only'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # The version and name come from pyproject.toml - the file the connector
+      # names - never from a copy. A workspace-inherited version prints as a
+      # dict here and is refused rather than turned into a URL.
+      - id: probe
+        name: is this version already served?
+        run: |
+          set -e
+          NAME=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['name'])")
+          VERSION=$(python3 -c "import tomllib,pathlib;print(tomllib.loads(pathlib.Path('pyproject.toml').read_text())['project']['version'])")
+          case "$VERSION" in *{*) echo "pypi: pyproject.toml inherits its version; state it in the member manifest"; exit 1 ;; esac
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if curl -sf "https://pypi.org/pypi/$NAME/$VERSION/json" > /dev/null; then
+            echo "pypi: $NAME $VERSION is already served -- skipping publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.probe.outputs.skip != 'true'
+        name: what will ship (a files mistake is cheaper to catch here)
+        run: |
+          python3 -m pip install --upgrade build
+          python3 -m build
+          ls -l dist/
+
+      - if: steps.probe.outputs.skip != 'true'
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          packages-dir: dist/
+          skip-existing: true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/*
+          if-no-files-found: warn
+          retention-days: 1
+
+      - if: steps.probe.outputs.skip != 'true'
+        name: prove the served bytes are the bytes this build made
+        env:
+          VERIFY_RELEASE_ATTEMPTS: '40'
+          VERIFY_RELEASE_DELAY_MS: '15000'
+        run: npx --no-install coreforge verify-release --pypi dist --name "${{ steps.probe.outputs.name }}" --version "${{ steps.probe.outputs.version }}"

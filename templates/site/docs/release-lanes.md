@@ -15,7 +15,7 @@ The split exists because the two halves fail differently. A publish is irreversi
 
 ## `publish.yml`
 
-- Triggered by the tag. The gate refuses `0.x`, refuses a tag that disagrees with the packaged version, and every publisher is idempotent - a version the registry already serves is skipped, not republished.
+- Triggered by the tag. The gate refuses a tag that disagrees with the packaged version, and refuses `0.x` only when the tree declares `release.refuseZero` - off by default, because most projects start at `0.x` and the old refusal was a family policy rather than a safety property. Every publisher is idempotent: a version the registry already serves is skipped, not republished.
 - `npm pack --dry-run` runs before anything is minted. The battery proves the tree and `prepublishOnly` rides the publish, but neither shows the file list that is about to become immutable.
 - Every artifact is uploaded under a stable name, so the mirror needs no registry poll.
 - Its verify half is registry truth: the bytes the registry serves, compared against the registry's own published digest, plus completeness of the version's file set.

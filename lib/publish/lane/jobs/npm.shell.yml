@@ -24,16 +24,14 @@
         run: npm install -g npm@^11
 
       - id: gate
-        name: the gate - 0.x refused, tag == packaged version
+        name: the gate - tag == packaged version
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
-          case "$V" in
-            0.*) echo "publish gate: refusing $V - the OIDC lane serves 1.0.0+ only (the family release ladder: 0.x is the manual ship lane)"; exit 1 ;;
-          esac
+{{zero_gate}}
           REF="$TAG_REF"
           EVENT="$EVENT_NAME"
           if [ "$EVENT" = "push" ]; then
@@ -42,7 +40,7 @@
             fi
           fi
           TAG="v$V"
-          echo "publish gate: $TAG passes the 0.x refusal and the tag==version gate"
+          echo "publish gate: $TAG passes the gate"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 

@@ -19,6 +19,12 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: the adopter lane, and the 0.x refusal as a declaration
+
+The stamped lane is generated now, not authored: `npm run template` writes `templates/adopter/.github/workflows/publish.yml` from the same renderer the shell uses, and `template:check` refuses drift. The adopter fragments for pypi and crates are the shell fragments with `npx --no-install coreforge verify-release` in place of the in-repo script, and a test pins that relationship rather than trusting two copies to stay in step.
+
+The 0.x publish refusal is off by default and opt-in per tree via `release.refuseZero`. It was a family policy for one lane - the OIDC lane serves 1.0.0+, and 0.x was the manual ship lane - not a safety property, and most projects start at 0.x. A tree that ships 1.0.0+ only says so; the shell no longer decides for it. The gate that remains in every lane is the one that matters: on a tag push, the tag must equal the packaged version.
+
 ### Added: pypi and crates publish jobs, each proving its own bytes
 
 The lane can now publish to all three registries. `lib/publish/lane/jobs/pypi.shell.yml` builds with `python -m build`, publishes through `pypa/gh-action-pypi-publish` on OIDC, and then runs the `--pypi` verify leg on the served files. `crates.shell.yml` runs `cargo package`, mints a token with `rust-lang/crates-io-auth-action`, publishes, and runs the `--crates` leg on the `.crate` it built. Both actions are SHA-pinned, and both jobs are idempotent: they ask the registry whether the version is already served and skip rather than fail a re-run.

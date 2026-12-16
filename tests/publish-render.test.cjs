@@ -67,3 +67,30 @@ test('the release job attaches every artifact, not one hard-coded tarball', () =
   assert.match(text, /ship\/\*\/\*/)
   assert.doesNotMatch(text, /TARBALL="\$\(ls/)
 })
+
+test('0.x is allowed unless the tree declares the refusal', () => {
+  const allowed = renderPublishLane({ flavor: 'shell', publishers: ['npm'] })
+  assert.doesNotMatch(allowed, /refusing \$V/)
+  assert.match(allowed, /0\.x is allowed: release\.refuseZero is false/)
+  const refused = renderPublishLane({ flavor: 'shell', publishers: ['npm'], refuseZero: true })
+  assert.match(refused, /this tree declares release\.refuseZero/)
+  assert.match(refused, /0\.\*\) echo "publish gate: refusing/)
+})
+
+test('the adopter flavor renders all three publishers with the installed tool', () => {
+  const yaml = require('js-yaml')
+  const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'crates'] }))
+  assert.deepEqual(Object.keys(doc.jobs), ['publish', 'publish-pypi', 'publish-crates', 'release', 'verify'])
+  const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'crates'] })
+  assert.match(text, /npx --no-install coreforge verify-release --pypi/)
+  assert.match(text, /npx --no-install coreforge verify-release --crates/)
+})
+
+test('the adopter fragments are the shell fragments plus the installed tool', () => {
+  const { readFileSync } = require('node:fs')
+  for (const id of ['pypi', 'crates']) {
+    const shell = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.shell.yml`), 'utf8')
+    const adopter = readFileSync(join(ROOT, `lib/publish/lane/jobs/${id}.adopter.yml`), 'utf8')
+    assert.equal(adopter, shell.replaceAll('node lib/verify-release.cjs', 'npx --no-install coreforge verify-release'))
+  }
+})

@@ -13,7 +13,8 @@ const site = {
   "release": {
     "publishers": [
       "npm"
-    ]
+    ],
+    "refuseZero": false
   },
   "repo": "https://github.com/dhaupin/coreforge",
   "npm": "https://www.npmjs.com/package/coreforge",
