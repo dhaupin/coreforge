@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the tools the battery runs are declared, not installed mid-lane
+
+`npm run verify` could not pass on a fresh `npm ci`. Its `lint:packs` leg needs packstruct, and packstruct was not a devDependency - the lane installed it `--no-save` inside the step. So the only tree that could run the full ladder was one where someone had already installed the tool by hand, and the failure read as a red tree (`PACKSTRUCT_MISSING`) rather than a missing declaration.
+
+The same shape sat one level out. poststruct was declared and also installed `--no-save` in the step, so the declared pin and the installed one were two facts that happened to agree. A stamped site had both tools only as ad-hoc installs, which meant its battery could not be reproduced locally at all.
+
+packstruct and poststruct are exact devDependencies now - in the shell's manifest and in the stamped site's - so `npm ci` is the install in both trees, and a hand-run gets the version CI runs. The lanes still run the verb, which is what proves the declared version is the one that ran; only the redundant install steps left. crashtest and eyestruct stay install-on-demand: they are arm-gated slots, and installing a browser harness on every push to run nothing is worse than a `--no-save` line that never fires.
+
+`check-manifest-pins` reads both sources now. It derived pins from `npm install <engine>@<version>` lines only, so the first removal would have reported the table's own rows as orphans; a manifest declaration counts as a pin, exact only (a range is a floor, and prestruct's floor is `check-prestruct-pins`' business), and a disagreement between the shell and the stamped manifest fails naming both sides. `coreforge update` already merges missing template keys into a site's `package.json`, so an existing adopter picks the two declarations up without a hand edit.
+
+`npm run check` runs the pack lint too, so a pack manifest that would ride the published tarball cannot break while the local battery is green, and `prepublishOnly` (which calls `check`) refuses the publish. `verify` no longer names the leg twice.
+
 ### Fixed: the ladder's allow list is derived, not remembered
 
 The verify job passed `--allow "web/,docs/,tests/,labs/,packs/,templates/,.github/"` as a literal in its `run:` block, and that literal was the only place the exemptions were written down. Two things followed from it.

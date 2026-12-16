@@ -80,6 +80,9 @@ test('the adopter lanes carry the family tool slots (packstruct + the arm-gated 
   // arm-gated on the config (an unconfigured `crashtest run` is a hard exit 2,
   // never a pass - the family forbids theater).
   assert.match(test, /npm run lint:packs/, 'the adopter battery must run the packstruct lane')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8')).devDependencies.packstruct, '1.1.5',
+    'the adopter manifest must declare packstruct, exactly - the lane has no install step to fall back on')
+  assert.doesNotMatch(test, /npm install --no-save[^\n]*packstruct/, 'the adopter battery installs packstruct ad hoc again')
   assert.match(test, /hashFiles\('crashtest\.config\.js'\)/, 'the crashtest lane must arm-gate on the config')
   // The release ladder installs the tool in EVERY job that calls it (the
   // release job calls `coreforge release-notes`), so a lockless adopter is not
@@ -143,12 +146,34 @@ test('the stamped battery carries the arm-gated eyestruct leg (issue #35)', () =
 })
 
 test('the stamped battery audits the shipped tree (poststruct)', () => {
-  const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(adopter, /poststruct@1\.6\.0/, 'the adopter battery must pin poststruct exactly')
+  // The pin is a declared devDependency, not a --no-save install: `npm ci` is
+  // the install, so a hand-run gets the version CI does. The lane still runs
+  // the audit, which is what proves the declared version is the one that ran.
+  const ADOPTER = path.join(ROOT, 'templates', 'adopter')
+  const adopter = fs.readFileSync(path.join(ADOPTER, '.github', 'workflows', 'test.yml'), 'utf8')
+  const adopterPkg = JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8'))
+  assert.equal(adopterPkg.devDependencies.poststruct, '1.6.0', 'the adopter manifest must declare poststruct, exactly')
   assert.match(adopter, /audit web\/dist/, 'the adopter battery must audit the baked tree')
+  assert.doesNotMatch(adopter, /npm install --no-save[^\n]*poststruct/, 'the adopter battery installs poststruct ad hoc again')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(own, /poststruct@1\.6\.0/, 'the dogfood battery must pin poststruct exactly')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).devDependencies.poststruct, '1.6.0',
+    'the dogfood manifest must declare poststruct, exactly')
   assert.match(own, /check-shipped\.cjs/, 'the dogfood runs the audit through the gate wrapper')
+  assert.doesNotMatch(own, /npm install --no-save[^\n]*poststruct/, 'the dogfood battery installs poststruct ad hoc again')
+})
+
+test('the shell declares the tools its own battery runs (a clean npm ci can verify)', () => {
+  // The gap this closes: packstruct was installed with --no-save inside the
+  // lane only, so `npm run verify` on a fresh `npm ci` died on
+  // PACKSTRUCT_MISSING and read as a red tree. A tool the battery cannot run
+  // without is a declaration, and an EXACT one - a range floats.
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  for (const tool of ['packstruct', 'poststruct']) {
+    assert.ok(pkg.devDependencies[tool], `${tool} must be a devDependency - the battery cannot install it ad hoc and be hand-runnable`)
+    assert.match(pkg.devDependencies[tool], /^\d+\.\d+\.\d+/, `${tool} must be an exact pin, not a range`)
+  }
+  const lane = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
+  assert.doesNotMatch(lane, /npm install --no-save[^\n]*packstruct/, 'the shell battery installs packstruct ad hoc again')
 })
 
 test('the template ships NEUTRAL placeholder art, never the shell\'s own brand', () => {

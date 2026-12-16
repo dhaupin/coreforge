@@ -9,13 +9,15 @@ name: test
 # never false-red; a slot wakes the day its input exists):
 #   packstruct - WIRED. Manifest lint over packs/ (empty shell -> 0 packs
 #     checked, exit 0; the first pack.json is gated from its first commit).
+#     Declared as an exact devDependency, so `npm ci` above is the install
+#     and this lane runs the version the manifest names.
 #   crashtest  - WIRED-WHEN-READY. The step arm-gates on
 #     crashtest.config.js existing (hashFiles) because `crashtest run`
 #     without a config is a hard exit 2, not a pass - a shell with no
 #     handlers/scripts to attack keeps the step parked instead of fake-red.
 #   poststruct - WIRED (2026-12-05). Audits the BAKED tree, not the source:
-#     head tags, canonical, sitemap, JSON-LD, one-h1, skip link. Installed
-#     pinned with --no-save below and run through lib/gates/check-shipped.cjs
+#     head tags, canonical, sitemap, JSON-LD, one-h1, skip link. An exact
+#     devDependency like packstruct, run through lib/gates/check-shipped.cjs
 #     right after the web build. (It does NOT see stray body text - that class
 #     is check-head's and eyestruct's; see labs/TASKS.md.)
 #   eyestruct  - WIRED (2026-12-05). labs/.eyes/ carries the canon: five
@@ -23,6 +25,12 @@ name: test
 #     system-chromium-156. The `gate` verb is browserless and read-only, so
 #     the step needs no chrome. (Capturing a NEW canon does: run `walk` then
 #     `adopt` then `ratify` with EYESTRUCT_BROWSER=/usr/bin/chromium.)
+#
+# A tool this battery cannot run without is a devDependency, not a --no-save
+# install: the declared pin is what a hand-run `npm run verify` gets too, and
+# the lane still runs the verb, so the version that ran is the version named.
+# crashtest and eyestruct stay install-on-demand - they are arm-gated slots,
+# and installing a browser harness on every push to run nothing is worse.
 
 on:
   push:
@@ -86,12 +94,10 @@ jobs:
         run: npm run build --prefix web && node lib/gates/check-head.cjs
 
       # poststruct audits the bytes that shipped (the source gates cannot see
-      # a tag that is present but commented out). PINNED to npm 1.5.0: the
-      # gate arms the prose pack and holds the warn count at zero, so the
-      # voice rules gate here exactly as they do for an adopter.
-      - name: Install poststruct (pinned)
-        run: npm install --no-save --no-audit --no-fund poststruct@1.6.0
-
+      # a tag that is present but commented out). It is an exact
+      # devDependency, so `npm ci` installed it: the gate arms the prose pack
+      # and holds the warn count at zero, so the voice rules gate here exactly
+      # as they do for an adopter.
       - name: poststruct audit web/dist (the shipped tree)
         run: node lib/gates/check-shipped.cjs
 
@@ -116,13 +122,9 @@ jobs:
       # runs packstruct over the repo's own install (node_modules/.bin first,
       # then PATH), default dir = the packs ROOT (the packs/public footgun
       # reads as "0 packs checked"). A manifest declaring an entry that
-      # doesn't ship dies here, at author time.
-      # PINNED to npm 1.1.0 - packstruct's pin convention is the struct
-      # ladder (0.9.x manual, 1.0.0+ tag-published), and bumps move the
-      # MANIFEST.md row in the same commit.
-      - name: Install packstruct (pinned)
-        run: npm install --no-save --no-audit --no-fund packstruct@1.1.5
-
+      # doesn't ship dies here, at author time. The pin is the exact
+      # devDependency `npm ci` installed, and a bump moves the MANIFEST.md row
+      # in the same commit.
       - name: packstruct lint packs/ (wrapper verb)
         run: npm run lint:packs
 
