@@ -174,6 +174,7 @@ function checkTree(root, opts = {}) {
     // repo-level: it compares the shell's lane with the stamped copy, so it
     // only means something in the coreforge repo itself.
     ['gates/check-release-lane.cjs', 'release lane', 2, () => has('templates/adopter')],
+    ['gates/check-version-census.cjs', 'version census', 2, () => has('pyproject.toml') || has('Cargo.toml')],
     ['gates/check-mount.cjs', 'mount', 2, () => web],
     ['gates/check-ownership.mjs', 'ownership', 3, () => true],
     ['gates/check-pack.mjs', 'pack', 3, () => has('packs')],

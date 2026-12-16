@@ -19,6 +19,12 @@ A fourth, smaller thing did come across: `npm pack --dry-run` runs before the pu
 
 What the shell's lane has that mycelium's does not: the verify leg compares the *served* tarball's sha512 against the registry's own integrity metadata and diffs the GH source tarball against `git archive` of the release commit. mycelium's verify compares local digests against the registry - the same truth for pypi and crates, but it says nothing about the release object. That is the one thing mycelium should take back; the pypi and crates legs themselves are their own version, designed as OIDC connectors rather than a wider default (labs/prd-multi-registry-release-lanes.md).
 
+### Added: the verify legs, and one version across manifests
+
+`lib/verify-release.cjs` gained the two legs the connectors promised. `--pypi <dist-dir> --name <pkg> --version <v>` compares every local wheel and sdist against the digest the registry publishes and refuses a served file this build did not produce - an sdist that never made it, or a wheel from an older build, is a broken version even when the name and version look right. `--crates <file> --name <crate>` compares the local `.crate` checksum against the version record the registry serves. Both are proven against a real HTTP server in `tests/publish-verify-legs.test.cjs`, so the assertions have a standing receipt instead of living only on release day.
+
+`lib/version-census.cjs` derives one version from `package.json`, `pyproject.toml`, and `Cargo.toml` and refuses a disagreement by name. A Cargo version inherited from the workspace is refused rather than guessed, because the census reads source and never infers. `lib/gates/check-version-census.cjs` is tier 2 with a `when` guard: a tree with one ecosystem prints SKIP, since a check that can never fail proves nothing.
+
 ### Added: the publish-connector registry
 
 `lib/publish/` is the registry the connector docs describe, and the first slice of the next version. One descriptor per registry - `npm`, `pypi`, `crates` - declaring where its version lives, what it ships, how it publishes, what proves the served bytes, and what a human must register. Two laws are enforced by the loader rather than documented and hoped for: a connector with no `verify` leg is refused (no publish without proof), and a publish command naming a secret or token is refused (OIDC only). A third is enforced by `check-release-lane`: a tree that publishes to a registry the shell does not know is refused by name, so the registry cannot silently fall behind the lanes.
