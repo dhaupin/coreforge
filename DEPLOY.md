@@ -159,8 +159,13 @@ git tag vX.Y.Z && git push origin vX.Y.Z
 
 # 8. the receipt, from the registry rather than the ledger row
 npm view coreforge version && npm view coreforge time
+#    the same trust ladder CI runs, by hand - the served tarball, then the release:
+node lib/verify-release.cjs --npm --allow auto
+node lib/verify-release.cjs --gh --tag vX.Y.Z --asset coreforge-X.Y.Z.tgz
 #    then, in railyard: node scripts/check-npm-tracking.cjs --live
 ```
+
+`--allow auto` derives the prefix exemptions from `package.json`'s `files`, which is what makes a hand-run agree with the lane (the lane passes the same flag). Before that, the list lived only inside the workflow's `run:` block: a hand-run without it reported this shell's own `packs/` as forbidden, and the copy in the lane had drifted to name five directories the tarball has never carried.
 
 Two traps this sequence exists to close. **The announcement row's "live" column** is a claim about npm, so write the date only after step 8 confirms the version, or leave it numberless - a row saying "staged for npm" outlives the staging and then lies. **The sign-off after a cut** is the byte-identical comparison `verify-release` does (`--npm` against `--gh --tag`), because two tarballs that merely both install are not the same tarball.
 

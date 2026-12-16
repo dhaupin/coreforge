@@ -6,6 +6,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the ladder's allow list is derived, not remembered
+
+The verify job passed `--allow "web/,docs/,tests/,labs/,packs/,templates/,.github/"` as a literal in its `run:` block, and that literal was the only place the exemptions were written down. Two things followed from it.
+
+A hand-run without it reported this shell's own `packs/` as forbidden. The 1.7.0 sign-off ran the ladder by hand, got four forbidden-prefix hits, and read them as a tarball defect - the remedy written down afterwards was to drop `packs` from `files`, which would have taken `create --theme ledger` away from every npm consumer, since the pack it vendors is the one riding that directory. The ladder was not wrong about the file; it was wrong about the tree, because the only statement that `packs/` is deliberate lived in a workflow.
+
+The literal had also rotted. `web/`, `docs/`, `tests/`, `labs/`, and `.github/` are not in `files` and have never been in a published tarball, so five of the seven names described a tree this is not. `packs/` was the one that mattered, and it was the one a careless edit could have dropped.
+
+`--allow auto` derives the prefixes from `package.json`'s `files`: every entry that names a directory becomes a prefix, decided against the tree on disk (a trailing slash decides it for a fixture with no tree behind it). `files` is the declaration npm publishes from, so a list read from it cannot drift from the tarball it describes. The lane passes `auto` now, and DEPLOY's cut sequence names the same command, so the hand-run and CI return one verdict.
+
+Two refusals keep it honest. A wildcard, a negation, or a whole-tree entry is refused by name rather than approximated - `files: ["*"]` would exempt the entire tarball from the prefix rule, which is the opposite of what `--allow` means - and so is a tree with no `files` at all, rather than an empty allow list passing in silence. The suffix and dotfile rules still apply inside an exempted prefix, so a smuggled `.env` or `.map` is still refused.
+
+Three tests. The live tree's own tarball passes with the derived list, which is the receipt the literal never had. The derivation and its two refusals are pinned directly. And a doctored tarball carrying a directory `files` never declared is still refused by name, which is what makes `auto` a derivation and not a blanket pass.
+
 ## [1.8.4] - 2026-12-05
 
 ### Fixed: the dry-run guard is the renderer's job

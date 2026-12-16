@@ -30,11 +30,11 @@ const root = path.resolve(__dirname, '..')
 const script = path.join(root, 'lib', 'verify-release.cjs')
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
-// This shell ships the whole rig on purpose (web/, docs/, tests/, labs/,
-// packs/, templates/, .github/ - the copy source an adopter diffs), so those
-// prefixes are permitted by name. The family defaults still refuse source
-// maps, .env*, and node_modules.
-const allow = 'web/,docs/,tests/,labs/,packs/,templates/,.github/'
+// This shell ships its rig on purpose (packs/ rides the tarball so
+// `create --theme ledger` has a pack to vendor), so the ladder derives its
+// prefix exemptions from `package.json`'s `files` rather than a hand-kept
+// list. The family defaults still refuse source maps, .env*, and node_modules.
+const allow = 'auto'
 
 function packTree(dest) {
   // npm pack of the repo root: the same files npm publish will include.
@@ -63,6 +63,10 @@ test('the pack ladder verifies real npm pack output (contents + identity + consu
   const out = `${r.stdout}\n${r.stderr}`
   assert.equal(r.status, 0, `pack ladder failed (${r.status}):\n${out}`)
   assert.ok(out.includes('PASS forbidden scan'), 'forbidden scan never ran')
+  // `packs/` rides this tarball on purpose, so `--allow auto` must derive it
+  // from `files` - the hand-kept list this replaced was the only place it was
+  // ever written down, and it named five directories the tarball never carried.
+  assert.match(out, /--allow auto: [^\n]*packs\//, `the derived allow list did not come from \`files\`:\n${out}`)
   assert.ok(out.includes('PASS served set == npm pack of this tree'), 'expected-set equality never asserted')
   assert.ok(out.includes('PASS identity: coreforge@'), 'identity line missing')
   // This shell declares no main/exports/bin, so the default load probe is a
@@ -274,5 +278,56 @@ test('--allow exempts the prefix hit only, never a suffix or dotfile hit', () =>
   assert.ok(out.includes('packs/public/.env (forbidden suffix .env)'), `missing the .env suffix hit:\n${out}`)
   assert.ok(out.includes('packs/public/leak.js.map (forbidden suffix .map)'), `missing the .map suffix hit:\n${out}`)
   assert.ok(!out.includes('(forbidden path prefix packs/)'), `the allowed prefix still fired:\n${out}`)
+  fs.rmSync(toy, { recursive: true, force: true })
+})
+
+// ---- --allow auto: the list is derived, not remembered -------------------
+// The shell's lane carried the exemptions as a literal in its `run:` block.
+// A hand-run without it reported the shell's own packs/ as forbidden, and the
+// literal itself had rotted to name five directories the tarball has never
+// carried. `auto` reads `package.json` files instead - the same declaration
+// npm publishes from - so the verdict cannot drift from the tarball.
+
+test('--allow auto derives prefixes from the directory entries of `files`', () => {
+  const { allowPrefixesFromFiles } = require(script)
+  // The live tree: the four directories it ships, and none of the five files.
+  assert.deepEqual(allowPrefixesFromFiles(pkg.files, root).prefixes, ['bin/', 'lib/', 'templates/', 'packs/'])
+  // A trailing slash names a directory even with no tree behind it, and a
+  // file entry exempts nothing.
+  assert.deepEqual(allowPrefixesFromFiles(['packs/', 'README.md'], null).prefixes, ['packs/'])
+})
+
+test('--allow auto refuses a declaration it cannot read as a prefix', () => {
+  const { allowPrefixesFromFiles } = require(script)
+  // A wildcard would exempt the whole tarball from the prefix rule, which is
+  // the opposite of what --allow means: refused by name, with the remedy.
+  const wild = allowPrefixesFromFiles(['*', 'lib'])
+  assert.deepEqual(wild.prefixes, ['lib/'])
+  assert.match(wild.problems.join(' '), /"\*".*pass --allow p1\/,p2\//)
+  // No `files` at all is a refusal too, never an empty allow list silently.
+  const none = allowPrefixesFromFiles(undefined)
+  assert.deepEqual(none.prefixes, [])
+  assert.match(none.problems.join(' '), /needs a `files` list/)
+})
+
+test('--allow auto is not a blanket pass: a dir `files` never declared still fails', () => {
+  const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-auto-'))
+  fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, files: ['packs'] }, null, 2))
+  fs.mkdirSync(path.join(toy, 'packs'), { recursive: true })
+  fs.writeFileSync(path.join(toy, 'packs', 'pack.json'), '{}\n')
+  const r = spawnSync('npm', ['pack', '--pack-destination', toy], { cwd: toy, encoding: 'utf8', timeout: 120000, env: packEnv() })
+  assert.equal(r.status, 0, `toy npm pack failed: ${r.stderr}`)
+  const ex = path.join(toy, 'extracted')
+  fs.mkdirSync(ex, { recursive: true })
+  assert.equal(spawnSync('tar', ['-xzf', path.join(toy, `coreforge-${pkg.version}.tgz`), '-C', ex], { encoding: 'utf8' }).status, 0)
+  fs.mkdirSync(path.join(ex, 'package', 'models'), { recursive: true })
+  fs.writeFileSync(path.join(ex, 'package', 'models', 'smuggled.bin'), 'must never ship\n')
+  const doctored = path.join(toy, 'doctored.tgz')
+  assert.equal(spawnSync('tar', ['-czf', doctored, '-C', path.join(ex, 'package'), '.'], { encoding: 'utf8' }).status, 0)
+  const rv = spawnSync('node', [script, '--pack', doctored, '--version', pkg.version, '--allow', 'auto'], { cwd: toy, encoding: 'utf8', timeout: 300000 })
+  const out = `${rv.stdout}\n${rv.stderr}`
+  assert.equal(rv.status, 1, `the undeclared dir passed (${rv.status}):\n${out}`)
+  assert.ok(out.includes('models/smuggled.bin (forbidden path prefix models/)'), `the refusal does not name the undeclared dir:\n${out}`)
+  assert.ok(!out.includes('(forbidden path prefix packs/)'), `the declared dir was not exempted:\n${out}`)
   fs.rmSync(toy, { recursive: true, force: true })
 })
