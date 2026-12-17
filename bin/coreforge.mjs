@@ -98,6 +98,12 @@ if (cmd === 'publish') {
   }
   const dirIdx = rest.findIndex((a) => a !== 'publish' && a !== 'declare' && !a.startsWith('--') && rest[rest.indexOf(a) - 1] !== '--publishes')
   const target = resolvePath(rest[dirIdx] || '.')
+  // Every path below reads the config; a missing one used to surface as a bare
+  // ENOENT out of readFileSync, naming neither the tree nor the fix.
+  if (!existsSync(join(target, 'site.config.js'))) {
+    console.error(`publish declare: FAIL (no site.config.js at ${join(target, 'site.config.js')} - not a stamped site)`)
+    process.exit(1)
+  }
   const flag = rest.indexOf('--publishes')
   const { applyPublishers, normalizePublishers, laneFor } = renderPublish
 
@@ -392,6 +398,14 @@ function create(root) {
   // trace) and a directory that already is a site (create never clobbers, so it
   // kept the foreign config and then failed inside sync, naming a field of a
   // config the caller did not just write).
+  // `--template` is parsed for `update` (which stamps from a template dir); it
+  // was accepted and silently ignored here, so a caller who pointed at their own
+  // tree got the shell's 97 files instead.
+  if (flagValue('--template')) {
+    console.error('coreforge create: FAIL (--template is an update flag - create stamps from the shell\'s own templates/site)')
+    console.error('  to start from a tree you already have, run `coreforge update <dir> --adopt`')
+    return 1
+  }
   // Two destinations is not a choice to guess: `--root` won silently and the
   // positional path was never written.
   const otherTarget = flagValue('--root') || flagValue('--dir')
@@ -506,6 +520,15 @@ function create(root) {
           ? `profile "${profileName}": ${p} (the stamped template ships the docs half - use landing, content, docs, or static)`
           : `profile "${profileName}": ${p}`,
       ),
+    )
+  }
+  // A one-character name leaves `Terms | X` at 9 characters, under the
+  // 10-character floor the shipped gate enforces with a zero-warning budget, so
+  // the stamped tree fails its own `npm run build`. The home title carries the
+  // tagline when the name is short (scaffold), but the per-page titles cannot.
+  if (String(site.name).trim().length < 2) {
+    choiceErrors.push(
+      `name "${site.name}" is one character - the page titles ("Terms | ${site.name}") fall under the 10-character floor the shipped gate enforces; pass a name of at least 2 characters`,
     )
   }
   // The publisher set is a choice like the theme: an uncurated registry used to

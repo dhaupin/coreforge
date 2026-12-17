@@ -1107,3 +1107,13 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - The hiding place was doctor itself: it ran the tier-1/2 slice. It runs the full battery now.
 - mycelium: `check --all` = 36 gates, only `lock` fails (coreforge 1.8.4 is unpublished in this sandbox, so the lock cannot resolve it) - everything else green, including the docs-link and theme legs against baseurl `/mycelium`.
 - Receipts: 565 tests / 0 fail (1 new), 39 gates, dogfood doctor PASS.
+
+### The fourteenth pass, fifth corner: the name, the flag, the release verbs
+
+- `create --name Xy` then `npm run build` failed `SHIPPED: poststruct refused the baked tree` (`title 2 chars`) - the home title carries the tagline now; a one-character name (every page title under the floor) is refused.
+- `create --template <dir>` accepted the flag and stamped the shell's own tree - refused, `--template` is `update`'s.
+- `release-notes` / `verify-release` in the wrong directory: bare `node:fs` ENOENT stack -> named.
+- `publish declare` on a non-site: `ENOENT` -> named.
+- Verified end to end: `create --name Xy` -> `npm install --prefix web` -> `coreforge build` = 7/7 pages, `HEAD: PASS`, `SHIPPED: PASS`.
+- mycelium end to end with the merged shell: `update` (no `.gitattributes` conflict), `--write-needs` seeded the three shared pages + their routes, `sync:check` PASS, `update --check` "up to date", web build 27/27 pages with `HEAD: PASS` + `SHIPPED: PASS`, `check --all` 36 gates with only `lock` failing (1.8.4 unpublished here).
+- Receipts: 570 tests / 0 fail (5 new), 39 gates, template + sync current, dogfood doctor PASS.
