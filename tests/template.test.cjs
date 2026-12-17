@@ -95,22 +95,22 @@ test('the adopter lanes carry the family tool slots (packstruct + the arm-gated 
 })
 
 test('the template ships the packs slot (README + gitignore + public/.gitkeep)', () => {
-  for (const rel of ['packs/README.md', 'packs/.gitignore', 'packs/public/.gitkeep']) {
+  for (const rel of ['packs/README.md', 'packs/gitignore.txt', 'packs/public/.gitkeep']) {
     assert.ok(fs.existsSync(path.join(OUT, rel)), `templates/site/${rel} must exist`)
   }
 })
 
-test('the template ships a .gitignore', () => {
-  assert.ok(fs.existsSync(path.join(OUT, '.gitignore')), 'templates/site/.gitignore must exist')
+test('the template ships a .gitignore (packed under a plain name)', () => {
+  assert.ok(fs.existsSync(path.join(OUT, 'gitignore.txt')), 'templates/site/gitignore.txt must exist')
 })
 
 test('the template .gitignore ignores the in-tree Jekyll + pagefind products (issue #48)', () => {
   // `npm run docs` builds IN-TREE, so Jekyll + pagefind drop products beside
   // the source. The template must ignore them or every adopter rediscovers the
   // untracked-noise trap (gamestruct had to add these by hand).
-  const text = fs.readFileSync(path.join(OUT, '.gitignore'), 'utf8')
+  const text = fs.readFileSync(path.join(OUT, 'gitignore.txt'), 'utf8')
   for (const line of ['docs/.jekyll-cache/', 'docs/.jekyll-metadata', 'docs/pagefind/', 'docs/pagefind*']) {
-    assert.ok(text.includes(line), `templates/site/.gitignore must ignore ${line}`)
+    assert.ok(text.includes(line), `templates/site/gitignore.txt must ignore ${line}`)
   }
   // And the dogfood's own .gitignore must carry them too (same law, both trees).
   const root = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8')
