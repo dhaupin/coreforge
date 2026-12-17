@@ -1080,3 +1080,15 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - two dogfood docs links missing the baseurl, hidden by the same prefix blind spot (fixed the links, and the gate now names the missing prefix);
 - `.gitattributes` treated as shell-owned, so an adopter's own copy became a staged conflict (site-owned now, like `.gitignore`).
 - Receipts: 555 tests / 0 fail (6 new), 39 gates, template + sync current.
+
+### The fourteenth pass, second half: the update lane
+
+- `site.json` (bad JSON, an array, a non-string `name`) threw stacks -> named refusals, nothing stamped.
+- `--publishes npm,rubygems` printed a correct refusal and left a half-stamped tree -> validated with the theme/layout/profile choices, before the first write.
+- `--version 2.1` stamped a package npm cannot pack -> semver is required, a leading `v` is stripped.
+- a 200-char name derived a 282-char description the meta gate refuses -> the derived sentence is built to fit 70-165.
+- a corrupt `.coreforge/stamp.json` threw a stack out of `update` and `doctor` -> named, with the `--adopt` fix.
+- `update` ran an older shell over a tree stamped by a newer one -> refused by name.
+- Re-checked mycelium's update set against the new code: `.gitattributes` is gone from `conflicts:` (site-owned now), `added` is the two docs pages + the shared renderer, and `siteChanged` is the same five files as before.
+- Checked for case-colliding paths across the tree (a macOS/Windows checkout hazard): none - `Markdown.jsx` and `markdown.js` differ by extension, not case.
+- Receipts: 562 tests / 0 fail (7 new), 39 gates, template + sync current, dogfood doctor PASS.

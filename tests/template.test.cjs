@@ -551,3 +551,75 @@ test('--docsUrl alone derives the host and the baseurl from it', () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }
 })
+
+// A refused create must leave nothing behind, and every refusal must name the
+// file or the flag. These four did neither.
+test('a bad site.json is named, and stamps nothing', () => {
+  const cases = [
+    ['{not json\n', /site\.json is not valid JSON/],
+    ['[]\n', /must hold one JSON object/],
+    ['{"name": 42, "url": "https://x.example.com", "repo": "a/b"}\n', /name must be a string, got number/],
+  ]
+  for (const [body, want] of cases) {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-answers-')), 'site')
+    try {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, 'site.json'), body)
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir], { encoding: 'utf8' })
+      assert.equal(r.status, 1, r.stdout + r.stderr)
+      assert.match(r.stderr, want)
+      assert.doesNotMatch(r.stderr, /at .*\.mjs:/, 'no stack trace')
+      assert.equal(fs.existsSync(path.join(dir, 'site.config.js')), false, 'nothing was stamped')
+    } finally {
+      fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+    }
+  }
+})
+
+test('an uncurated --publishes is refused before anything is written', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-publishes-'))
+  const dir = path.join(parent, 'site')
+  try {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Pub Co', '--url', 'https://pub.example.com', '--repo', 'a/b', '--publishes', 'npm,rubygems'], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /rubygems: no connector/)
+    assert.equal(fs.existsSync(dir), false, 'a refused create leaves no tree at all')
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('--version must be semver, and a leading v is stripped', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-version-'))
+  try {
+    const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', path.join(parent, 'bad'),
+      '--name', 'V Co', '--url', 'https://v.example.com', '--repo', 'a/b', '--version', '2.1'], { encoding: 'utf8' })
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr)
+    assert.match(bad.stderr, /version must be semver \(X\.Y\.Z\), got "2\.1"/)
+
+    const good = path.join(parent, 'good')
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', good,
+      '--name', 'V Co', '--url', 'https://v.example.com', '--repo', 'a/b', '--version', 'v2.1.0'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(JSON.parse(fs.readFileSync(path.join(good, 'package.json'), 'utf8')).version, '2.1.0')
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// poststruct grades the baked description at 70-165 chars. A 200-char name
+// pushed the derived sentence to 282 and the stamped tree failed its own meta
+// gate; a supplied description outside the window is refused instead.
+test('a long name still derives a description the meta gate accepts', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-longname-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'L'.repeat(200), '--url', 'https://l.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    const site = require(path.join(dir, 'site.config.js')).default
+    assert.ok(site.description.length >= 70 && site.description.length <= 165, `description is ${site.description.length} chars`)
+    const meta = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-meta.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(meta.status, 0, meta.stdout + meta.stderr)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})

@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the rest of the sweep - the refusals that left a tree, and the receipt that could not be read
+
+- **A refused `--publishes` left a half-stamped tree.** The publisher set was validated after every file was written, so `--publishes npm,rubygems` printed a correct refusal and left a directory with no receipt, no sync, and a `doctor` that failed three ways. It is a choice like the theme now: validated with the others, before anything is written.
+- **A bad `site.json` threw a stack, or a TypeError from inside the fill.** `{not json`, `[]`, and `{"name": 42}` all escaped as raw parser or `name.slice` stacks. Each is now a named refusal, and nothing is stamped.
+- **`--version 2.1` stamped a tree npm cannot pack.** The publish lane compares the tag to the packaged version; `2.1` is not semver. It is refused by name now, and a leading `v` is stripped (`--version v2.1.0` -> `2.1.0`).
+- **A long name derived a description the meta gate refuses.** 200 characters produced a 282-character description against poststruct's 70-165 window. The derived sentence is built to fit (a shorter tail, the name clipped at a word boundary), and a supplied `--description` outside the window is refused with the window named.
+- **A receipt that is not JSON threw a stack out of `update` and `doctor`.** An interrupted checkout or a hand edit now reads: `.coreforge/stamp.json is not valid JSON (...) - coreforge update --adopt re-records the baseline`, and `doctor` reports it as a finding.
+- **`update` would run an older shell over a newer tree.** Every comparison assumes the tree came from this shell or an older one; an older one reads the newer files as site edits (staged conflicts) or regresses them. A stamp naming a newer version is refused by name, for `update` and `update --check`.
+
 ### Fixed: five edges a sweep of `create` and the docs gates turned up
 
 Every one of these stamps a tree that fails its own check, or ships a link that 404s.
