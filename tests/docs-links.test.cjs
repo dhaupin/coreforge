@@ -58,3 +58,26 @@ test('an external link is the author\'s business (not refused)', () => {
   const r = run(fixture('See [gh](https://github.com/dhaupin/coreforge).'))
   assert.equal(r.code, 0, r.out)
 })
+
+// The prefix is a PATH prefix. With baseurl /r, the old check read
+// `/release-lanes/` as "prefix /r, then /elease-lanes" and called a real page a
+// bad permalink. The same blind spot hid the opposite bug: a link that names a
+// real permalink but omits the prefix 404s in production, and the gate passed
+// it - which is how the dogfood shipped /release-lanes/ and /connectors/ dead.
+test('a page under a one-letter prefix is not read as a stripped prefix', () => {
+  const root = fixture('See [guide](/r/guide).')
+  fs.writeFileSync(path.join(root, 'docs', '_config.yml'), 'baseurl: /r\n')
+  fs.writeFileSync(path.join(root, 'docs', 'release-lanes.md'),
+    '---\npermalink: /release-lanes/\nlayout: default\ntitle: "Release"\n---\n\n# Release\n')
+  fs.writeFileSync(path.join(root, 'docs', 'index.md'),
+    '---\npermalink: /\nlayout: default\ntitle: "Home"\n---\n\n# Home\n\nSee [release](/r/release-lanes/).\n')
+  const r = run(root)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /DOCS LINKS: PASS/)
+})
+
+test('a link that omits the site prefix is refused by name', () => {
+  const r = run(fixture('See [guide](/guide).'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /missing site prefix - use \/demo\/guide/)
+})

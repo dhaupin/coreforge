@@ -12,7 +12,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 
 const os = require('node:os')
@@ -512,5 +512,145 @@ test('create refuses an unknown flag and names the near miss', () => {
     assert.equal(fs.existsSync(dir), false, 'and stamps nothing')
   } finally {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// Every accepted answer set must stamp a tree that passes the shell's own
+// check. A pipe in the name landed in the page heading (`# A|B Labs docs`) and
+// the docs style gate refused it as a swallowed table cell, so `create`
+// produced a red tree from a legitimate name.
+test('a name with a pipe stamps a heading the style gate accepts', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-pipe-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'A|B Labs', '--url', 'https://ab.example.com', '--repo', 'ab/ab'], { cwd: ROOT, stdio: 'pipe' })
+    assert.match(fs.readFileSync(path.join(dir, 'docs', 'index.md'), 'utf8'), /^# A\\\|B Labs docs$/m,
+      'the pipe is escaped, so the heading renders it and stays a heading')
+    assert.equal(require(path.join(dir, 'site.config.js')).default.name, 'A|B Labs')
+    const style = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-docs-style.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(style.status, 0, style.stdout + style.stderr)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// --docsUrl alone names the whole mount. The three docs answers are derived
+// apart unless the url is read for its origin and its path, and the result was
+// a config whose url said one host and whose host+baseurl said another.
+test('--docsUrl alone derives the host and the baseurl from it', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docsurl-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Doc Site', '--url', 'https://doc.example.com', '--repo', 'acme/doc',
+      '--docsUrl', 'https://docs.example.com/x/'], { cwd: ROOT, stdio: 'pipe' })
+    const docs = require(path.join(dir, 'site.config.js')).default.docs
+    assert.equal(docs.host, 'https://docs.example.com')
+    assert.equal(docs.baseurl, '/x')
+    assert.equal(docs.url, 'https://docs.example.com/x')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// A refused create must leave nothing behind, and every refusal must name the
+// file or the flag. These four did neither.
+test('a bad site.json is named, and stamps nothing', () => {
+  const cases = [
+    ['{not json\n', /site\.json is not valid JSON/],
+    ['[]\n', /must hold one JSON object/],
+    ['{"name": 42, "url": "https://x.example.com", "repo": "a/b"}\n', /name must be a string, got number/],
+  ]
+  for (const [body, want] of cases) {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-answers-')), 'site')
+    try {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, 'site.json'), body)
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir], { encoding: 'utf8' })
+      assert.equal(r.status, 1, r.stdout + r.stderr)
+      assert.match(r.stderr, want)
+      assert.doesNotMatch(r.stderr, /at .*\.mjs:/, 'no stack trace')
+      assert.equal(fs.existsSync(path.join(dir, 'site.config.js')), false, 'nothing was stamped')
+    } finally {
+      fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+    }
+  }
+})
+
+test('an uncurated --publishes is refused before anything is written', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-publishes-'))
+  const dir = path.join(parent, 'site')
+  try {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Pub Co', '--url', 'https://pub.example.com', '--repo', 'a/b', '--publishes', 'npm,rubygems'], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /rubygems: no connector/)
+    assert.equal(fs.existsSync(dir), false, 'a refused create leaves no tree at all')
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('--version must be semver, and a leading v is stripped', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-version-'))
+  try {
+    const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', path.join(parent, 'bad'),
+      '--name', 'V Co', '--url', 'https://v.example.com', '--repo', 'a/b', '--version', '2.1'], { encoding: 'utf8' })
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr)
+    assert.match(bad.stderr, /version must be semver \(X\.Y\.Z\), got "2\.1"/)
+
+    const good = path.join(parent, 'good')
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', good,
+      '--name', 'V Co', '--url', 'https://v.example.com', '--repo', 'a/b', '--version', 'v2.1.0'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(JSON.parse(fs.readFileSync(path.join(good, 'package.json'), 'utf8')).version, '2.1.0')
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// poststruct grades the baked description at 70-165 chars. A 200-char name
+// pushed the derived sentence to 282 and the stamped tree failed its own meta
+// gate; a supplied description outside the window is refused instead.
+test('a long name still derives a description the meta gate accepts', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-longname-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'L'.repeat(200), '--url', 'https://l.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    const site = require(path.join(dir, 'site.config.js')).default
+    assert.ok(site.description.length >= 70 && site.description.length <= 165, `description is ${site.description.length} chars`)
+    const meta = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-meta.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(meta.status, 0, meta.stdout + meta.stderr)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// Two destinations is a guess, and the guess dropped one: `--root` won and the
+// positional path was never written.
+test('create refuses two destinations by name', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-two-'))
+  try {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', path.join(parent, 'a'),
+      '--name', 'Two Co', '--url', 'https://two.example.com', '--repo', 'a/b', '--root', path.join(parent, 'b')], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /two destinations/)
+    assert.equal(fs.existsSync(path.join(parent, 'a')), false)
+    assert.equal(fs.existsSync(path.join(parent, 'b')), false)
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// A root that is not a site reached the ESM importer, which reported a Node
+// internal (`Cannot find module ... imported from lib/root.cjs`) - it named the
+// tool, not the tree.
+test('a root with no site.config.js is named by every verb that reads one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-nosite-'))
+  try {
+    const sync = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'sync.mjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(sync.status, 1)
+    assert.match(sync.stderr, /no site\.config\.js at/)
+    assert.doesNotMatch(sync.stderr, /Cannot find module|ERR_MODULE_NOT_FOUND/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
   }
 })

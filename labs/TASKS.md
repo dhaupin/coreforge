@@ -1070,3 +1070,32 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - **`doctor` counted the updates-dir marker** (`.coreforge/updates/.gitignore`) as a conflict and told the reader to merge or delete it - and its count disagreed with `update`'s own report. Fixed, with a test in `tests/update.test.cjs`.
 - **A failed lock refresh reported npm's log-path line** as the cause. It names the first real `npm error` line now.
 - **Family note**: `npm view coreforge version` is 1.8.3 while the repo (and the stamp the probe wrote) says 1.8.4, so the probe's LOCK gate failed on an unpublished version - the 1.8.4 release is still pending, and mycelium must not update until it is published.
+
+### The fourteenth pass: the edge sweep
+
+- Swept `create` over 20 names, 12 urls, 8 repo forms and 9 docs-flag combinations, then every stamped tree through `doctor`. Five defects, all of the same class (an accepted answer set stamps a tree its own check refuses, or a surface links somewhere that does not exist):
+- pipe in a name -> heading -> docs style FAIL (escape the heading, teach the gate the escape);
+- `--docsUrl` alone -> a docs trio that disagrees with itself (derive host+baseurl from it, validate the trio);
+- a one-letter baseurl read as a string prefix of an unrelated path (path boundary);
+- two dogfood docs links missing the baseurl, hidden by the same prefix blind spot (fixed the links, and the gate now names the missing prefix);
+- `.gitattributes` treated as shell-owned, so an adopter's own copy became a staged conflict (site-owned now, like `.gitignore`).
+- Receipts: 555 tests / 0 fail (6 new), 39 gates, template + sync current.
+
+### The fourteenth pass, second half: the update lane
+
+- `site.json` (bad JSON, an array, a non-string `name`) threw stacks -> named refusals, nothing stamped.
+- `--publishes npm,rubygems` printed a correct refusal and left a half-stamped tree -> validated with the theme/layout/profile choices, before the first write.
+- `--version 2.1` stamped a package npm cannot pack -> semver is required, a leading `v` is stripped.
+- a 200-char name derived a 282-char description the meta gate refuses -> the derived sentence is built to fit 70-165.
+- a corrupt `.coreforge/stamp.json` threw a stack out of `update` and `doctor` -> named, with the `--adopt` fix.
+- `update` ran an older shell over a tree stamped by a newer one -> refused by name.
+- Re-checked mycelium's update set against the new code: `.gitattributes` is gone from `conflicts:` (site-owned now), `added` is the two docs pages + the shared renderer, and `siteChanged` is the same five files as before.
+- Checked for case-colliding paths across the tree (a macOS/Windows checkout hazard): none - `Markdown.jsx` and `markdown.js` differ by extension, not case.
+- Receipts: 562 tests / 0 fail (7 new), 39 gates, template + sync current, dogfood doctor PASS.
+
+### The fourteenth pass, third corner: destinations and roots
+
+- `create <dir> --root <other>` silently wrote only `--root` -> refused by name, nothing written.
+- a root that is not a site reported `Cannot find module ... imported from lib/root.cjs` from `check` and an ESM loader stack from `sync` -> one named line from both, via a `coreforge_*` refusal code.
+- Swept destination shapes (spaces, unicode, deep parents, trailing slash, relative cwd), `create` twice, and the update flag combinations: all behaved; `--adopt --check` and `--write-needs --check` refuse by name.
+- Receipts: 564 tests / 0 fail (2 new).

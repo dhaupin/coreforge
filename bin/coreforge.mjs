@@ -357,8 +357,29 @@ function readAnswers(root) {
     else flags[key] = rest[++i]
   }
   const answersFile = join(root, 'site.json')
-  if (existsSync(answersFile)) return { ...JSON.parse(readFileSync(answersFile, 'utf8')), ...flags }
-  return flags
+  if (!existsSync(answersFile)) return { file: null, ...flags }
+  let parsed
+  try {
+    parsed = JSON.parse(readFileSync(answersFile, 'utf8'))
+  } catch (e) {
+    const err = new Error(`${answersFile} is not valid JSON (${e.message})`)
+    err.answersFile = true
+    throw err
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    const err = new Error(`${answersFile} must hold one JSON object of answers, got ${Array.isArray(parsed) ? 'an array' : JSON.stringify(parsed)}`)
+    err.answersFile = true
+    throw err
+  }
+  // The fill reads these as strings (name.slice, url parsing); a number reached
+  // scaffold.mjs and threw a TypeError from inside the fill.
+  const notStrings = ['name', 'url', 'repo'].filter((k) => parsed[k] !== undefined && typeof parsed[k] !== 'string')
+  if (notStrings.length) {
+    const err = new Error(`${answersFile}: ${notStrings.map((k) => `${k} must be a string, got ${typeof parsed[k]}`).join('; ')}`)
+    err.answersFile = true
+    throw err
+  }
+  return { file: answersFile, ...parsed, ...flags }
 }
 
 function create(root) {
@@ -371,6 +392,14 @@ function create(root) {
   // trace) and a directory that already is a site (create never clobbers, so it
   // kept the foreign config and then failed inside sync, naming a field of a
   // config the caller did not just write).
+  // Two destinations is not a choice to guess: `--root` won silently and the
+  // positional path was never written.
+  const otherTarget = flagValue('--root') || flagValue('--dir')
+  if (otherTarget && positional[0] && resolve(otherTarget) !== resolve(positional[0])) {
+    console.error(`coreforge create: FAIL (two destinations: ${positional[0]} and ${otherTarget})`)
+    console.error('  pass one - `create <dir>` or `create --root <dir>`')
+    return 1
+  }
   if (existsSync(root) && !statSync(root).isDirectory()) {
     console.error(`coreforge create: FAIL (${root} is a file, not a directory)`)
     return 1
@@ -394,7 +423,14 @@ function create(root) {
     console.error(`  the flags are: ${[...Object.keys(CREATE_FLAGS), '--root', '--template'].join(' ')}`)
     return 1
   }
-  const answers = readAnswers(root)
+  let answers
+  try {
+    answers = readAnswers(root)
+  } catch (e) {
+    if (!e.answersFile) throw e
+    console.error(`coreforge create: FAIL (${e.message})`)
+    return 1
+  }
   const missing = ['name', 'url', 'repo'].filter((k) => !answers[k])
   if (missing.length) {
     console.error(`coreforge create: missing ${missing.join(', ')} - pass --name/--url/--repo (or a site.json in the target)`)
@@ -471,6 +507,17 @@ function create(root) {
           : `profile "${profileName}": ${p}`,
       ),
     )
+  }
+  // The publisher set is a choice like the theme: an uncurated registry used to
+  // fail AFTER every file was written, leaving a tree with no receipt, no sync,
+  // and a doctor that fails - a refused create must leave nothing behind.
+  let publishers = null
+  if (site.publishers) {
+    try {
+      publishers = normalizePublishers(site.publishers.join(','))
+    } catch (e) {
+      choiceErrors.push(e.message)
+    }
   }
   if (choiceErrors.length) {
     console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)
@@ -553,14 +600,7 @@ function create(root) {
     const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
     if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
   }
-  if (site.publishers) {
-    let publishers
-    try {
-      publishers = normalizePublishers(site.publishers.join(','))
-    } catch (e) {
-      console.error(`create: FAIL (${e.message})`)
-      return 1
-    }
+  if (publishers) {
     if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)) {
       console.error('create: FAIL (site.config.js has no release line to declare publishers in - the template moved)')
       return 1
@@ -615,10 +655,19 @@ function doctor(root) {
   const failed = checkTree(root)
   if (failed) findings.push(`${failed} gate(s) failed`)
 
+  // A receipt that cannot be read is a finding: every UPDATE line below reads
+  // it, and the bare parse used to throw a stack out of doctor instead.
+  let stamp = null
+  let stampError = ''
+  try {
+    stamp = readStamp(root)
+  } catch (e) {
+    stampError = e.message
+    findings.push(`the stamp receipt is unreadable (${e.message})`)
+  }
   for (const msg of findings) console.log(`FAIL ${msg}`)
-  const stamp = readStamp(root)
-  if (!stamp) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
-  else if (stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
+  if (!stamp && !stampError) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
+  else if (stamp && stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
   // The lane is rendered, and a pin bump re-renders it - so an `update` that
   // moved the pin leaves a lane the new renderer would not produce, and nothing
   // else in the battery compares the two. Say it here, where UPDATE is already

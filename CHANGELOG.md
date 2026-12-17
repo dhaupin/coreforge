@@ -6,6 +6,30 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the third corner - two destinations, and a root that is not a site
+
+- **`create <dir> --root <other>` wrote one tree and ignored the other.** `--root` won silently. Two destinations is now a refusal that names both, and nothing is written.
+- **A root with no `site.config.js` reported a Node internal.** `check` printed `Cannot find module '/x/site.config.js' imported from lib/root.cjs`, and `sync` threw the ESM loader's stack. Both name the tree and the fix now (`no site.config.js at /x/site.config.js - this is not a stamped site`); a refusal carries a `coreforge_*` code so a caller can print one line and a real bug keeps its trace.
+
+### Fixed: the rest of the sweep - the refusals that left a tree, and the receipt that could not be read
+
+- **A refused `--publishes` left a half-stamped tree.** The publisher set was validated after every file was written, so `--publishes npm,rubygems` printed a correct refusal and left a directory with no receipt, no sync, and a `doctor` that failed three ways. It is a choice like the theme now: validated with the others, before anything is written.
+- **A bad `site.json` threw a stack, or a TypeError from inside the fill.** `{not json`, `[]`, and `{"name": 42}` all escaped as raw parser or `name.slice` stacks. Each is now a named refusal, and nothing is stamped.
+- **`--version 2.1` stamped a tree npm cannot pack.** The publish lane compares the tag to the packaged version; `2.1` is not semver. It is refused by name now, and a leading `v` is stripped (`--version v2.1.0` -> `2.1.0`).
+- **A long name derived a description the meta gate refuses.** 200 characters produced a 282-character description against poststruct's 70-165 window. The derived sentence is built to fit (a shorter tail, the name clipped at a word boundary), and a supplied `--description` outside the window is refused with the window named.
+- **A receipt that is not JSON threw a stack out of `update` and `doctor`.** An interrupted checkout or a hand edit now reads: `.coreforge/stamp.json is not valid JSON (...) - coreforge update --adopt re-records the baseline`, and `doctor` reports it as a finding.
+- **`update` would run an older shell over a newer tree.** Every comparison assumes the tree came from this shell or an older one; an older one reads the newer files as site edits (staged conflicts) or regresses them. A stamp naming a newer version is refused by name, for `update` and `update --check`.
+
+### Fixed: five edges a sweep of `create` and the docs gates turned up
+
+Every one of these stamps a tree that fails its own check, or ships a link that 404s.
+
+- **A pipe in the name broke the page heading.** `--name 'A|B Labs'` wrote `# A|B Labs docs`, and the docs style gate reads a pipe in a heading as a table cell the heading swallowed - so `create` produced a red tree from a legitimate name. The fill escapes the pipe in ATX headings (Markdown renders `\|` as `|`), and the gate now ignores an escaped pipe, which is a character rather than a separator.
+- **`--docsUrl` alone produced an identity nobody serves.** It set `docs.url` and left `docs.host`/`docs.baseurl` derived from the site url and the name: `url: https://docs.example.com/x`, `host: https://docs.doc.example.com`, `baseurl: /doc-site`. `create` accepted it and the tree's docs gate refused it. The url now supplies its origin as the host and its path as the baseurl, a trailing slash is trimmed, and `validateIdentity` refuses a trio that disagrees (`docs.url` must be `docs.host + docs.baseurl` - the lane joins the two).
+- **A baseurl that is a string prefix of an unrelated path was read as one.** With `baseurl: /r`, `/release-lanes/` started with `/r`, so the link gate stripped two characters and called a real page a bad permalink. The prefix check needs a path boundary now.
+- **Two dead links shipped with a green gate.** `docs/connectors.md` linked `/release-lanes/` and `docs/release-lanes.md` linked `/connectors/`, both without the site prefix, so both 404 on the dogfood and on every stamped site. The gate's prefix branch skipped them silently; it now refuses a link that names a real permalink without the prefix and prints the href to use.
+- **`.gitattributes` is the site's, not the shell's.** It is a per-repo fact (binary art, linguist rules, eol overrides) exactly like `.gitignore`, and mycelium - which has had its own for longer than the shell has - collected a staged conflict for it on the first update after the shell shipped one.
+
 ### Fixed: `create` refuses the three ways its destination or its answers are wrong
 
 Each one used to end in a wrong tree or a raw stack trace:

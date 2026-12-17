@@ -396,3 +396,59 @@ test('doctor does not count the updates-dir marker as a staged conflict', () => 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// A receipt is a file like any other: it can be truncated by an interrupted
+// checkout, a merge marker, or a hand edit. `update` used to die on a bare
+// JSON.parse stack, which names neither the file nor the fix.
+test('a receipt that is not JSON is a named failure, not a stack', () => {
+  const dir = tmp('coreforge-badstamp-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Bad Stamp', '--url', 'https://bs.example.com', '--repo', 'a/b']).status, 0)
+    writeFileSync(join(dir, '.coreforge', 'stamp.json'), '{not json\n')
+    const up = cli(['update', dir])
+    assert.equal(up.status, 1)
+    assert.match(up.stderr, /stamp\.json is not valid JSON/)
+    assert.match(up.stderr, /--adopt/)
+    assert.doesNotMatch(up.stderr, /at .*\.mjs:/, 'no stack trace')
+    const doc = cli(['doctor', dir])
+    assert.match(doc.stdout, /FAIL the stamp receipt is unreadable/)
+    assert.equal(doc.status, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// Every comparison in the update assumes the tree came from this shell or an
+// older one. An older shell over a newer tree reads the newer files as site
+// edits (staged conflicts) or rewrites them with older content.
+test('update refuses a tree stamped by a newer coreforge', () => {
+  const dir = tmp('coreforge-downgrade-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Newer', '--url', 'https://newer.example.com', '--repo', 'a/b']).status, 0)
+    const stampFile = join(dir, '.coreforge', 'stamp.json')
+    const stamp = JSON.parse(readFileSync(stampFile, 'utf8'))
+    stamp.coreforge = '99.0.0'
+    writeFileSync(stampFile, JSON.stringify(stamp, null, 2) + '\n')
+    const before = readFileSync(join(dir, 'docs', 'index.md'), 'utf8')
+
+    for (const args of [['update', dir], ['update', dir, '--check']]) {
+      const r = cli(args)
+      assert.equal(r.status, 1, r.stdout + r.stderr)
+      assert.match(r.stderr, /stamped by coreforge 99\.0\.0; this is/)
+      assert.match(r.stderr, /cannot update a newer tree/)
+    }
+    assert.equal(readFileSync(join(dir, 'docs', 'index.md'), 'utf8'), before, 'nothing was written')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('compareVersions orders the receipt versions', () => {
+  const { compareVersions } = require('../lib/stamp.mjs')
+  assert.equal(compareVersions('1.8.4', '1.8.3'), 1)
+  assert.equal(compareVersions('1.8.3', '1.8.4'), -1)
+  assert.equal(compareVersions('1.8.4', '1.8.4'), 0)
+  assert.equal(compareVersions('1.10.0', '1.9.9'), 1)
+  assert.equal(compareVersions('2.0.0', '10.0.0'), -1)
+  assert.equal(compareVersions('1.8.4-beta.1', '1.8.4'), 0)
+})

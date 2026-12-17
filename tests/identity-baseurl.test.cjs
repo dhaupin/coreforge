@@ -20,7 +20,10 @@ const site = (baseurl) => ({
   repo: 'https://github.com/example/probe',
   docs: {
     title: 'probe docs',
-    url: 'https://docs.probe.example',
+    // The trio is one fact: the validator refuses a url that is not
+    // host + baseurl, so the fixture keeps them together and the test stays
+    // about the baseurl field alone.
+    url: 'https://docs.probe.example' + baseurl,
     host: 'https://docs.probe.example',
     baseurl,
   },
@@ -46,4 +49,18 @@ test('identity: "/" is refused - it joins as a protocol-relative URL', () => {
 test('identity: a bare segment and a trailing slash are refused', () => {
   assert.equal(baseurlErrors('probe').length, 1)
   assert.equal(baseurlErrors('/probe/').length, 1)
+})
+
+test('identity: docs.url must be docs.host + docs.baseurl', () => {
+  const off = site('/probe')
+  off.docs.url = 'https://docs.probe.example/other'
+  const errs = validateIdentity(off).filter((e) => String(e).includes('docs.host + docs.baseurl'))
+  assert.equal(errs.length, 1)
+  assert.match(errs[0], /https:\/\/docs\.probe\.example\/probe/)
+})
+
+test('identity: a trailing slash on docs.url is not a disagreement', () => {
+  const trailing = site('/probe')
+  trailing.docs.url = 'https://docs.probe.example/probe/'
+  assert.deepEqual(validateIdentity(trailing), [])
 })
