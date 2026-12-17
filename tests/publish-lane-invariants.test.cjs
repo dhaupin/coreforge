@@ -33,8 +33,21 @@ const SETS = [
 const PUBLISHES = /npm publish|twine upload|gh-action-pypi-publish|cargo publish|crates-io-auth-action|gh release (?:create|upload|edit)/
 const DRY_GUARD = /inputs\.mode\s*!=\s*'dry-run'/
 
+// A qualified publisher (pypi:native) builds its own artifacts, so it ships its
+// own job fragment - the renderer refuses the shell's fallback for it.
+const nativeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-lane-native-'))
+fs.mkdirSync(path.join(nativeRoot, 'lib', 'publish', 'lane', 'jobs'), { recursive: true })
+fs.writeFileSync(
+  path.join(nativeRoot, 'lib', 'publish', 'lane', 'jobs', 'pypi.native.adopter.yml'),
+  fs
+    .readFileSync(path.join(REPO, 'lib', 'publish', 'lane', 'jobs', 'pypi.adopter.yml'), 'utf8')
+    .replace('name: dist', 'name: native-wheels-${{ matrix.os }}'),
+)
+process.on('exit', () => fs.rmSync(nativeRoot, { recursive: true, force: true }))
+
 function lane(publishers, { tagTrigger = false, environments = false } = {}) {
-  const text = renderPublishLane({ flavor: 'adopter', publishers, tagTrigger, environments })
+  const qualified = publishers.some((p) => String(p).includes(':'))
+  const text = renderPublishLane({ flavor: 'adopter', publishers, tagTrigger, environments, root: qualified ? nativeRoot : null })
   return { text, doc: yaml.load(text) }
 }
 

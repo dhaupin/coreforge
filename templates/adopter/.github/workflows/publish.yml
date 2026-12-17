@@ -101,6 +101,15 @@ jobs:
           set -e
           V="$(node -p "require('./package.json').version")"
           # 0.x is allowed: release.refuseZero is false (the default).
+          # A stamped site is `private: true` on purpose (a website is not a
+          # library), and npm refuses to publish one - but only after the tag is
+          # already cut, with the other registries waiting behind this job. The
+          # refusal belongs here, named, and it skips a dry run: that mode
+          # publishes nothing and is how a tree checks its shape before asking.
+          if [ "${{ inputs.mode }}" != "dry-run" ] && [ "$(node -p "require('./package.json').private === true")" = "true" ]; then
+            echo 'publish gate: refusing - package.json is "private": true, and npm is declared in every lane (the tag gate lives in this job); a private package cannot cut - remove "private" (DEPLOY.md)'
+            exit 1
+          fi
           REF="$TAG_REF"
           EVENT="$EVENT_NAME"
           if [ "$EVENT" = "push" ] && [ "$REF" != "v$V" ]; then
@@ -124,7 +133,21 @@ jobs:
         run: |
           LOCAL=$(node -p "require('./package.json').version")
           NAME=$(node -p "require('./package.json').name")
-          REMOTE=$(npm view "$NAME@$LOCAL" version 2>/dev/null || true)
+          # npm view exits 1 both for "no such version" (a new cut) and for
+          # "the index did not answer" (auth, network, a registry 5xx), so the
+          # reason is read rather than the status: swallowing it published on
+          # top of a version that may already be there, and a registry hiccup
+          # became a red cut with a misleading E403.
+          if OUT=$(npm view "$NAME@$LOCAL" version 2>&1); then
+            REMOTE="$OUT"
+          else
+            case "$OUT" in
+              *E404*) REMOTE='' ;;
+              *) echo "npm: the registry did not answer for $NAME@$LOCAL - refusing rather than publishing blind:"
+                 echo "$OUT" | head -3
+                 exit 1 ;;
+            esac
+          fi
           if [ "$REMOTE" = "$LOCAL" ]; then
             echo "$NAME@$LOCAL already on the registry -- skipping publish"
           else

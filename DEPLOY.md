@@ -125,6 +125,15 @@ The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `
 
 - One-time setup per account: link your npm package to the repo under npmjs.com -> package Settings -> Publishing access (or npm trusted publishing config) - the OIDC flow needs that mapping to mint credentials.
 - If a run fails, re-run the failed jobs: `gh run rerun <run-id> --failed`. The publish job is idempotent (it skips a version the registry already has), and the release job re-attaches the same artifact. To re-judge a cut that already landed, dispatch the verify-only ladder: `gh workflow run publish.yml -f mode=verify-only`.
+
+### One tag, several registries
+
+`site.config.js` declares where the tree publishes (`release.publishers`), and `coreforge publish declare` writes the lane that matches: the declaration and the workflow move together or neither does. Four rules hold the ladder, and each one is a cut that used to die on the tag:
+
+- **npm is declared first, in every lane.** The tag == version gate lives in the npm job and every other publisher waits for it. A set that omits npm gets it added, and `create` prints that line rather than widening the request in silence.
+- **A private package cannot cut.** A stamped site is `"private": true` on purpose; remove it before the first release. The gate refuses by name before anything ships, and a dry-run dispatch still runs - it publishes nothing.
+- **A qualified publisher ships its own job.** `pypi:native` (maturin wheels) needs `lib/publish/lane/jobs/pypi.native.adopter.yml` in the tree, and that job uploads its artifact under its own name: one workflow run cannot hold two artifacts under one name, and the second upload is a 409.
+- **Every publisher proves its own bytes in its own job, and the release attaches what the jobs left behind** - the npm tarball, the sdist + wheel, the crate, the native wheels. A publisher that finds its version already served skips its publish (and its own proof, which would assert a publish that did not happen); the release still attaches the bytes this build made, and `verify` judges the registry and the release object.
 ### The cut, in order (the exact sequence)
 
 Written down because the order is load-bearing: the receipt records the version it reads from `package.json`, and it hashes the template's bytes, so a bump after the adopt or a template regeneration after the adopt leaves a receipt that lies and `check-stamp-receipt` reds the battery.

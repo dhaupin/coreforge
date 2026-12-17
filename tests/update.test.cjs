@@ -312,7 +312,9 @@ test('doctor names a publish lane this coreforge would not render', () => {
     )
 
     const current = cli(['doctor', dir])
-    assert.doesNotMatch(current.stdout, /LANE:/, current.stdout)
+    // `^LANE:` is doctor's own line; `RELEASE LANE: PASS` is the gate's, and it
+    // now runs in every tree that ships a lane.
+    assert.doesNotMatch(current.stdout, /^LANE:/m, current.stdout)
 
     appendFileSync(join(dir, '.github', 'workflows', 'publish.yml'), '\n# hand edit\n')
     const stale = cli(['doctor', dir])
