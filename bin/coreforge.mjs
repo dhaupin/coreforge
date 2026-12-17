@@ -652,7 +652,10 @@ function doctor(root) {
   }
   const sc = spawnSync(process.execPath, [gate('sync.mjs'), '--root', root, '--check'], { encoding: 'utf8' })
   if (sc.status !== 0) findings.push('derived surfaces are stale - run `coreforge sync`')
-  const failed = checkTree(root)
+  // The full battery, not the tier-1/2 slice: doctor is the verb that answers
+  // "is this tree actually OK", and a docs-only stamp used to pass it while
+  // failing its own `check --all` on a layout kit the profile never ships.
+  const failed = checkTree(root, { all: true })
   if (failed) findings.push(`${failed} gate(s) failed`)
 
   // A receipt that cannot be read is a finding: every UPDATE line below reads

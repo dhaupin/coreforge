@@ -654,3 +654,21 @@ test('a root with no site.config.js is named by every verb that reads one', () =
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// A docs-only tree keeps one file from web/ (the apps-menu sheet), so the layout
+// kit is absent by design. The gate threw "layout kit not found" and failed a
+// tree `create --docs-only` had just stamped - doctor passed it only because the
+// layout leg is tier 3 (behind --all).
+test('a docs-only tree passes the layout gate it has no web half for', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docsonly-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Docs Only', '--url', 'https://docsonly.example.com', '--repo', 'a/b', '--docs-only'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(fs.existsSync(path.join(dir, 'web', 'src', 'pages', 'layout.jsx')), false, 'no web half, as designed')
+    const layout = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-layout.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(layout.status, 0, layout.stdout + layout.stderr)
+    assert.match(layout.stdout, /LAYOUT: PASS \(docs-only site/)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})

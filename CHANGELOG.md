@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `doctor` was not the whole battery, and the docs-only stamp failed one of the gates it skipped
+
+- **`create --docs-only` (and `--profile docs`) stamped a tree that fails its own `check --all`.** A docs-only site keeps one file from `web/`, so `web/src/pages/layout.jsx` is absent by design - and the layout gate threw `layout kit not found` instead of reading the site's own declaration. It skips the way `check-ownership` already does (`docsOnly` or `profile: 'docs'`).
+- **`doctor` ran the tier-1/2 slice, so it passed trees that fail `check --all`.** That is how the docs-only failure hid: doctor said PASS, `check --all` said `layout FAILED`. doctor is the verb that answers "is this tree actually OK", so it runs the full battery now (39 gates on the dogfood, ~0.2s more), and `create`'s promise - a fresh stamp is doctor-clean - means the same thing as `check --all`.
+
 ### Fixed: the third corner - two destinations, and a root that is not a site
 
 - **`create <dir> --root <other>` wrote one tree and ignored the other.** `--root` won silently. Two destinations is now a refusal that names both, and nothing is written.

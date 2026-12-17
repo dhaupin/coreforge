@@ -1099,3 +1099,11 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - a root that is not a site reported `Cannot find module ... imported from lib/root.cjs` from `check` and an ESM loader stack from `sync` -> one named line from both, via a `coreforge_*` refusal code.
 - Swept destination shapes (spaces, unicode, deep parents, trailing slash, relative cwd), `create` twice, and the update flag combinations: all behaved; `--adopt --check` and `--write-needs --check` refuse by name.
 - Receipts: 564 tests / 0 fail (2 new).
+
+### The fourteenth pass, fourth corner: doctor was not the truth
+
+- Swept every profile (`landing`, `content`, `docs`, `app`, `static`), the `ledger` theme, `--docs-only`, and every publisher set through `create` -> `doctor` -> `check --all` -> `update --check`. `app` is refused by name (the stamped template ships the docs half) as designed; everything else was green except the two docs shapes.
+- `--docs-only` and `--profile docs` passed `doctor` and failed `check --all` on the layout gate: a docs-only tree ships no `web/src/pages/layout.jsx`, and the gate threw instead of reading `docsOnly`. Fixed; the gate skips like `check-ownership`.
+- The hiding place was doctor itself: it ran the tier-1/2 slice. It runs the full battery now.
+- mycelium: `check --all` = 36 gates, only `lock` fails (coreforge 1.8.4 is unpublished in this sandbox, so the lock cannot resolve it) - everything else green, including the docs-link and theme legs against baseurl `/mycelium`.
+- Receipts: 565 tests / 0 fail (1 new), 39 gates, dogfood doctor PASS.
