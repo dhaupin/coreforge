@@ -1046,3 +1046,10 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 
 - **`coreforge build` failed with a raw stack trace**: the audits print their own cause and then `execSync` threw, so a reader's last fifteen lines were `at checkExecSyncError`. Now `build: FAIL (<leg>)` + the leg's exit status, with a test that a failing fixture ends in the named FAIL and no frames.
 - **A landing-only tree (`docs.enabled: false`, no `docs/`) is a supported shape**: `check` 21 gates / 0 fails (PROFILE: app), `sync` PASS without re-creating `docs/`, `build` bakes the landing. `create` still refuses `--profile app` by name (the template ships docs), and `update` no longer re-adds the docs lane.
+
+### The tenth pass: the identity value that breaks its own surface
+
+- **`--name "Bob's Tools"` wrote an unparseable config**: `name: 'Bob's Tools'` - and `create` had already written 96 files, so the failure was a raw loader stack trace (`at ModuleLoader.getOrCreateModuleJob`) over a half-stamped tree. `lib/scaffold.mjs fill` now takes the rel and escapes a value only where it sits inside a literal (odd quote count before the token) for JS/JSON surfaces; `__WORDMARK__` is marked raw because it is a snippet that escapes its own strings. `update` passes rel too, so create and update still agree byte-for-byte (`update --check` = up to date on all seven tricky names).
+- **`--name "Acme: Tools"` broke the docs YAML**: `title: Acme: Tools docs` is a mapping. `fill` now re-renders an unsafe frontmatter value as a quoted scalar, frontmatter block only (prose "Note: ..." lines are not YAML). Verified with js-yaml across `Plain Name`, `Bob's Tools`, `#hash`, `-dash`, `true`, `Acme: Tools`, `A & B`.
+- **A line break in an answer stamped a tree its own doctor refuses**: `create` now calls `validateAnswers` (the flat answers shape) before writing - `name must be a single line`, nothing stamped.
+- **Receipts**: 544 tests / 0 fail (5 new in `tests/template.test.cjs`), `check --all` 39 gates / 2 skipped.

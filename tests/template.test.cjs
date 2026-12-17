@@ -380,3 +380,81 @@ test('the template names the tool, not the site, in commands', () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }
 })
+
+// The template writes the identity inside quoted literals (`name: '__NAME__'`,
+// `title: '__NAME__ docs'`), so a value has to be escaped for that syntax. A
+// site called Bob's Tools stamped `name: 'Bob's Tools'` - a config the next
+// import() cannot parse - after 96 files were already on disk.
+test('a name that needs escaping stamps a config that parses', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-quote-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', "Bob's Tools", '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    const config = fs.readFileSync(path.join(dir, 'site.config.js'), 'utf8')
+    assert.match(config, /^ {2}name: 'Bob\\'s Tools',$/m, 'the apostrophe is escaped inside the literal')
+    const site = require(path.join(dir, 'site.config.js')).default
+    assert.equal(site.name, "Bob's Tools", 'and the value round-trips exactly')
+    assert.equal(site.wordmark.accent + site.wordmark.rest, "Bob's Tools", 'the wordmark spells the same name')
+    assert.match(config, /^ \* Named site\.config\.js, not Bob's Tools\.config\.js/m, 'a comment keeps the plain value')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+test('a backslash in the name survives the literal too', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-slash-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'A\\B', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(require(path.join(dir, 'site.config.js')).default.name, 'A\\B')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+test('a name with a line break is refused before anything is written', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-line-'))
+  const dir = path.join(base, 'site')
+  try {
+    let failed = null
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+        '--name', 'Line\nBreak', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      failed = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.ok(failed, 'create must refuse the answers')
+    assert.match(failed, /name must be a single line/)
+    assert.equal(fs.existsSync(dir), false, 'and stamp nothing - sync would refuse the config it wrote')
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+// A frontmatter value is YAML: `title: Acme: Tools docs` is a mapping, not a
+// string, and the docs lane failed at build time - far from the answer that
+// caused it. The fill quotes the frontmatter value, and leaves prose alone.
+test('a name YAML would misread is quoted in the docs frontmatter', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-yaml-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Acme: Tools', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    const page = fs.readFileSync(path.join(dir, 'docs/index.md'), 'utf8')
+    assert.match(page, /^title: 'Acme: Tools docs'$/m, 'the colon value is a quoted scalar')
+    assert.match(page, /^description: 'The docs for Acme: Tools\./m, 'so is a value with a colon-space')
+    assert.match(page, /^# Acme: Tools docs$/m, 'the heading keeps the plain name')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+test('a plain name is not quoted (the common stamp stays byte-plain)', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-plain-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Acme Tools', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    assert.match(fs.readFileSync(path.join(dir, 'docs/index.md'), 'utf8'), /^title: Acme Tools docs$/m)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
