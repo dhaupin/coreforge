@@ -2,7 +2,7 @@
  * components/markdown.js - the shared-content renderer (pure, no React).
  *
  * A page that appears on both halves lives once, as `web/src/shared/<name>.md`:
- * the landing renders it through Markdown.jsx and `__NAME__ sync` projects the same file into
+ * the landing renders it through Markdown.jsx and `__COREFORGE_CLI__ sync` projects the same file into
  * the docs lane. The subset is deliberately small (headings, paragraphs, lists,
  * fenced code, quotes, inline code/bold/italic/links) because the docs lane has
  * no React: anything richer than this could not survive the projection.

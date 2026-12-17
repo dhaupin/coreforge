@@ -95,7 +95,7 @@ export default {
     defaultScheme: 'petrol',
   },
 
-  // --- build lifecycle (the site's engine runs inside coreforge) ----------
+  // --- build lifecycle (the site's engine runs inside the shell) ----------
   build: {
     prebuild: [],
     check: [],
@@ -177,7 +177,7 @@ export default {
       meta: {
         title: 'Why a shell - one identity, not three copies',
         description:
-          'A site is built by three tools and the identity is copied into each. What that costs a team, and the four things coreforge does about it.',
+          'A site is built by three tools and the identity is copied into each. What that costs a team, and the four things the shell does about it.',
       },
     },
     {
@@ -216,7 +216,7 @@ export default {
       changefreq: 'yearly',
       meta: {
         title: 'Terms | coreforge',
-        description: 'Terms of use for the coreforge shell and this site: what you may build with it, and the warranty it does not carry.',
+        description: 'Terms of use for the shell and this site: what you may build with it, and the warranty it does not carry.',
       },
     },
     {

@@ -68,7 +68,7 @@ The map is validated at the authoring point: keys must be CSS custom properties 
 
 ## The docs lane reads this pack
 
-`docs/assets/docs-theme.css` is generated from the pack by `__NAME__ sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.
+`docs/assets/docs-theme.css` is generated from the pack by `__COREFORGE_CLI__ sync`: every token rule (`:root`, the light half, each paint scheme in both halves) is copied verbatim, and the shell's component rules are dropped. Edit the pack, never the generated file; `sync --check` refuses a hand edit, and the docs layout carries no palette of its own.
 
 ## Where a pack lives
 
@@ -82,7 +82,7 @@ In a stamped site, `packs/public/` is the site's own slot: the template ships it
 
 ## Picking a pack when you stamp
 
-`__NAME__ create <dir> --theme ledger` vendors the chosen pack into the site's own `packs/public/ledger/` and writes `theme.pack: 'ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The same run accepts `--layout <kit>` (a directory under `packs/public/layouts/`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
+`__COREFORGE_CLI__ create <dir> --theme ledger` vendors the chosen pack into the site's own `packs/public/ledger/` and writes `theme.pack: 'ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The same run accepts `--layout <kit>` (a directory under `packs/public/layouts/`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
 
 ## The cascade: shell, pack, overrides, site files
 
@@ -90,8 +90,8 @@ A site changes the shell by overriding a layer, never by forking one, and the ou
 
 | layer | owner | a re-stamp replaces it |
 | --- | --- | --- |
-| the shell (`templates/site/**`: layout, includes, assets) | __NAME__ | yes |
-| the pack (shared tokens) | __NAME__ or a pack author | yes |
+| the shell (`templates/site/**`: layout, includes, assets) | the shell | yes |
+| the pack (shared tokens) | the shell or a pack author | yes |
 | `theme.overrides` (this site's token delta) | the site | no |
 | `docs/assets/site.css` (this site's own rules) | the site | no |
 | `site.config.js` (identity) | the site | no |

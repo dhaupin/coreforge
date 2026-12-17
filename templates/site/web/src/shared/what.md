@@ -14,7 +14,7 @@ The bundle imports it directly. The three surfaces that cannot import JavaScript
 
 ## The generated set
 
-`__NAME__ sync` writes these, and `sync --check` refuses a tree where any of them has been hand-edited.
+`__COREFORGE_CLI__ sync` writes these, and `sync --check` refuses a tree where any of them has been hand-edited.
 
 | File | What it carries |
 | --- | --- |

@@ -39,7 +39,7 @@ The split exists because the two halves fail differently. A publish is irreversi
 
 Re-running the mirror is the point of the split: `workflow_dispatch` on `release.yml` re-attaches assets and rewrites notes without evoking the publish chain at all, and nothing in that run can mint a version. A re-run of the combined lane rewrites the notes too (`gh release edit`) - `release-notes` refuses an empty changelog section, not a wrong one, so a re-run after a changelog fix is the only way to land corrected notes.
 
-The lane on disk must be the lane the installed renderer produces. `coreforge publish declare --check` compares them and names the first differing line, so a hand-edited lane - or one rendered by an older coreforge - cannot sit in a tree that claims to be at this version. Run it in CI after a pin bump; `publish declare` without `--check` rewrites the lane.
+The lane on disk must be the lane the installed renderer produces. `coreforge publish declare --check` compares them and names the first differing line, so a hand-edited lane - or one rendered by an older version of the tool - cannot sit in a tree that claims to be at this version. Run it in CI after a pin bump; `publish declare` without `--check` rewrites the lane.
 
 ## What the gate refuses
 

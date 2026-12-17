@@ -90,8 +90,8 @@ A site changes the shell by overriding a layer, never by forking one, and the ou
 
 | layer | owner | a re-stamp replaces it |
 | --- | --- | --- |
-| the shell (`templates/site/**`: layout, includes, assets) | coreforge | yes |
-| the pack (shared tokens) | coreforge or a pack author | yes |
+| the shell (`templates/site/**`: layout, includes, assets) | the shell | yes |
+| the pack (shared tokens) | the shell or a pack author | yes |
 | `theme.overrides` (this site's token delta) | the site | no |
 | `docs/assets/site.css` (this site's own rules) | the site | no |
 | `site.config.js` (identity) | the site | no |
