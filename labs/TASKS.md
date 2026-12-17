@@ -1152,3 +1152,10 @@ Probed the publish lane against mycelium's real shape (`npm,pypi,pypi:native,cra
 - **`create --publishes pypi` widened the set to npm in silence**, and a stamped package is `private: true`, so the lane it wrote could not cut at all. The widening is printed; the npm gate refuses a private package by name (dry-run still passes).
 - Simulated receipts: npm gate 5/5 cases (tag match, mismatch, private push, private dry-run, dispatch); release job first cut -> `gh release create --verify-tag`, retry -> `gh release edit`, attach -> all 5 artifact files with `--clobber`, empty -> named refusal; `release-notes 1.8.4` -> exit 0, mycelium's `0.3.0` -> exit 1 (its `[Unreleased]` carries 5 sections - a mycelium hygiene item, not a shell bug).
 - Battery: 583 tests / 0 fail, 39 gates, `doctor: 0 fail(s) - PASS`, actionlint clean on the shell lane, the stamped lane, and mycelium's re-rendered lane.
+
+### The fifteenth pass, the second corner: an update that forgot what it staged
+
+- mycelium carried 4 staged conflicts (`.coreforge/updates/{docs/shell-cli.md,docs/theme.md,packs/README.md,web/index.html}`) from an earlier shell, and `update --check` answered **exit 0 / up to date** over them while `doctor` counted them. Reproduced on a copy of the tree: the first run stages and advances the receipt to the incoming hash; the second run finds `nh === old`, stages nothing, and says `up to date` - so the shell's copy is silently lost the moment a human takes doctor's "merge or delete them" advice.
+- Not a spurious conflict: each of the four differs from both the receipt and the incoming, and two sibling docs (`why.md`, `how.md`) that a human had hand-applied converge instead - the ownership contract is working. The record was the part that lied.
+- Fix: `update` reads the staging dir (`staged:` in the report, counted in `changed`), `--check` exits 1 while anything is staged, and the `next:` line says the shell copy is not in the tree until it is merged and deleted. `tests/update.test.cjs` now asserts the honest second run and that deleting the copy is what clears it.
+- Battery after: 583 tests / 0 fail, 39 gates, doctor PASS.

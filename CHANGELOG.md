@@ -8,6 +8,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.8.4] - 2026-12-16
 
+### Fixed: an update that called four unresolved conflicts "up to date"
+
+- **A staged conflict was reported once and then forgotten.** The receipt advanced to the new content even though the tree kept its own copy, so the next `update` had nothing to stage and printed `up to date` over files that still differ from the shell - and `update --check` exited 0 on them, while `doctor`, counting the same directory, kept naming them. The staging dir is the record now: every run reports `staged: <path>` and `--check` exits 1 until the copy is merged and deleted (which is the only thing that clears it). Found on mycelium, which had four staged copies from an earlier shell and a clean bill of health from `update`.
+
 ### Fixed: cuts nothing judged, and two that would have died on the tag
 
 - **`check-release-lane` was skipped in every tree that cuts a release.** It was registered behind `templates/adopter`, so it ran in the shell and nowhere else - the gate that exists to catch a second publishing workflow never ran in the adopter trees where the lanes actually live. It now runs in any tree shipping `.github/workflows/publish.yml`, resolves the connector registry from the installed package (`node_modules/coreforge/lib/publish`), and refuses a workflow it cannot parse instead of skipping it in silence (`catch { continue }` judged nothing and said nothing).
