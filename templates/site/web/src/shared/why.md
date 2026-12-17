@@ -1,12 +1,12 @@
 ---
 title: Why a shell
-description: A site is built by three tools and the identity is copied into each. What that costs, and the four things __NAME__ does about it.
+description: A site is built by three tools and the identity is copied into each. What that costs, and the four things the shell does about it.
 nav_order: 4
 ---
 
 A site of any size is built by more than one tool. There is a landing built by a bundler, a docs tree built by a static site generator, and a CI lane written in YAML. None of the three can import the others, so the name, the public URL, the palette, and the nav get copied into each one by hand. The copies are correct on the day they are written and wrong by the third release, because nothing in any of the three notices when the other two move.
 
-__NAME__ exists to make that copying a build step instead of a habit. Everything the shell does follows from that one decision.
+The shell exists to make that copying a build step instead of a habit. Everything the shell does follows from that one decision.
 
 ## What it costs without a shell
 
@@ -24,7 +24,7 @@ The failures are ordinary, which is why they keep happening.
 
 **One identity file.** `site.config.js` holds the name, the URL, the docs mount, the theme pack and its keys, the nav vocabulary, the route table, and the app roster. The bundle imports it. The surfaces that cannot import JavaScript are generated from it. The brand census gate refuses the product name anywhere else, so a copy cannot quietly come back.
 
-**One generated set.** `__NAME__ sync` writes the Jekyll config, the after-build config, the bundle's copy of the identity, the token sheet, the paper map, the pre-paint boot, and the web manifest. Every one of them opens with a header naming its source, so a hand edit is drift and drift fails `sync --check`.
+**One generated set.** `__COREFORGE_CLI__ sync` writes the Jekyll config, the after-build config, the bundle's copy of the identity, the token sheet, the paper map, the pre-paint boot, and the web manifest. Every one of them opens with a header naming its source, so a hand edit is drift and drift fails `sync --check`.
 
 **Gates that fail at cause.** A gate names the file and the line. Contrast is measured against the pairs the pack ships; a hardcoded scale value is refused by name with the token it wanted. The head is read back out of the built HTML, and the shipped tree is audited after the build rather than before.
 

@@ -12,7 +12,7 @@
  * If the nearest package.json is `"type": "commonjs"` (a tree whose own tool
  * half is CJS), export with `module.exports =` instead of `export default`:
  * Node loads `.js` by the tree's module type, so the wrong shape for the tree
- * is a parse error. The shell reads both (__NAME__#218).
+ * is a parse error. The shell reads both (__COREFORGE_CLI__#218).
  *
  * Named site.config.js, not __NAME__.config.js, on purpose: the config is
  * named for the CONCERN (the site), never the tool. prestruct reads
@@ -95,7 +95,7 @@ export default {
     defaultScheme: '__DEFAULT_SCHEME__',
   },
 
-  // --- build lifecycle (the site's engine runs inside __NAME__) ----------
+  // --- build lifecycle (the site's engine runs inside the shell) ----------
   build: {
     prebuild: [],
     check: [],
@@ -156,7 +156,7 @@ export default {
       meta: {
         title: 'Why a shell - one identity, not three copies',
         description:
-          'A site is built by three tools and the identity is copied into each. What that costs a team, and the four things __NAME__ does about it.',
+          'A site is built by three tools and the identity is copied into each. What that costs a team, and the four things the shell does about it.',
       },
     },
     {
@@ -195,7 +195,7 @@ export default {
       changefreq: 'yearly',
       meta: {
         title: 'Terms | __NAME__',
-        description: 'Terms of use for the __NAME__ shell and this site: what you may build with it, and the warranty it does not carry.',
+        description: 'Terms of use for the shell and this site: what you may build with it, and the warranty it does not carry.',
       },
     },
     {

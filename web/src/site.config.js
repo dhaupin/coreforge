@@ -271,7 +271,7 @@ const site = {
       "changefreq": "monthly",
       "meta": {
         "title": "Why a shell - one identity, not three copies",
-        "description": "A site is built by three tools and the identity is copied into each. What that costs a team, and the four things coreforge does about it."
+        "description": "A site is built by three tools and the identity is copied into each. What that costs a team, and the four things the shell does about it."
       }
     },
     {
@@ -307,7 +307,7 @@ const site = {
       "changefreq": "yearly",
       "meta": {
         "title": "Terms | coreforge",
-        "description": "Terms of use for the coreforge shell and this site: what you may build with it, and the warranty it does not carry."
+        "description": "Terms of use for the shell and this site: what you may build with it, and the warranty it does not carry."
       }
     },
     {

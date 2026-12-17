@@ -2,7 +2,7 @@
  * pages/What.jsx - the parts list and what owns each one
  *
  * The prose lives once, in `web/src/shared/what.md`: this page renders it and
- * `__NAME__ sync` projects the same file into the docs lane. The headline is
+ * `__COREFORGE_CLI__ sync` projects the same file into the docs lane. The headline is
  * the route's own meta from site.config.js, so neither half carries a second
  * copy of the words.
  */
