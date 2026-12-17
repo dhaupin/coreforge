@@ -17,7 +17,7 @@ The identity lives once, in `site.config.js`. Every other surface derives from i
 
 | verb | what it does |
 | ---- | ------------ |
-| `coreforge create [dir]` | scaffold the shell into `dir` from a `site.json` answer file or flags. Never clobbers an existing file. |
+| `coreforge create [dir]` | scaffold the shell into `dir` from a `site.json` answer file or flags. Never clobbers an existing file, and refuses by name: an unknown flag (with a near-miss hint - `--docs-baseurl` -> `--docsBaseurl`), a path that is a file, and a directory whose `site.config.js` this tool did not stamp (re-running `create` over a stamped tree is the idempotent path: it skips every file it did not write). |
 | `coreforge sync [dir]` | regenerate the derived surfaces from `site.config.js`. `--check` refuses drift instead of writing. |
 | `coreforge build [dir]` | install the web deps if needed, run the web build (prestruct prerender), then the head and shipped-tree audits. `--check` and `--verify` add the site's own hooks from `site.config.build`. |
 | `coreforge check [dir]` | run the gates over the tree. This is the verb CI calls. |

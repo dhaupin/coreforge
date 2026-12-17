@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `create` refuses the three ways its destination or its answers are wrong
+
+Each one used to end in a wrong tree or a raw stack trace:
+
+- **An unknown flag was dropped in silence.** `--docs-baseurl /sub` (the documented spelling is `--docsBaseurl`) stamped `baseurl: '/b'` - the fallback from the name - and said nothing. The parser, the positional scan and the refusal now read one table (`CREATE_FLAGS`), so a flag cannot be accepted by one and ignored by another; an unknown flag fails with the near miss named and the valid set printed. `--dir` is a real alias for the positional target (the test helpers passed it and it only worked by accident).
+- **A target that is a file** surfaced as `Error: EEXIST: file already exists, mkdir` with a Node stack trace. It is now `create: FAIL (<path> is a file, not a directory)`.
+- **A directory that is already a site** kept the foreign `site.config.js` (create never clobbers) and then failed inside `sync` - `theme.schemeKey is required` - naming a field the caller never wrote. It is now `create: FAIL (<path> already has a site.config.js - it is a site)`, with the `update` path in the hint. A tree with a `.coreforge/stamp.json` is still re-creatable, which is the documented idempotent path.
+
 ### Fixed: an identity value that breaks the surface it lands in
 
 `create` splices the answers into the template as plain text, so a name, tagline, description or author that carries a quote, a backslash, or a colon landed inside a literal it broke:

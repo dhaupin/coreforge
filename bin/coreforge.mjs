@@ -23,7 +23,7 @@
 // path serves both the dogfood and an installed adopter.
 import { applyPublishers, normalizePublishers } from '../lib/publish/render.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
-import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -172,11 +172,41 @@ if (cmd === 'publish') {
 }
 
 
-const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
-  '--theme', '--layout', '--profile', '--publishes',
-  '--tagline', '--description', '--keywords', '--badge', '--version',
-  '--docsHost', '--docsUrl', '--docsBaseurl', '--makerLabel', '--orgName',
-  '--wordmarkAccent', '--wordmarkRest', '--root', '--template'])
+// One table, so a flag cannot be parsed here and rejected there: the old chain
+// accepted `--docsBaseurl` while `--docs-baseurl` was silently dropped, and the
+// site stamped with the fallback baseurl and no complaint.
+const CREATE_FLAGS = {
+  '--name': 'name',
+  '--url': 'url',
+  '--repo': 'repo',
+  '--org': 'org',
+  '--author': 'author',
+  '--npm': 'npm',
+  '--tagline': 'tagline',
+  '--description': 'description',
+  '--keywords': 'keywords',
+  '--badge': 'badge',
+  '--version': 'version',
+  '--publishes': 'publishes',
+  '--docsHost': 'docsHost',
+  '--docsUrl': 'docsUrl',
+  '--docsBaseurl': 'docsBaseurl',
+  '--makerLabel': 'makerLabel',
+  '--orgName': 'orgName',
+  '--wordmarkAccent': 'wordmarkAccent',
+  '--wordmarkRest': 'wordmarkRest',
+  '--theme': 'theme',
+  '--layout': 'layout',
+  '--profile': 'profile',
+  '--docs-only': 'docsOnly',
+  '--dir': 'dir',
+}
+const flatFlag = (f) => f.replace(/-/g, '').toLowerCase()
+
+// Derived, not repeated: the parser, the positional scan and the unknown-flag
+// refusal read the same table, so a flag cannot be accepted by one and dropped
+// by another (`--docs-baseurl` used to be dropped in silence).
+const VALUE_FLAGS = new Set([...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--root', '--template'])
 const positional = []
 for (let i = 0; i < rest.length; i++) {
   if (VALUE_FLAGS.has(rest[i])) { i++; continue }
@@ -189,7 +219,7 @@ const flagValue = (name) => {
   const i = rest.indexOf(name)
   return i !== -1 ? rest[i + 1] : undefined
 }
-const dir = resolve(flagValue('--root') || positional[0] || '.')
+const dir = resolve(flagValue('--root') || positional[0] || flagValue('--dir') || '.')
 const gate = (rel) => join(PKG_ROOT, 'lib', rel)
 // A passthrough verb forwards the raw args to a lib script, run from <cwd>
 // (the adopter's root) so the script's own cwd-relative resolution is right.
@@ -317,33 +347,14 @@ function buildTree(root, argv = []) {
 }
 
 // --- create ----------------------------------------------------------------
+
 function readAnswers(root) {
   const flags = {}
   for (let i = 0; i < rest.length; i++) {
-    const a = rest[i]
-    if (a === '--name') flags.name = rest[++i]
-    else if (a === '--url') flags.url = rest[++i]
-    else if (a === '--repo') flags.repo = rest[++i]
-    else if (a === '--org') flags.org = rest[++i]
-    else if (a === '--author') flags.author = rest[++i]
-    else if (a === '--npm') flags.npm = rest[++i]
-    else if (a === '--tagline') flags.tagline = rest[++i]
-    else if (a === '--description') flags.description = rest[++i]
-    else if (a === '--keywords') flags.keywords = rest[++i]
-    else if (a === '--badge') flags.badge = rest[++i]
-    else if (a === '--version') flags.version = rest[++i]
-    else if (a === '--publishes') flags.publishes = rest[++i]
-    else if (a === '--docsHost') flags.docsHost = rest[++i]
-    else if (a === '--docsUrl') flags.docsUrl = rest[++i]
-    else if (a === '--docsBaseurl') flags.docsBaseurl = rest[++i]
-    else if (a === '--makerLabel') flags.makerLabel = rest[++i]
-    else if (a === '--orgName') flags.orgName = rest[++i]
-    else if (a === '--wordmarkAccent') flags.wordmarkAccent = rest[++i]
-    else if (a === '--wordmarkRest') flags.wordmarkRest = rest[++i]
-    else if (a === '--theme') flags.theme = rest[++i]
-    else if (a === '--layout') flags.layout = rest[++i]
-    else if (a === '--profile') flags.profile = rest[++i]
-    else if (a === '--docs-only') flags.docsOnly = true
+    const key = CREATE_FLAGS[rest[i]]
+    if (!key) continue
+    if (key === 'docsOnly') flags.docsOnly = true
+    else flags[key] = rest[++i]
   }
   const answersFile = join(root, 'site.json')
   if (existsSync(answersFile)) return { ...JSON.parse(readFileSync(answersFile, 'utf8')), ...flags }
@@ -353,6 +364,34 @@ function readAnswers(root) {
 function create(root) {
   if (!existsSync(TEMPLATE)) {
     console.error(`coreforge create: the site template is missing (${TEMPLATE}) - a broken install`)
+    return 1
+  }
+  // Two ways the destination is wrong, both refused before anything is read or
+  // written: a path that is a file (mkdirSync threw EEXIST with a raw stack
+  // trace) and a directory that already is a site (create never clobbers, so it
+  // kept the foreign config and then failed inside sync, naming a field of a
+  // config the caller did not just write).
+  if (existsSync(root) && !statSync(root).isDirectory()) {
+    console.error(`coreforge create: FAIL (${root} is a file, not a directory)`)
+    return 1
+  }
+  // Re-running create over a tree THIS tool stamped is the documented idempotent
+  // path (it skips every file it did not write). A config with no stamp is
+  // someone else's site: create would keep it, then fail inside sync naming a
+  // field the caller never wrote.
+  if (existsSync(join(root, 'site.config.js')) && !existsSync(join(root, '.coreforge', 'stamp.json'))) {
+    console.error(`coreforge create: FAIL (${root} already has a site.config.js - it is a site)`)
+    console.error('  to bring it up to date: coreforge update --check, then coreforge update')
+    return 1
+  }
+  const unknown = rest.filter((a) => a.startsWith('--') && !CREATE_FLAGS[a] && !VALUE_FLAGS.has(a))
+  if (unknown.length) {
+    console.error(`coreforge create: FAIL (unknown flag${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')})`)
+    for (const flag of unknown) {
+      const near = [...Object.keys(CREATE_FLAGS), '--root', '--template'].find((k) => flatFlag(k) === flatFlag(flag))
+      if (near) console.error(`  ${flag} -> did you mean ${near}?`)
+    }
+    console.error(`  the flags are: ${[...Object.keys(CREATE_FLAGS), '--root', '--template'].join(' ')}`)
     return 1
   }
   const answers = readAnswers(root)
