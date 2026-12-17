@@ -1,5 +1,5 @@
   publish:
-    name: ${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}
+    {{mode_name}}
     needs: publish
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
@@ -26,21 +26,33 @@
           case "$VERSION" in *{*) echo "pypi: pyproject.toml inherits its version; state it in the member manifest"; exit 1 ;; esac
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if curl -sf "https://pypi.org/pypi/$NAME/$VERSION/json" > /dev/null; then
-            echo "pypi: $NAME $VERSION is already served -- skipping publish"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          # Read the code, not curl's exit status: `-f` fails the same way on a
+          # 404 (this version is new) and on a 403/429/5xx (the index is
+          # declining to answer), and a refusal read as "not served" publishes
+          # over a version that is already there.
+          UA='coreforge-lane (+https://github.com/dhaupin/coreforge)'
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" "https://pypi.org/pypi/$NAME/$VERSION/json")
+          case "$CODE" in
+            200) echo "pypi: $NAME $VERSION is already served -- skipping publish"
+                 echo "skip=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "skip=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "pypi: the index answered HTTP $CODE for $NAME $VERSION - a refusal is not a missing version"
+               exit 1 ;;
+          esac
 
-      - if: steps.probe.outputs.skip != 'true'
+      # A dry run builds even when the version is already served: the point of
+      # the run is the build and the metadata check, and skipping both because
+      # the registry happens to have the version proves nothing (mycelium's
+      # lane, the multi-registry prototype, found this).
+      - if: inputs.mode == 'dry-run' || steps.probe.outputs.skip != 'true'
         name: what will ship (a files mistake is cheaper to catch here)
         run: |
-          python3 -m pip install --upgrade build
+          python3 -m pip install --upgrade build twine
           python3 -m build
+          twine check dist/*
           ls -l dist/
 
-      - if: inputs.mode != 'dry-run' && (steps.probe.outputs.skip != 'true')
+      - if: steps.probe.outputs.skip != 'true'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           packages-dir: dist/
@@ -55,6 +67,7 @@
 
       - if: steps.probe.outputs.skip != 'true'
         name: prove the served bytes are the bytes this build made
+        x-proof: true
         env:
           VERIFY_RELEASE_ATTEMPTS: '40'
           VERIFY_RELEASE_DELAY_MS: '15000'

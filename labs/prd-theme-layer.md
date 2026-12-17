@@ -1,9 +1,6 @@
 # PRD: coreforge theme layer (the design-system pass)
 
-**Status:** shipped in 1.3.0 (2026-12-06) - kept as the design record · Owner: dhaupin · **Role:** forge - the site rig.
-**Depends on:** coreforge 1.2.0 (the shell contracts: theme pack, route table, mount, build, docs, layout slots, performance, profiles).
-**Extends:** [prd-shell-contracts.md](./prd-shell-contracts.md) (the host/contracts pass) and [prd-flowforge.md](./prd-flowforge.md) (the rig/site split).
-**Core law:** a theme is a **design language**, not a palette. It is tokens (color **and** non-color scales) plus a small set of primitives the shell ships and the site overrides. A visual or interaction capability that cannot be expressed as a token, a primitive, a slot, or a hook is a **contract gap**; fix it in coreforge, never in a per-site copy.
+**Status:** shipped in 1.3.0 (2026-12-06) - kept as the design record · Owner: dhaupin · **Role:** forge - the site rig. **Depends on:** coreforge 1.2.0 (the shell contracts: theme pack, route table, mount, build, docs, layout slots, performance, profiles). **Extends:** [prd-shell-contracts.md](./prd-shell-contracts.md) (the host/contracts pass) and [prd-flowforge.md](./prd-flowforge.md) (the rig/site split). **Core law:** a theme is a **design language**, not a palette. It is tokens (color **and** non-color scales) plus a small set of primitives the shell ships and the site overrides. A visual or interaction capability that cannot be expressed as a token, a primitive, a slot, or a hook is a **contract gap**; fix it in coreforge, never in a per-site copy.
 
 ---
 
@@ -252,8 +249,6 @@ Three things the round taught, each now guarded:
 - **A new lib module breaks every temp-tree fixture.** `brand-contract`, `contracts`, and `theme-scale` copy `lib/*.mjs` into a temp tree to run the tool the way an install would; all three needed `docs-theme.mjs` added. That is the cost of the "one door, real code paths" test style, and it is cheap.
 
 **Status:** R8 done. R9 (pack/kit registry) and R10 (docs generation beyond the palette, the paper/theme-color single source, template hygiene, theme testing) are unblocked and next.
-
-
 
 The three remaining rounds are coupled, so the decision comes first and the code second.
 

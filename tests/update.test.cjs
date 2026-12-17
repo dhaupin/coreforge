@@ -9,7 +9,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
 const {
-  mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync, appendFileSync,
+  mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, cpSync, appendFileSync,
 } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
@@ -39,7 +39,10 @@ function newTemplate() {
 test('ownership classifies the shell, the site, and the generated surfaces', async () => {
   const { ownership } = await import('../lib/ownership.mjs')
   assert.equal(ownership('web/src/components/Nav.jsx'), 'shell')
-  assert.equal(ownership('.github/workflows/test.yml'), 'shell')
+  // The stamped battery lane is the tree's to grow (its own comment says so);
+  // the publish lane is rendered from the tree's release line.
+  assert.equal(ownership('.github/workflows/test.yml'), 'site')
+  assert.equal(ownership('.github/workflows/publish.yml'), 'generated')
   assert.equal(ownership('packs/README.md'), 'shell')
   assert.equal(ownership('site.config.js'), 'site')
   assert.equal(ownership('web/src/pages/Home.jsx'), 'site')
@@ -292,3 +295,199 @@ test('the dogfood package never depends on itself', () => {
   assert.equal(pkg.devDependencies?.coreforge, undefined)
 })
 
+
+test('doctor names a publish lane this coreforge would not render', () => {
+  const dir = tmp('coreforge-doctor-lane-')
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }, null, 2))
+    writeFileSync(
+      join(dir, 'site.config.js'),
+      "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n",
+    )
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+    const { renderPublishLane } = require('../lib/publish/render.cjs')
+    writeFileSync(
+      join(dir, '.github', 'workflows', 'publish.yml'),
+      renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }),
+    )
+
+    const current = cli(['doctor', dir])
+    assert.doesNotMatch(current.stdout, /LANE:/, current.stdout)
+
+    appendFileSync(join(dir, '.github', 'workflows', 'publish.yml'), '\n# hand edit\n')
+    const stale = cli(['doctor', dir])
+    assert.match(stale.stdout, /LANE: the publish lane is not the lane this coreforge renders/, stale.stdout)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('create and update agree: a fresh stamp is already up to date', () => {
+  // They did not. `update` re-renders site.config.js from the template, and the
+  // fill map carried no profile / theme.pack / layout.kit, so the first update
+  // of a fresh stamp blanked all three (fill treats a missing key as ''), and
+  // `update --check` on a tree seconds old said "updated: site.config.js".
+  const dir = tmp('coreforge-agree-')
+  stamp(dir, 'agreeforge')
+  const check = cli(['update', '--check', dir])
+  assert.equal(check.status, 0, check.stdout + check.stderr)
+  assert.match(check.stdout, /up to date/, check.stdout)
+
+  const wrote = cli(['update', dir])
+  assert.equal(wrote.status, 0, wrote.stdout + wrote.stderr)
+  const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+  assert.match(cfg, /^ {2}profile: 'landing',$/m)
+  assert.match(cfg, /^ {4}kit: 'default',$/m)
+  assert.match(cfg, /^ {4}pack: 'default',$/m)
+  const again = cli(['update', '--check', dir])
+  assert.match(again.stdout, /up to date/, again.stdout)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('a re-declared publish lane is not a conflict', () => {
+  // The lane is rendered from the tree's own release line, so it is generated,
+  // not a shell file. Classified as shell, the npm-only template render
+  // disagreed with any tree declaring more than npm and `update --check`
+  // reported `conflicts: .github/workflows/publish.yml` for a lane that
+  // `publish declare --check` calls current.
+  const dir = tmp('coreforge-lane-')
+  stamp(dir, 'laneforge')
+  const lane = join(dir, '.github/workflows/publish.yml')
+  assert.ok(existsSync(lane), 'create stamps the lane')
+  appendFileSync(lane, '# re-declared by a later coreforge\n')
+  const r = cli(['update', '--check', dir])
+  assert.ok(!/conflicts: .*publish\.yml/.test(r.stdout), r.stdout)
+  assert.ok(!/updated: .*publish\.yml/.test(r.stdout), r.stdout)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('a tree that grew its own battery lane keeps it, without a conflict', () => {
+  // The stamped lane's own comment says it is "yours to edit", and mycelium
+  // runs ten jobs through it. Shell-owned read that edit as a conflict on every
+  // update - noise that trains people to skip the `conflicts:` line.
+  const dir = tmp('coreforge-battery-')
+  stamp(dir, 'batteryforge')
+  const lane = join(dir, '.github/workflows/test.yml')
+  writeFileSync(lane, 'name: test\non: [push]\njobs:\n  mine:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo mine\n')
+  const r = cli(['update', '--check', dir])
+  assert.ok(!/conflicts: .*test\.yml/.test(r.stdout), r.stdout)
+  assert.match(readFileSync(lane, 'utf8'), /echo mine/, 'the tree\'s lane is untouched')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// The staged-conflict directory keeps a self-ignore marker so the copies never
+// show up as untracked noise. doctor counted that marker as a conflict file and
+// named it: "merge or delete them: .coreforge/updates/.gitignore" - and deleting
+// it puts every staged file back in `git status`.
+test('doctor does not count the updates-dir marker as a staged conflict', () => {
+  const dir = tmp('coreforge-doctor-marker-')
+  try {
+    const created = cli(['create', dir, '--name', 'Marker', '--url', 'https://marker.example.com', '--repo', 'a/b'])
+    assert.equal(created.status, 0, created.stderr)
+    mkdirSync(join(dir, '.coreforge', 'updates', 'web'), { recursive: true })
+    writeFileSync(join(dir, '.coreforge', 'updates', '.gitignore'), '*\n')
+    writeFileSync(join(dir, '.coreforge', 'updates', 'web', 'index.html'), 'staged\n')
+
+    const doc = cli(['doctor', dir])
+    assert.match(doc.stdout, /UPDATE: 1 conflict file\(s\)/)
+    assert.match(doc.stdout, /\.coreforge\/updates\/web\/index\.html/)
+    assert.doesNotMatch(doc.stdout, /merge or delete them: .*\.coreforge\/updates\/\.gitignore/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A receipt is a file like any other: it can be truncated by an interrupted
+// checkout, a merge marker, or a hand edit. `update` used to die on a bare
+// JSON.parse stack, which names neither the file nor the fix.
+test('a receipt that is not JSON is a named failure, not a stack', () => {
+  const dir = tmp('coreforge-badstamp-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Bad Stamp', '--url', 'https://bs.example.com', '--repo', 'a/b']).status, 0)
+    writeFileSync(join(dir, '.coreforge', 'stamp.json'), '{not json\n')
+    const up = cli(['update', dir])
+    assert.equal(up.status, 1)
+    assert.match(up.stderr, /stamp\.json is not valid JSON/)
+    assert.match(up.stderr, /--adopt/)
+    assert.doesNotMatch(up.stderr, /at .*\.mjs:/, 'no stack trace')
+    const doc = cli(['doctor', dir])
+    assert.match(doc.stdout, /FAIL the stamp receipt is unreadable/)
+    assert.equal(doc.status, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// Every comparison in the update assumes the tree came from this shell or an
+// older one. An older shell over a newer tree reads the newer files as site
+// edits (staged conflicts) or rewrites them with older content.
+test('update refuses a tree stamped by a newer coreforge', () => {
+  const dir = tmp('coreforge-downgrade-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Newer', '--url', 'https://newer.example.com', '--repo', 'a/b']).status, 0)
+    const stampFile = join(dir, '.coreforge', 'stamp.json')
+    const stamp = JSON.parse(readFileSync(stampFile, 'utf8'))
+    stamp.coreforge = '99.0.0'
+    writeFileSync(stampFile, JSON.stringify(stamp, null, 2) + '\n')
+    const before = readFileSync(join(dir, 'docs', 'index.md'), 'utf8')
+
+    for (const args of [['update', dir], ['update', dir, '--check']]) {
+      const r = cli(args)
+      assert.equal(r.status, 1, r.stdout + r.stderr)
+      assert.match(r.stderr, /stamped by coreforge 99\.0\.0; this is/)
+      assert.match(r.stderr, /cannot update a newer tree/)
+    }
+    assert.equal(readFileSync(join(dir, 'docs', 'index.md'), 'utf8'), before, 'nothing was written')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('compareVersions orders the receipt versions', () => {
+  const { compareVersions } = require('../lib/stamp.mjs')
+  assert.equal(compareVersions('1.8.4', '1.8.3'), 1)
+  assert.equal(compareVersions('1.8.3', '1.8.4'), -1)
+  assert.equal(compareVersions('1.8.4', '1.8.4'), 0)
+  assert.equal(compareVersions('1.10.0', '1.9.9'), 1)
+  assert.equal(compareVersions('2.0.0', '10.0.0'), -1)
+  assert.equal(compareVersions('1.8.4-beta.1', '1.8.4'), 0)
+})
+
+// A site that pins an unpublished build (`npm i -D coreforge@file:../coreforge-1.8.4.tgz`)
+// is testing on purpose. The shell's pin rule used to rewrite that to the bare
+// version, and the next `npm ci` died with ETARGET on a version that does not
+// exist yet.
+test('update leaves a non-registry coreforge spec alone and says so', () => {
+  const dir = tmp('coreforge-spec-')
+  try {
+    stamp(dir, 'specpin')
+    const pkgPath = join(dir, 'package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    pkg.devDependencies.coreforge = 'file:../coreforge-1.8.4.tgz'
+    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+    const r = cli(['update', dir, '--check'])
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /ignored: package\.json: devDependencies\.coreforge=file:\.\.\/coreforge-1\.8\.4\.tgz/)
+    assert.match(r.stdout, /up to date/)
+    assert.equal(JSON.parse(readFileSync(pkgPath, 'utf8')).devDependencies.coreforge, 'file:../coreforge-1.8.4.tgz')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A registry spec still follows the shell: that is what keeps a pin current.
+test('update still moves a registry coreforge spec to the shell version', () => {
+  const dir = tmp('coreforge-spec-move-')
+  try {
+    stamp(dir, 'specmove')
+    const pkgPath = join(dir, 'package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    pkg.devDependencies.coreforge = '1.0.0'
+    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+    const r = cli(['update', dir, '--check'])
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stdout, new RegExp(`merged: package\\.json: devDependencies\\.coreforge=${PKG_VERSION.replace(/\./g, '\\.')}`))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

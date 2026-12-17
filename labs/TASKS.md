@@ -858,3 +858,284 @@ Ran the shell's own `coreforge check` against all 12 adopters (the dogfood plus 
 - **Carried forward (adopter content, not the shell):** the default pack's `citron` scheme makes every default-pack adopter's three generated surfaces drift until it runs `coreforge sync` (1.8.0 consumer action); the prose pack's WARN classes (`source filename in prose`, `AI-cliche "harness"`, filler `actually`) fail `SHIPPED` at `max-warnings 0` on trees that document code - that is content to fix per tree, not a gate to loosen.
 
 Battery: 411 tests, `npm run verify` green. Gates now 39 in the tiered registry, 2 new.
+
+### 2026-12-16 - the ladder's allow list stops being a remembered literal
+
+The 1.7.0 cut closed with a note that `verify-release --npm --gh --tag v1.7.0` failed on `packs/` riding the tarball, and a decided remedy: drop `packs` from `files`. Reproduced it first instead of applying it, and the note was half right.
+
+- **What was true:** `node lib/verify-release.cjs --npm --version 1.8.3` on the served tarball fails with four named hits, `packs/public/.gitkeep`, `packs/public/ledger/theme.css`, `packs/public/ledger/pack.json`, `packs/README.md`, all `forbidden path prefix packs/`. CI was green on the same commit because the lane's `run:` block passed `--allow "web/,docs/,tests/,labs/,packs/,templates/,.github/"`.
+- **What the remedy would have cost:** `packs/` rides the tarball so `create --theme ledger` has a pack to vendor (`resolveThemePack(PKG_ROOT, name)`, and `templates/site/packs/` carries only the empty slot). Dropping it takes a documented feature - `docs/theme.md` says two packs ship and names the flag - away from every npm consumer, silently, because `tests/create-theme.test.cjs` runs from a checkout and cannot see the tarball.
+- **What the literal was:** mostly fiction. Of its seven names, five (`web/`, `docs/`, `tests/`, `labs/`, `.github/`) are not in `files` and have never been in a published tarball. `packs/` was the only live one, and it lived in a workflow rather than in the tree.
+- **The fix:** `--allow auto` derives the prefixes from `package.json`'s `files`, classifying each entry against the tree on disk (a trailing slash for a fixture with no tree). A wildcard, negation, or whole-tree entry is refused by name, as is a tree with no `files` - never an empty allow list passing quietly. The suffix and dotfile rules still fire inside an exempted prefix, so the exemption did not widen.
+- **One verdict, two callers:** the shell lane passes `--allow auto` (rendered through `sync`, which owns the shell lane; `render.cjs` owns the adopter copy) and DEPLOY's step 8 now names the same command, so the sign-off a human types and the one CI runs agree. The adopter lane keeps its explicit list on purpose: a stamped site's shape is its own, and `auto` needs a `files` field it may not have.
+- Receipts: `node --test tests/release-verify.test.cjs` 13/13 (three new: the live tree's tarball passes with the derived list, the derivation plus its two refusals, and a doctored tarball carrying a `models/` dir `files` never declared, still refused by name); `npm run check` exit 0 (sync:check, template:check, release-lane); `npm test` 460/458.
+
+- Found while running the battery, not taken: `npm run verify` cannot pass on a fresh `npm ci` - its `lint:packs` leg needs `packstruct`, which is not a declared devDependency. CI installs it `--no-save` at 1.1.5 first (`.github/workflows/test.yml:124`), so the hand-run reads the wrapper's `PACKSTRUCT_MISSING` refusal as a red tree. Either the pin belongs in `devDependencies` or `verify` should not claim that leg.
+
+Not done, on purpose: no version bump and no cut - `[Unreleased]` carries it, and the release ritual (template, adopt, receipt) belongs to the cut. The adopter template's literal is untouched; if a future tree wants `auto` there, that is a per-tree decision, not a default.
+
+### 2026-12-16 - the battery's tools are declared, so a clean install can verify
+
+Follow-on from the entry above: `npm run verify` could not pass on a fresh `npm ci`, because `lint:packs` needs packstruct and packstruct was not a devDependency - the lane installed it `--no-save` inside the step. Owner call: hook it up as a devDependency, in CI by default, and the same for the stamped site (poststruct is used there).
+
+- **The shape was wrong twice.** packstruct was never declared, so the only tree that could run the full ladder was one where someone had already installed it by hand. poststruct WAS declared and also installed `--no-save` in the step, so the declaration and the install were two facts that happened to agree - nothing held them together. A stamped site declared neither: its package.json carried `coreforge` alone, so its battery could not be reproduced locally at all.
+- **Both are exact devDependencies now** - root `package.json` and `templates/adopter/package.json` - so `npm ci` is the install in both trees and a hand-run gets the version CI runs. The lanes keep the verb and lose the install step, which is what proves the declared version is the one that ran.
+- **crashtest and eyestruct deliberately stay `--no-save`**: they are arm-gated slots, and installing a browser harness on every push to run nothing is the worse trade. The lane headers say so now.
+- **`check-manifest-pins` had to learn the second source.** It derived pins from `npm install <engine>@<version>` lines only, so removing the steps would have reported the table's own rows as orphans. A manifest declaration counts as a pin, exact only - a range is a floor, and prestruct's floor is `check-prestruct-pins`' business, so `^1.3.0` never becomes a pin claim. A shell-vs-stamped-manifest disagreement fails naming both sides. Messages now say "pinned"/"declares"/"installs" rather than assuming a lane.
+- **Existing adopters are not stranded:** `update`'s `mergePackage` already adds missing template keys to a site's `package.json`, so the two declarations arrive on the next `coreforge update` with no hand edit. A tree where `create` skipped an existing `package.json` gets a named failure (`PACKSTRUCT_MISSING`, exit 2, with the exact install) until that update runs - named, not silent.
+- Receipts: `rm -rf node_modules && npm ci` then `npm run verify` -> **exit 0** (previously exit 2 at `lint:packs`); `npm test` 465 tests / 463 pass / 0 fail; MANIFEST PINS PASS (5 engines, 8 workflows, 2 manifests); LANGUAGE PASS (44 files); packstruct 1.1.5 present from the lock.
+- Tests: `tests/manifest-pins.test.cjs` 10 (four new - a declared pin with no lane install at all, a declared pin that disagrees with the table naming both sides, shell-vs-stamped disagreement, and a range never becoming a pin claim); `tests/template.test.cjs` 24 (the poststruct leg now asserts the declaration and refuses a returning ad-hoc install, plus a new shell-side test that the two tools are exact devDependencies).
+
+Owner call extended it to the local chain: `npm run check` now ends with `lint:packs` (and `verify` stopped naming the leg twice), so a pack manifest that would ride the published tarball cannot break while the local battery is green - `prepublishOnly` calls `check`, so it blocks the publish. The lane's own step stays, which is what proves the declared pin is the one CI runs.
+
+Not done, on purpose: no version bump and no cut.
+
+### 2026-12-16 - the dry run completes: a proof step is a class, not a verb
+
+The 1.8.4 renderer guarded publish steps by verb. On mycelium's lane three proof steps still ran against registries that received nothing - the pypi and crates proofs whenever the version was not already served (0.4.0's case) and the native one unconditionally - so `mode: dry-run` got partway and failed.
+
+- **The fragment declares the class.** `x-proof: true` on the step; the renderer composes the same `inputs.mode != 'dry-run'` guard and strips the marker (an unknown step key is a workflow error). A tree-owned distribution marks its own proof, which is the whole point: the command is the tree's, so no verb can find it.
+- **Composition moved to the fragment, and that is what fixed the 15 failures.** The four earlier attempts composed on the assembled lane, where `strategy.matrix` and `with:` array items look exactly like steps; a guard spliced into one is a parse error far from its cause. A fragment is one job with one `steps:` list, so its items are unambiguous. Two details that only show up in real YAML: the list may sit at its key's own indent (read the indent from the first item, not from `steps:`), and a comment at the item indent is not structural while a sibling key there ends the list.
+- **The parser is in the loop.** `guardFragmentSteps` parses its own output with js-yaml and throws naming the fragment, the line, and - for a flow-style `- { ... }` step - why that shape cannot take a composed guard. It also proves every step it meant to guard carries the guard, and that no marker survived. That net is what the previous attempts lacked: each one found its breakage in an unrelated test.
+- **The hand-written guards left the six fragments.** A guard written twice drifts; the composer reproduces the shipped lane byte for byte from fragments that no longer carry it, which is the proof that composition is faithful rather than approximate.
+- Receipts: `npm run sync` PASS, `npm run template` PASS, `node lib/publish/render.cjs --check` PASS, `npm test` 469 / 467 pass / 0 fail, `npm run check` PASS (STAMP RECEIPT at 1.8.4). A three-registry render now shows every publish AND proof step guarded in both flavors, with no marker in the lane.
+- Tests: `tests/publish-render.test.cjs` 23 (four new - the dry-run test now counts a proof step as an offender and honours the job-level guard, the shipped fragments must declare their proof, a marked step comes out guarded with the marker gone, and the composer's two refusals plus the flat-list shape).
+
+Not done, on purpose: no tag and no cut, and mycelium's own fragment still needs its marker - that is a tree change, not a shell change.
+
+### 2026-12-16 - the dry run, on the real tree: 3 of 4 jobs, then a credential
+
+Dispatched `mode=dry-run` on mycelium `feat/multi-registry-lane` (run 49811004258) after the proof-step fix. Result: npm green, pypi green, pypi-native green on all four OSes, release and verify skipped - and crates red, on a class the proof fix did not cover.
+
+- **The failure:** `Failed to retrieve token from Cargo registry. Status: 400 ... The Trusted Publishing config for repository dhaupin/mycelium requires an environment, but the JWT does not specify one. Expected environments: crates-io`. The crates job fetches a publish token before it publishes, and in a dry run it fetched one for a publish that never happens.
+- **The fix:** a publish credential is a publish step. `crates-io-auth-action` joins the verb class, so the renderer guards it wherever it appears; the step's own `if` was `steps.probe.outputs.skip != 'true'`, which is about the version, not the mode.
+- **The evidence that the proof fix works:** the native job went green on all four OSes. Its proof step polls pypi for a version nothing published, and before the marker it ran unconditionally - it is the step that made the dry run fail partway with a green publish above it.
+- **Still open for a real crates cut (not a dry-run problem):** mycelium's crates.io trusted-publishing config names the environment `crates-io`, and the crates job declares none. The token exchange will fail the same way on a real cut until the job declares `environment: crates-io` or the TP config stops requiring one. Owner decision - the environment name is tree config, not shell config.
+- Receipts: publish-render 23/23 with the credential case named explicitly in the dry-run test.
+
+- Release-lane knobs (2026-12-16): mycelium's lane was the receipt for a hole in
+  the renderer. It carried a tag trigger, a `concurrency` group, and per-job
+  `environment:` gates that a render could not produce, so `publish declare`
+  would have deleted all three; the prototype had been hand-edited because the
+  shell had no way to say them. `release.tagTrigger` and `release.environments`
+  are now declared keys (both off by default - a stamped site is private), the
+  fragments take a `{{mode_name}}` token the renderer fills either way, and a
+  render that leaves any token behind throws instead of shipping. Defaults are
+  byte-identical for both flavors (`tests/publish-render.test.cjs` holds that),
+  474 tests pass, 31 gates 0 fails, `template:check` and ACTION PINS PASS.
+  Not ported from mycelium's lane, on purpose: its npm manual-publish gate
+  (refuses a dispatch from a non-tag ref unless the version is live everywhere),
+  its `scripts/verify_release.py` four-registry recheck (each publisher job
+  already proves its own registry), and its `environment.url` links (cosmetic;
+  the knob emits the environment name, and a url a tree wants is its own edit).
+- Two more receipts ported from mycelium's lane (same day): a dry run now always
+  builds the Python artifacts (the probe's skip made a dry run against an
+  already-served version prove nothing) and `twine check dist/*` runs before the
+  upload. Both landed in `pypi.{adopter,shell}.yml`; the dogfood's own lane is
+  npm-only, so `sync` reported it unchanged and the byte-for-byte tests still hold.
+- `publish declare` could corrupt the config it edits: a `release:` line ending
+  `, }` became `, , tagTrigger: true }` and the tree stopped parsing.
+  `cratesPackage` had carried the same flaw. Both append through one helper that
+  replaces the line's closing brace, so a trailing comma, a tight `}`, or no
+  comma all land the key once; three shapes are pinned by a test that parses the
+  written file. Found while proving the knobs on a scratch tree, not by a report.
+- The consumer proof: mycelium re-rendered its lane with this build
+  (`dhaupin/mycelium#122`), `publish declare` reproduces it byte for byte on a
+  second run, and its `coreforge check` is green. Its release tests asserted the
+  hand-edited gate, so they were rewritten to the rendered contract: the tag must
+  equal the packaged version (a branch dispatch passes), each publisher job
+  proves its own registry, and the verify leg is the two-step ladder.
+
+## 2026-12-16 - the mycelium cross-repo pass (the lane knobs, second round)
+
+The "will it work" audit over `dhaupin/mycelium#122` - mycelium's rendered four-registry lane - and the three things it could not say for itself:
+
+- **An adopter's proof step had nothing to run.** `npx --no-install coreforge` exits 1 on a clean clone (`npx canceled due to missing packages and no YES option`), and the pypi/crates proofs run *after* their publish, so a cut would ship and then red. The shell is immune: it runs `node lib/`, because the shell IS the tree. Both adopter fragments now install the tool in the job, and `check-release-lane` refuses a job that runs the installed tool without installing it.
+- **`release.environments` takes a map.** mycelium's crates.io trusted publisher is registered for `crates-io`; the knob emitted `crates`, which fails the OIDC exchange on the first cut. `{ crates: 'crates-io' }` renders the registered name, the registry id stays the default, and `publish declare` reads and preserves the map (a bare `--environments` leaves it alone; only `--no-environments` replaces it).
+- **The adopter release job attached only the npm tarball** while the shell attached every artifact. The adopter carries the shell's `mapfile` block now, so a multi-registry release page carries the wheels, the sdist, and the crate instead of hiding them.
+- Receipt: `publish declare` on a pristine clone of `lane/dry-run-proof-fix` produced an **empty diff** before these changes, and reproduces the new lane byte for byte after them. Battery 478 tests / 28 gates, `template:check`, `lint:docs`, `lint:pins`, `check-action-pins` green.
+- **Not ours, worth knowing:** the npm verify leg compares the served tarball to `npm pack` of the checkout, and the pack set is npm-version sensitive - npm 10 and 11 include `integrations/vant/README.md`, npm 12 omits it. The lane pins `npm@^11` in the publish job and uses setup-node's bundled npm elsewhere, so the two agree today; a verify-only re-run under npm 12 against a tarball packed by 11 would red on that one file.
+- **Still open:** `#240` is NOT merged (state OPEN at `0d106d0a`; neither `main` nor `staging` carries the knobs). mycelium's `coreforge` pin stays at 1.8.1 until the cut.
+- **Version receipt, corrected:** npm's `latest` is **1.8.3**, and 1.8.3 does not carry the knobs (checked the published tarball: zero matches for `tagTrigger`/`environments`). `main` and `staging` both declare 1.8.4 with a folded `## [1.8.4] - 2026-12-05` section and an `## [Unreleased]` above it, so **1.8.4 is pending, not shipped** - the earlier note in this file and mycelium's log that called it "cut" and expected 1.8.5 were both reading the bump as a release. The cut after #240 merges is **v1.8.4**: fold `## [Unreleased]` into the 1.8.4 section (retitle it with the real release date, or the release notes would publish a section that omits #237 and this pass), keep the version at 1.8.4 (the dogfood receipt already reads 1.8.4 and no stamped file moved), tag `v1.8.4`. mycelium's pin then goes to 1.8.4.
+
+## 2026-12-16 - the second audit pass (the lane that looked finished was not)
+
+mycelium#123 merged (`a0ae3bf0`), then the merged lane was read job by job against what GitHub actually does. Three findings, all in code this pass had already touched:
+
+- **The release still carried a partial page.** `release` declared `needs: publish`, so it started the moment the npm job finished and attached whatever had been uploaded *by then*: the tarball, sometimes the crate, and - on a four-OS matrix - never the native wheels, which build for minutes after npm is done. The previous pass had made the release attach every artifact; this pass made it wait for every publisher that uploads one. `needs` is rendered from the composed job ids (`{{publisher_needs}}`), both flavors, and `check-release-lane` refuses a lane whose release leaves an uploader out - proved by a fixture that renders the real four-publisher lane and strips one id from `needs` (the gate names all three missing jobs).
+- **The verify leg asked for a tarball name npm never produces for a scoped package.** `--asset "$NAME-$V.tgz"` with `@acme/widget` looks for `@acme/widget-1.2.3.tgz`; `npm pack` writes `acme-widget-1.2.3.tgz` (checked on a scratch package), and the release attaches that basename. Every scoped adopter - the name the template itself recommends - would have red on the first cut. The leg flattens the scope now.
+- **The adopter lane's header contradicted its own body.** It said the tag trigger was off until you uncomment it (a `release.tagTrigger` render arms it), that the file was yours to edit (a tree that declares publishers re-renders it, so a hand edit is lost), and it named mycelium's `environment: npm` where the `release.environments` knob now lives.
+
+Checked and left alone, with the reason: `release` declaring only `contents: write` is fine (the shell's lane downloads artifacts the same way and its releases have shipped); the native job's 6-space indent is YAML-valid and its own file's shape; `--allow "web/,docs/,.github/"` in the adopter verify leg is rotted but harmless for mycelium (nothing forbidden matched, #237 made the list additive); and a `publish` dispatch from a branch publishes and then reds at `gh release create --verify-tag` - that is the documented non-tag semantics, and the intended first cut is a tag push.
+
+Receipts: 482 tests / 0 fail (was 478; +2 needs, +1 asset, +1 gate negative), `coreforge check` 31 gates 0 fails, `lint:docs` green, `template:check` PASS, the adopter lane re-rendered. mycelium re-render + PR is the next entry.
+- **The two legs that must agree packed with different npm.** The publish job installs the trusted-publishing floor (`npm@^11`); the verify job used setup-node's bundled npm 10. `verify-release --npm` compares the served tarball to a fresh `npm pack` of the release commit, and the pack set is npm-version sensitive - re-running it locally (npm 12.2.2) red mycelium 0.3.0 on `integrations/vant/README.md`, a file npm 10/11 include and 12 omits. Both lanes now install the floor in the verify job, so the legs pack with the same major by construction. Receipts after the change: 482 tests, 31 gates, `sync` regenerated both lanes.
+
+## 2026-12-16 - the fourth pass (what the lanes never ran)
+
+mycelium#124 merged (`ca35b809`). Then the parts of the lane that have never executed were read against the registries themselves.
+
+- **crates.io refused every read, and the ladder called it a missing version.** `verify-release --crates` polls the index; the request carried node's default User-Agent, crates.io answered 403 to every attempt (its crawler policy), and after 60 polls the ladder said "the version is not served" - about a version that was served. Every registry read names the client now, and a 401/403 fails immediately with the refusal. Proved live: the ladder now returns the served sha256 for `mycelium-db 0.3.0` and compares it.
+- **The crates job's probe had the same hole in the other direction.** `curl -sf` exits non-zero on a 403, which the probe read as "not served", so a re-cut would have tried to publish over a served version. It reads the status code (200 skip, 404 publish, anything else is a refusal and stops the job).
+- **The version census read two of mycelium's five version surfaces.** A workspace root keeps its version in `[workspace.package]` (no `[package]` table, so it read as stating nothing), a member can inherit with the dotted `version.workspace = true` (unrecognised), and the native wheel's own `crates/mycelium-core/pyproject.toml` - a separate PyPI project - was never opened. The census walks manifests three levels deep outside sample/fixture/build dirs, resolves an inherited version from the root workspace, and still refuses an inheritance it cannot resolve. mycelium now reports all five at 0.3.0.
+- **Found while testing:** `mycelium-db 0.3.0` IS served on crates.io (HTTP 200 with a real UA), so the crate bootstrap that the earlier log called pending has happened.
+- **Verified end to end for the first time:** `verify-release --gh --tag v0.3.0 --asset mycelium-db-0.3.0.tgz` passes all three legs (release object targets the tag commit, GH source tarball == `git archive` of it, attached tarball sha512 == registry integrity) - that is the exact command the merged lane's verify job runs.
+- Receipts: coreforge 486 tests / 0 fail (was 482; +4 census), 31 gates 0 fails, `lint:docs` green, both lanes re-synced.
+
+### The fourth pass, continued: the gates themselves
+
+Reported by mycelium's lane work, then found one of my own while reproducing it.
+
+- **A gate read the virtualenv.** The fiction walk skipped `node_modules`/`_site`/`.git`/`dist` only, so mycelium's `.venv/.../faiss/README.md` ("blazingly fast") red the battery. One shared `lib/skip-dirs.cjs` (dependencies, caches, build outputs) now feeds the fiction, prestruct-pins and jekyll-filters walks. Two tests: a venv copy is not scanned; the same claim in the site's own docs still refuses.
+- **A gate `check` could not run.** `coreforge check` passes `--root <tree>` to every gate; `check-jekyll-filters.cjs` read `argv[2]` only, resolved a directory named `--root`, `existsSync` failed and it exited 0 - so the Liquid leg of the battery was vacuous in every tree, and `lint:docs` was the only thing actually scanning. It takes `--root` now (scanning `<root>/docs`), keeps the positional for its own tests, and prints SKIP when there is no `docs/`.
+- Receipts: coreforge 490 tests / 0 fail (+4), `check` 31 gates 0 fails, `lint:docs` 6 PASS / 0 FAIL.
+
+### The fifth pass: the properties, not the bugs
+
+Each earlier finding was found one at a time. This pass states the properties and holds every lane the renderer can produce to them.
+
+- **`tests/publish-lane-invariants.test.cjs`** - 16 lanes (4 publisher sets x tag trigger x environments): every `needs` target exists, `release` waits for every uploader, `verify` waits for `release`, every publisher waits for the gate, every action is SHA-pinned, no template token survives, no step that publishes is reachable without a dry-run guard, the environment gates land on publishers only, and a tag trigger emits `push.tags` + `concurrency`. Two gate legs (a declared registry with no manifest; a verify leg that does not wait for release) are proved by name.
+- **The three "deliberately not changed" items, decided:** the pypi probe now reads the status code (a 403/429/5xx read as "not served" publishes over a served version - the same bug as crates, one layer down); a re-run rewrites the notes (`release-notes` refuses an empty section, not a wrong one, so a re-run is the only way to land corrected notes); `release.environments` accepts a full publisher id (`pypi:native`) with the registry as fallback, and the map parser keeps the `:` it used to drop.
+- **`publish declare --check`** - the lane on disk must be the lane this renderer produces; names the first differing line. Not wired into `check-release-lane` on purpose: a tree whose pin is older than its lane would red for the right reason but at the wrong time. Adopt it in CI after the pin bump.
+- Receipts: coreforge 510 tests / 0 fail (+20), `check` 31 gates 0 fails, `lint:docs` 6 PASS, `template:check` + `sync --check` current, `publish declare --check` PASS on the shell.
+
+### The sixth pass: the seams around the lane
+
+- **`doctor` reports a stale lane.** A pin bump re-renders the lane, and nothing compared the two; `doctor` prints `LANE: ...` when they differ (test in `tests/update.test.cjs`, both directions).
+- **`release-notes --root <dir>`** and an unknown-flag refusal (exit 2, usage). `--version 1.2.3` used to be read as a version and produced "no \"## [--version]\" section - the tag and the changelog disagree", blaming the changelog for the caller's mistake.
+- **`verify-release` names the tree it packed** on a set mismatch. Found by hand-running the npm ladder against mycelium 0.3.0: `extra: ["integrations/vant/README.md"]` was a packaging-rule difference between the 0.3.0 tree and today's, not a registry problem, and the old message said "of the release commit".
+- **`bash -n` over every `run:` block of every lane** (16 lanes, 24 blocks in mycelium's alone) - the fragment layer had no syntax check at all.
+- Cross-tree edges proved: `create` stamps a tree that passes 26 gates and whose lane is exactly what the renderer produces; a declared publisher with the lane deleted fails both `publish declare --check` and `check-release-lane` by name; `publish declare` is idempotent on mycelium (no diff); `release-notes` extracts 0.3.0 and refuses 9.9.9.
+
+### The seventh pass: what the probes demand
+
+A heavy pass over mycelium (npm + PyPI + native wheels + crates), run from a branch cut on the staging that carries #240.
+
+- **`check-action-pins --root .` was a vacuous PASS**: the flag was filtered out as a flag, `.` became the workflows dir, and the scan reported `PASS (0 ref(s) across 0 workflow(s))` on mycelium's 67 refs. `--root` is a real flag now and an empty scan is a FAIL.
+- **`verify-release --pypi --name x` misparsed** (`--name` as the dist dir). Value flags refuse flag values.
+- **The bin `--version` contract** was enforced and undocumented: mycelium's served 0.3.0 answers `unknown option: --version`, so the ladder refused it. `--no-bin-probe` is the named opt-out; docs/release-lanes.md states the contract.
+- **A release knob typo was read as its default** (`publishers: 'npm'` -> "no publishers", `tagTrigger: 'yes'` -> false) or threw a stack trace (unknown registry). All refused by name now.
+- Proved on the way: `create` stamps a tree passing 36 gates; the npm ladder's set comparison went green once `integrations/vant/README.md` joined `files` (served 0.3.0 had it, the pack did not); version-census catches a one-surface bump by naming all five; `update --check` reports the two lane conflicts and the `devDependencies.coreforge=1.8.4` merge without writing.
+
+### The eighth pass: create and update must agree
+
+Stamped a tree from `create`, installed `web/`, built it (`7/7 pages rendered`), audited the dist (`check-head` PASS 8 pages, `check-shipped` PASS via poststruct), and ran `update --check` on it - which said `updated: site.config.js` on a tree seconds old.
+
+- **`update` blanked three config values `create` had just written**: `profile`, `theme.pack`, `layout.kit` were missing from `siteFromConfig`'s fill map, and `fill` reads a missing key as `''`. The config read `profile: ''`, `kit: ''`, `pack: ''` after one update; nothing failed, because the gates default an empty value. Fixed, with a test that a fresh stamp is already up to date.
+- **`--no-bin-probe` was unreachable for adopters**: the lane is generated and `publish declare --check` refuses a hand edit, so the flag needs a knob. `release.binProbe: false` renders it. Adding the knob exposed that `laneFor` and `applyPublishers` are two readers of the same line - the first learned it, the second did not, and `declare` wrote a lane `--check` refused.
+- **The crates ladder works live**: `verify-release --crates <file> --name mycelium-db --version 0.3.0` PASSed against the served 0.3.0 `.crate` digest, and one appended byte reddened it with both digests named.
+- **The stale PRs are resolved**: #231 and #230 rebased onto staging, gated (521 tests, 31 gates, template 74 files, `lint:docs` 6 PASS), merged as `38a0788e` and `f98362d6`; #232 closed as already landed (`15b301ff` carries the same packstruct devDependency).
+- **Two `conflicts:` lines were the tool's fault** (mycelium reported `publish.yml`, `test.yml`, `styles.css` on every update): the publish lane is rendered from the tree's release line and can never equal the npm-only template render, so it is `generated` now; the stamped battery lane says it is "yours to edit" and is site-owned now. mycelium's remaining conflict was real - its own CSS lived inside the shell's `styles.css` - and moved to `pages.css` (mycelium #134).
+- **The prose-flow law had no gate** (found by running `lib/unwrap-prose.cjs --check .`, which crashed: the tool had no `--check` and read the flag as a path). 12 of 65 living files were hard-wrapped, the shell's own README and docs among them. The tool now has `--check` + named refusals, `lib/gates/check-prose.cjs` enforces it in `npm run check` (dogfood-only: an adopter's 241 markdown files are theirs), and `coreforge prose` is the adopter verb. Flowed 8 files, regenerated the template, gate PASS.
+- **A docs-only tree lost a stylesheet on its first update**: `create` keeps exactly one file from `web/` (the apps-menu sheet the docs layout links), `update`'s filter kept only `web/src/shared/`, so `update --check` on a fresh docs-only stamp reported `removed: web/src/apps-menu.css`. One `shipsWeb(rel, docsOnly)` predicate now serves both, with a test that the sheet survives a real update.
+- **Heavy pass receipts (round 9)**: `coreforge check --all` on mycelium = 36 gates, 0 fails; the full npm trust ladder PASSes on the served `mycelium-db@0.3.0` (16 files, 0 forbidden, bin probe named SKIP); a real `update` on a copy of mycelium then `npm run build --prefix web` = 27/27 pages, HEAD/SHIPPED/PERF all PASS; a docs-only stamp gates 17/0. The one red after the update was `LOCK` - the dev tree pinned 1.8.4, which is not on npm yet, so the lock refresh reported `lockStale` and said so.
+
+### The ninth pass: a stamped site was told to run its own name
+
+Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path with a space, a second `create` over a live tree) and read what they shipped. The dogfood's site name IS the tool's name, so the one blind token pass rewrote the commands the shell's own pages teach.
+
+- **`npx Acme Tools create ./my-site`**: the token pass turned every `coreforge <verb>` into `__NAME__ <verb>`, so a stamped `docs/how.md` - the page that tells a new site how to run it - shipped four commands that do not exist (`create`, `sync`, `check`/`doctor`, `update`). The same pass hit the generated headers (`/* Acme Tools shell theme`, `GENERATED by Acme Tools sync`), `docs/release-lanes.md` (`Acme Tools publish declare --check`), `docs/theme.md`, `docs/connectors.md`, the JSX comments on the shared pages, and the /packs rig name. `lib/template.mjs` now protects `coreforge <verb>`, `coreforge#`, `coreforge ENGINE`, and `**coreforge**` as `__COREFORGE_CLI__` - a token `fill` already knew and nothing emitted - before the name pass. Prose that described the shell as the site went neutral at the source ("the shell exists to make...", "the shell's default theme", the theme owner table). The theme header carries no token at all now, which is why `tests/theme-token.test.cjs` asserts the neutral header rather than the site name: #204's requirement (no raw scaffold token in a stamped tree) holds with nothing left to fill.
+- **What the probes found clean** (worth writing down so the next pass does not re-run it): `create --profile app` is refused by name ("the stamped template ships the docs half"); a second `create` over a live tree skips 96 existing files, leaves a site edit intact, and says so; a fresh landing stamp passes `doctor` with 0 fails before `npm install`; a path with a space stamps and gates (26 gates, 0 fails); a deleted shell file is re-added by `update`; a site edit to an unchanged shell file is kept without a conflict (the baseline re-points, so the next real shell change reports it); `docs/shell-cli.md` on mycelium is a genuine conflict - the site edited that page, so the staged copy in `.coreforge/updates/` is the right answer.
+- **Receipts**: 536 tests / 0 fail, `check` 32 gates / 0 fails, `check --all` 39 gates / 2 skipped, `lint:docs` PASS, `template:check` 74 files, `sync:check` current, BRAND-CENSUS 5 literals confined to `site.config.js`. A fresh `--name "Acme Tools"` stamp reads `npx coreforge create ./my-site`, `The docs for Acme Tools docs`, `GENERATED by coreforge sync`, and `coreforge#17` in the icon pipeline's header.
+
+### The ninth pass, continued: sync is the writer
+
+- **Four sync surfaces were shell-owned**: `web/src/theme-paper.js`, `docs/assets/apps-menu.css`, `docs/assets/content.css`, `docs/assets/docs-theme.css`. A vendored pack (`--theme ledger`) or a site-edited `apps-menu.css` made each one differ from the template render, so a pack change staged them as conflicts - the same class as the `publish.yml` and `.gitignore` fixes, and the last four of the twelve sync targets that were still misclassified. `tests/ownership.test.cjs` now reads sync's target list and refuses a shell-owned one.
+- **Probes clean on mycelium** (`/tmp/my13`, real copy): `update --check` reports only the four genuine conflicts (its own `docs/shell-cli.md`, `docs/theme.md`, `packs/README.md`, `web/index.html` - all edited by the site), `doctor` 0 fails with the honest `UPDATE: 1.8.4 installed, stamped with 1.8.1` line, `check --all` 36 gates / 5 skipped, `prose --check README.md` refuses a hard-wrapped README read-only (291 -> 172) instead of rewriting it.
+### The ninth pass, continued: the build verb names its failure
+
+- **`coreforge build` failed with a raw stack trace**: the audits print their own cause and then `execSync` threw, so a reader's last fifteen lines were `at checkExecSyncError`. Now `build: FAIL (<leg>)` + the leg's exit status, with a test that a failing fixture ends in the named FAIL and no frames.
+- **A landing-only tree (`docs.enabled: false`, no `docs/`) is a supported shape**: `check` 21 gates / 0 fails (PROFILE: app), `sync` PASS without re-creating `docs/`, `build` bakes the landing. `create` still refuses `--profile app` by name (the template ships docs), and `update` no longer re-adds the docs lane.
+
+### The tenth pass: the identity value that breaks its own surface
+
+- **`--name "Bob's Tools"` wrote an unparseable config**: `name: 'Bob's Tools'` - and `create` had already written 96 files, so the failure was a raw loader stack trace (`at ModuleLoader.getOrCreateModuleJob`) over a half-stamped tree. `lib/scaffold.mjs fill` now takes the rel and escapes a value only where it sits inside a literal (odd quote count before the token) for JS/JSON surfaces; `__WORDMARK__` is marked raw because it is a snippet that escapes its own strings. `update` passes rel too, so create and update still agree byte-for-byte (`update --check` = up to date on all seven tricky names).
+- **`--name "Acme: Tools"` broke the docs YAML**: `title: Acme: Tools docs` is a mapping. `fill` now re-renders an unsafe frontmatter value as a quoted scalar, frontmatter block only (prose "Note: ..." lines are not YAML). Verified with js-yaml across `Plain Name`, `Bob's Tools`, `#hash`, `-dash`, `true`, `Acme: Tools`, `A & B`.
+- **A line break in an answer stamped a tree its own doctor refuses**: `create` now calls `validateAnswers` (the flat answers shape) before writing - `name must be a single line`, nothing stamped.
+- **Receipts**: 544 tests / 0 fail (5 new in `tests/template.test.cjs`), `check --all` 39 gates / 2 skipped.
+### The eleventh pass: bytes a real checkout does not have
+
+- **A CRLF tree was a red battery.** `core.autocrlf=true` (Git for Windows' default) or Notepad: `check-docs-frontmatter` read `---\r` as "no frontmatter block", `check-docs-theme` / `check-theme-boot` compared bytes to a LF render, `sync --check` reported 6 drifted surfaces, doctor's LANE gate failed, and `update` - a byte-hash stamp - saw every file as a site edit, so a shell fix arrived as a conflict. Normalized at every comparison (`sync.mjs` both sides, `shared-pages.mjs` read, the three docs gates, `publish declare --check`, LANE, `update`'s `hashFor`), and shipped a `.gitattributes`. A CRLF-converted stamp now: `check --all` 33 gates / 0 FAIL, `sync:check` PASS, `doctor` 0 fails, `update --check` no conflicts.
+- **A stamp from npm had no `.gitignore`** (npm strips it from every tarball; the release scan refuses a dotfile). The template carries `gitignore.txt` + `gitattributes.txt` and `walkTemplate` maps them back to dotted names, so `create` writes both; proven by extracting the real `npm pack` output, `npm install`, and stamping.
+- **Receipts**: 546 tests / 0 fail, `check --all` 39 gates / 2 skipped, `template:check` current, `sync:check` current, `doctor` 0 fails. Two new tests in `tests/crlf.test.cjs`, one in `tests/template.test.cjs`.
+
+### The twelfth pass: the destination and the flag table
+
+- **`--docs-baseurl` was silently dropped**: the documented spelling is `--docsBaseurl`, and an unknown flag just vanished - the site stamped `baseurl: '/b'` (the name fallback) and reported success. The parser and the positional scan kept two separate flag lists; they are one table now, and an unknown flag refuses with a near miss and the valid set. `--dir` (which the test helpers already passed, working only by accident) is a real alias.
+- **`create <file>`** was a raw `EEXIST` stack trace; **`create <existing-site>`** kept the foreign config and died inside `sync` naming a field the caller never wrote. Both refuse by name now; a stamped tree stays re-creatable.
+- **Receipts**: 548 tests / 0 fail, `check --all` 39 gates / 2 skipped, `doctor` 0 fails.
+### The thirteenth pass: a real update on a copy of mycelium
+
+- Ran `update` (1.8.1 -> 1.8.4) on a copy of `/workspace/family/mycelium`: 2 updated, 4 added, 5 conflicts, 5 siteChanged, 6 shared pages seeded by `--write-needs`, then `sync` PASS and 29 gates. Two defects surfaced that no unit test had:
+- **`doctor` counted the updates-dir marker** (`.coreforge/updates/.gitignore`) as a conflict and told the reader to merge or delete it - and its count disagreed with `update`'s own report. Fixed, with a test in `tests/update.test.cjs`.
+- **A failed lock refresh reported npm's log-path line** as the cause. It names the first real `npm error` line now.
+- **Family note**: `npm view coreforge version` is 1.8.3 while the repo (and the stamp the probe wrote) says 1.8.4, so the probe's LOCK gate failed on an unpublished version - the 1.8.4 release is still pending, and mycelium must not update until it is published.
+
+### The fourteenth pass: the edge sweep
+
+- Swept `create` over 20 names, 12 urls, 8 repo forms and 9 docs-flag combinations, then every stamped tree through `doctor`. Five defects, all of the same class (an accepted answer set stamps a tree its own check refuses, or a surface links somewhere that does not exist):
+- pipe in a name -> heading -> docs style FAIL (escape the heading, teach the gate the escape);
+- `--docsUrl` alone -> a docs trio that disagrees with itself (derive host+baseurl from it, validate the trio);
+- a one-letter baseurl read as a string prefix of an unrelated path (path boundary);
+- two dogfood docs links missing the baseurl, hidden by the same prefix blind spot (fixed the links, and the gate now names the missing prefix);
+- `.gitattributes` treated as shell-owned, so an adopter's own copy became a staged conflict (site-owned now, like `.gitignore`).
+- Receipts: 555 tests / 0 fail (6 new), 39 gates, template + sync current.
+
+### The fourteenth pass, second half: the update lane
+
+- `site.json` (bad JSON, an array, a non-string `name`) threw stacks -> named refusals, nothing stamped.
+- `--publishes npm,rubygems` printed a correct refusal and left a half-stamped tree -> validated with the theme/layout/profile choices, before the first write.
+- `--version 2.1` stamped a package npm cannot pack -> semver is required, a leading `v` is stripped.
+- a 200-char name derived a 282-char description the meta gate refuses -> the derived sentence is built to fit 70-165.
+- a corrupt `.coreforge/stamp.json` threw a stack out of `update` and `doctor` -> named, with the `--adopt` fix.
+- `update` ran an older shell over a tree stamped by a newer one -> refused by name.
+- Re-checked mycelium's update set against the new code: `.gitattributes` is gone from `conflicts:` (site-owned now), `added` is the two docs pages + the shared renderer, and `siteChanged` is the same five files as before.
+- Checked for case-colliding paths across the tree (a macOS/Windows checkout hazard): none - `Markdown.jsx` and `markdown.js` differ by extension, not case.
+- Receipts: 562 tests / 0 fail (7 new), 39 gates, template + sync current, dogfood doctor PASS.
+
+### The fourteenth pass, third corner: destinations and roots
+
+- `create <dir> --root <other>` silently wrote only `--root` -> refused by name, nothing written.
+- a root that is not a site reported `Cannot find module ... imported from lib/root.cjs` from `check` and an ESM loader stack from `sync` -> one named line from both, via a `coreforge_*` refusal code.
+- Swept destination shapes (spaces, unicode, deep parents, trailing slash, relative cwd), `create` twice, and the update flag combinations: all behaved; `--adopt --check` and `--write-needs --check` refuse by name.
+- Receipts: 564 tests / 0 fail (2 new).
+
+### The fourteenth pass, fourth corner: doctor was not the truth
+
+- Swept every profile (`landing`, `content`, `docs`, `app`, `static`), the `ledger` theme, `--docs-only`, and every publisher set through `create` -> `doctor` -> `check --all` -> `update --check`. `app` is refused by name (the stamped template ships the docs half) as designed; everything else was green except the two docs shapes.
+- `--docs-only` and `--profile docs` passed `doctor` and failed `check --all` on the layout gate: a docs-only tree ships no `web/src/pages/layout.jsx`, and the gate threw instead of reading `docsOnly`. Fixed; the gate skips like `check-ownership`.
+- The hiding place was doctor itself: it ran the tier-1/2 slice. It runs the full battery now.
+- mycelium: `check --all` = 36 gates, only `lock` fails (coreforge 1.8.4 is unpublished in this sandbox, so the lock cannot resolve it) - everything else green, including the docs-link and theme legs against baseurl `/mycelium`.
+- Receipts: 565 tests / 0 fail (1 new), 39 gates, dogfood doctor PASS.
+
+### The fourteenth pass, fifth corner: the name, the flag, the release verbs
+
+- `create --name Xy` then `npm run build` failed `SHIPPED: poststruct refused the baked tree` (`title 2 chars`) - the home title carries the tagline now; a one-character name (every page title under the floor) is refused.
+- `create --template <dir>` accepted the flag and stamped the shell's own tree - refused, `--template` is `update`'s.
+- `release-notes` / `verify-release` in the wrong directory: bare `node:fs` ENOENT stack -> named.
+- `publish declare` on a non-site: `ENOENT` -> named.
+- Verified end to end: `create --name Xy` -> `npm install --prefix web` -> `coreforge build` = 7/7 pages, `HEAD: PASS`, `SHIPPED: PASS`.
+- mycelium end to end with the merged shell: `update` (no `.gitattributes` conflict), `--write-needs` seeded the three shared pages + their routes, `sync:check` PASS, `update --check` "up to date", web build 27/27 pages with `HEAD: PASS` + `SHIPPED: PASS`, `check --all` 36 gates with only `lock` failing (1.8.4 unpublished here).
+- Receipts: 570 tests / 0 fail (5 new), 39 gates, template + sync current, dogfood doctor PASS.
+
+### The fourteenth pass, sixth corner: the release body
+
+- `node lib/release-notes.cjs 1.8.4` on the staged cut: the `[1.8.4]` section was dated 2026-12-05 and held one older section, while `## [Unreleased]` held **22** sections (everything since). The publish lane pipes that output into `gh release create --notes-file`, so tagging as staged would have shipped a body that omitted every fix in this release.
+- Guard: `release-notes` refuses while Unreleased is non-empty, naming the count and both fixes. The existing test now asserts the guard in the pre-release state and the body in the post-release state.
+- Folded all 22 sections under `## [1.8.4] - 2026-12-16` (never tagged, never published: npm stops at 1.8.3, no `v1.8.4` ref). `release-notes 1.8.4` now emits 24 sections.
+- Release preflight receipts: 570 tests / 0 fail, 39 gates, `lint:docs` PASS, `ACTION PINS: PASS (26 refs / 8 workflows)`, `check:pack` clean, `doctor: 0 fail(s) - PASS`.
+- Adopter path proven from the **packed tarball**: `npm i -D coreforge@file:coreforge-1.8.4.tgz` -> `npx coreforge create` -> `npm ci` -> `doctor` PASS (34 gates) -> `npm i --prefix web` -> `build` = 7/7 pages, HEAD PASS, SHIPPED PASS (armed from the site's own poststruct), `build --verify` PASS (PERF included), `check --all` 37 gates, `publish declare --check` PASS.
+- `bundler-cache: true` with no committed `docs/Gemfile.lock` is not a bug: setup-ruby's own README says "when there is no lockfile, one is generated with `bundle lock`... it works exactly like `bundle install`".
+
+### The fourteenth pass, seventh corner: answers and pins
+
+- Fuzzed `create` with hostile answers: apostrophes, double quotes, `</script>`, `$HOME`, backticks, emoji, a newline. All escaped or refused by name; only padding leaked through -> every string answer is trimmed on both the flag and `site.json` paths now, and a whitespace-only name is "missing name".
+- `update` on a tree pinning `coreforge: file:...` rewrote the pin to `1.8.4` (unresolvable) -> non-registry specs are ignored with a named line; registry specs still move.
+- `release-notes` guard merged (#253) with all 22 Unreleased sections folded under `[1.8.4] - 2026-12-16`.
+
+### The fourteenth pass, eighth corner: the identity, when it is broken or stale
+
+- Broke `site.config.js` and ran every verb: `sync`/`update`/`build` printed `node:internal/modules/run_main` stacks; `check`/`doctor` failed with a bare `Unexpected token '}'` and no path. `loadSiteConfig` refuses by name now, both script tops catch it, and eight gates print `GATE: FAIL (coreforge_bad_site_config: ...)`. `check --all` on a broken config: 0 internals stacks, 8 named refusals.
+- Removed a route from `site.config.js` and rebuilt: `7/7 pages` still, `/privacy` still in dist. Cause: the web bundle renders `web/src/site.config.js` (the synced view), and `build` said nothing. `build` now warns `the synced identity is stale` before rendering; after `sync` the same tree renders `6/6` and dist is clean. `sync --check` (and doctor) already failed on the drift - the build was the one surface that stayed quiet.
+- Checked, not assumed: `dist/` IS cleaned by the prerender (deleting a page dir and rebuilding did not resurrect it once the route was gone from the synced view).
+- `node lib/sync.mjs --check` without `--root` resolves the SHELL's own tree (root comes from the file's location, not cwd) - the first version of the build probe checked coreforge instead of the adopter and stayed silent. The probe passes `--root` explicitly now.

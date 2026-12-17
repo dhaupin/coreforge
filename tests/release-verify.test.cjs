@@ -30,11 +30,11 @@ const root = path.resolve(__dirname, '..')
 const script = path.join(root, 'lib', 'verify-release.cjs')
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
-// This shell ships the whole rig on purpose (web/, docs/, tests/, labs/,
-// packs/, templates/, .github/ - the copy source an adopter diffs), so those
-// prefixes are permitted by name. The family defaults still refuse source
-// maps, .env*, and node_modules.
-const allow = 'web/,docs/,tests/,labs/,packs/,templates/,.github/'
+// This shell ships its rig on purpose (packs/ rides the tarball so
+// `create --theme ledger` has a pack to vendor), so the ladder derives its
+// prefix exemptions from `package.json`'s `files` rather than a hand-kept
+// list. The family defaults still refuse source maps, .env*, and node_modules.
+const allow = 'auto'
 
 function packTree(dest) {
   // npm pack of the repo root: the same files npm publish will include.
@@ -63,6 +63,10 @@ test('the pack ladder verifies real npm pack output (contents + identity + consu
   const out = `${r.stdout}\n${r.stderr}`
   assert.equal(r.status, 0, `pack ladder failed (${r.status}):\n${out}`)
   assert.ok(out.includes('PASS forbidden scan'), 'forbidden scan never ran')
+  // `packs/` rides this tarball on purpose, so `--allow auto` must derive it
+  // from `files` - the hand-kept list this replaced was the only place it was
+  // ever written down, and it named five directories the tarball never carried.
+  assert.match(out, /--allow auto: [^\n]*packs\//, `the derived allow list did not come from \`files\`:\n${out}`)
   assert.ok(out.includes('PASS served set == npm pack of this tree'), 'expected-set equality never asserted')
   assert.ok(out.includes('PASS identity: coreforge@'), 'identity line missing')
   // This shell declares no main/exports/bin, so the default load probe is a
@@ -181,10 +185,35 @@ test('release-notes reads Keep-a-Changelog sections and refuses an absent versio
   const missing = spawnSync('node', [notes, '9.9.9'], { cwd: root, encoding: 'utf8' })
   assert.equal(missing.status, 1, 'release-notes must refuse a version with no changelog section')
   assert.ok(missing.stderr.includes('no "## [9.9.9]" section'), `the refusal names the miss: ${missing.stderr}`)
+  // A release body is cut from everything merged before the tag, so the
+  // extractor refuses while `## [Unreleased]` still carries sections - the
+  // v1.8.4 cut was staged with 22 of them, and the published body would have
+  // omitted every one.
+  const unrelIdx = changelog.search(/^## \[Unreleased\]/m)
+  const unrelTail = changelog.slice(changelog.indexOf('\n', unrelIdx) + 1)
+  const unrelStop = unrelTail.search(/^## /m)
+  const unrelBody = (unrelStop === -1 ? unrelTail : unrelTail.slice(0, unrelStop)).trim()
   if (new RegExp(`^## \\[${pkg.version.replace(/\./g, '\\.')}\\]`, 'm').test(changelog)) {
     const r = spawnSync('node', [notes, pkg.version], { cwd: root, encoding: 'utf8' })
-    assert.equal(r.status, 0, `release-notes refused the current version: ${r.stderr}`)
-    assert.ok(r.stdout.trim().length > 0, 'release-notes produced an empty section')
+    if (unrelBody) {
+      assert.equal(r.status, 1, `release-notes must refuse while Unreleased carries work: ${r.stdout}`)
+      assert.match(r.stderr, /"## \[Unreleased\]" still carries \d+ section\(s\) newer than/)
+      assert.equal(r.stdout.trim(), '', 'a refused run must not print a partial body')
+    } else {
+      assert.equal(r.status, 0, `release-notes refused the current version: ${r.stderr}`)
+      assert.ok(r.stdout.trim().length > 0, 'release-notes produced an empty section')
+    }
+
+    // A flag read as a version blames the changelog for the caller's mistake.
+    const flag = spawnSync('node', [notes, '--version', pkg.version], { cwd: root, encoding: 'utf8' })
+    assert.equal(flag.status, 2, flag.stdout + flag.stderr)
+    assert.match(flag.stderr, /unknown flag --version - usage: release-notes \[version\] \[--root <dir>\]/)
+
+    // `--root` is the family's flag, and the version stays positional in
+    // either order.
+    const rooted = spawnSync('node', [notes, '--root', root, pkg.version], { cwd: os.tmpdir(), encoding: 'utf8' })
+    assert.equal(rooted.status, unrelBody ? 1 : 0, rooted.stderr)
+    if (!unrelBody) assert.ok(rooted.stdout.trim().length > 0, 'release-notes --root produced an empty section')
   }
 });
 
@@ -275,4 +304,152 @@ test('--allow exempts the prefix hit only, never a suffix or dotfile hit', () =>
   assert.ok(out.includes('packs/public/leak.js.map (forbidden suffix .map)'), `missing the .map suffix hit:\n${out}`)
   assert.ok(!out.includes('(forbidden path prefix packs/)'), `the allowed prefix still fired:\n${out}`)
   fs.rmSync(toy, { recursive: true, force: true })
+})
+
+// ---- --allow auto: the list is derived, not remembered -------------------
+// The shell's lane carried the exemptions as a literal in its `run:` block.
+// A hand-run without it reported the shell's own packs/ as forbidden, and the
+// literal itself had rotted to name five directories the tarball has never
+// carried. `auto` reads `package.json` files instead - the same declaration
+// npm publishes from - so the verdict cannot drift from the tarball.
+
+test('--allow auto derives prefixes from the directory entries of `files`', () => {
+  const { allowPrefixesFromFiles } = require(script)
+  // The live tree: the four directories it ships, and none of the five files.
+  assert.deepEqual(allowPrefixesFromFiles(pkg.files, root).prefixes, ['bin/', 'lib/', 'templates/', 'packs/'])
+  // A trailing slash names a directory even with no tree behind it, and a
+  // file entry exempts nothing.
+  assert.deepEqual(allowPrefixesFromFiles(['packs/', 'README.md'], null).prefixes, ['packs/'])
+})
+
+test('--allow auto refuses a declaration it cannot read as a prefix', () => {
+  const { allowPrefixesFromFiles } = require(script)
+  // A wildcard would exempt the whole tarball from the prefix rule, which is
+  // the opposite of what --allow means: refused by name, with the remedy.
+  const wild = allowPrefixesFromFiles(['*', 'lib'])
+  assert.deepEqual(wild.prefixes, ['lib/'])
+  assert.match(wild.problems.join(' '), /"\*".*pass --allow p1\/,p2\//)
+  // No `files` at all is a refusal too, never an empty allow list silently.
+  const none = allowPrefixesFromFiles(undefined)
+  assert.deepEqual(none.prefixes, [])
+  assert.match(none.problems.join(' '), /needs a `files` list/)
+})
+
+test('--allow auto is not a blanket pass: a dir `files` never declared still fails', () => {
+  const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-auto-'))
+  fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, files: ['packs'] }, null, 2))
+  fs.mkdirSync(path.join(toy, 'packs'), { recursive: true })
+  fs.writeFileSync(path.join(toy, 'packs', 'pack.json'), '{}\n')
+  const r = spawnSync('npm', ['pack', '--pack-destination', toy], { cwd: toy, encoding: 'utf8', timeout: 120000, env: packEnv() })
+  assert.equal(r.status, 0, `toy npm pack failed: ${r.stderr}`)
+  const ex = path.join(toy, 'extracted')
+  fs.mkdirSync(ex, { recursive: true })
+  assert.equal(spawnSync('tar', ['-xzf', path.join(toy, `coreforge-${pkg.version}.tgz`), '-C', ex], { encoding: 'utf8' }).status, 0)
+  fs.mkdirSync(path.join(ex, 'package', 'models'), { recursive: true })
+  fs.writeFileSync(path.join(ex, 'package', 'models', 'smuggled.bin'), 'must never ship\n')
+  const doctored = path.join(toy, 'doctored.tgz')
+  assert.equal(spawnSync('tar', ['-czf', doctored, '-C', path.join(ex, 'package'), '.'], { encoding: 'utf8' }).status, 0)
+  const rv = spawnSync('node', [script, '--pack', doctored, '--version', pkg.version, '--allow', 'auto'], { cwd: toy, encoding: 'utf8', timeout: 300000 })
+  const out = `${rv.stdout}\n${rv.stderr}`
+  assert.equal(rv.status, 1, `the undeclared dir passed (${rv.status}):\n${out}`)
+  assert.ok(out.includes('models/smuggled.bin (forbidden path prefix models/)'), `the refusal does not name the undeclared dir:\n${out}`)
+  assert.ok(!out.includes('(forbidden path prefix packs/)'), `the declared dir was not exempted:\n${out}`)
+  fs.rmSync(toy, { recursive: true, force: true })
+})
+
+test('a refused registry read fails at once, not after the poll (crates.io 403)', async () => {
+  // crates.io refuses any User-Agent it will not accept. The ladder sent node's
+  // default, every attempt came back 403, the poll read that as propagation lag
+  // and after 60 attempts (six minutes) reported a SERVED version as missing.
+  //
+  // The child is spawned async on purpose: `spawnSync` blocks this process's
+  // event loop, so the in-process server below could never answer it.
+  const http = require('node:http')
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawn } = require('node:child_process')
+  const crate = pathx.join(osx.tmpdir(), `coreforge-verify-403-${process.pid}.crate`)
+  fsx.writeFileSync(crate, 'not really a crate')
+  let hits = 0
+  const server = http.createServer((req, res) => {
+    hits += 1
+    res.statusCode = 403
+    res.end('no')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    const child = spawn(process.execPath, [script, '--crates', crate, '--name', 'demo', '--version', '1.0.0'], {
+      cwd: root,
+      env: { ...process.env, VERIFY_RELEASE_CRATES: `http://127.0.0.1:${server.address().port}`, VERIFY_RELEASE_ATTEMPTS: '5', VERIFY_RELEASE_DELAY_MS: '10' },
+    })
+    let out = ''
+    child.stdout.on('data', (c) => { out += c })
+    child.stderr.on('data', (c) => { out += c })
+    const code = await new Promise((resolve) => child.on('close', resolve))
+    assert.equal(code, 1, out)
+    assert.match(out, /refusing this client/, 'a refusal must be named as a refusal')
+    assert.equal(hits, 1, `a refusal must not be retried (saw ${hits} request(s))`)
+  } finally {
+    server.close()
+    fsx.rmSync(crate, { force: true })
+  }
+})
+
+test('a served set that drifts from the tree names the tree it packed', () => {
+  // The lane runs at the tag, so the pack IS the release commit. A hand-run on
+  // a tree that has moved (or a tree whose packaging rules changed since the
+  // cut) is a different tree, and the refusal must say so instead of blaming
+  // "the release commit".
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-drift-'))
+  const tgz = packTree(work)
+  const doctored = path.join(work, 'doctored.tgz')
+  const extra = path.join(work, 'extra')
+  fs.mkdirSync(extra, { recursive: true })
+  fs.writeFileSync(path.join(extra, 'NOTES-EXTRA.md'), 'shipped but not packed\n')
+  assert.equal(spawnSync('tar', ['-czf', doctored, '-C', extra, 'NOTES-EXTRA.md']).status, 0)
+  assert.equal(spawnSync('tar', ['-xzf', tgz, '-C', extra]).status, 0)
+  assert.equal(spawnSync('tar', ['-czf', doctored, '-C', extra, 'package', 'NOTES-EXTRA.md']).status, 0)
+
+  const r = spawnSync('node', [script, '--pack', doctored, '--version', pkg.version, '--allow', allow], { cwd: root, encoding: 'utf8', timeout: 300000 })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.equal(r.status, 1, `a drifted set must fail:\n${out}`)
+  assert.match(out, /served set != pack set of this tree \(packed HEAD [0-9a-f]+, tree version [\d.]+\)/, out)
+  assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
+  fs.rmSync(work, { recursive: true, force: true })
+})
+
+test('a flag is never a value, and a bin that cannot answer --version says so', () => {
+  // `--pypi --name x` used to make `--name` the dist directory and answer
+  // "`--pypi: --name does not exist`" - the caller's mistake reported as a
+  // missing path.
+  const misparse = spawnSync('node', [script, '--pypi', '--name', 'x', '--version', '1.0.0'], { cwd: root, encoding: 'utf8' })
+  assert.equal(misparse.status, 2, misparse.stdout + misparse.stderr)
+  assert.match(misparse.stderr, /--pypi expects a value, got --name/)
+
+  // The bin probe is the one ladder step that demands a surface a package may
+  // not have (mycelium 0.3.0 shipped a CLI with no --version). The refusal
+  // names the contract and the opt-out, and the opt-out is a NAMED skip.
+  // The set comparison packs the CWD, so the fake tree is the cwd and its own
+  // `npm pack` is the served tarball: the only difference is the bin.
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-bin-'))
+  fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({
+    name: 'fake-cli', version: '1.0.0', files: ['cli.js'], bin: { 'fake-cli': 'cli.js' },
+  }, null, 2))
+  fs.writeFileSync(path.join(work, 'cli.js'), '#!/usr/bin/env node\nprocess.exit(2)\n')
+  const packed = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000 })
+  assert.equal(packed.status, 0, packed.stderr)
+  const tgz = path.join(work, 'fake-cli-1.0.0.tgz')
+  assert.ok(fs.existsSync(tgz), packed.stdout)
+
+  const refused = spawnSync('node', [script, '--pack', tgz, '--name', 'fake-cli', '--version', '1.0.0', '--allow', 'auto'], { cwd: work, encoding: 'utf8', timeout: 300000 })
+  const refusedOut = `${refused.stdout}\n${refused.stderr}`
+  assert.equal(refused.status, 1, refusedOut)
+  assert.match(refusedOut, /installed bin fake-cli --version answered "[^"]*" \(wanted 1\.0\.0\) - a bin must answer --version with the package version; pass --no-bin-probe/, refusedOut)
+
+  const skipped = spawnSync('node', [script, '--pack', tgz, '--name', 'fake-cli', '--version', '1.0.0', '--allow', 'auto', '--no-bin-probe'], { cwd: work, encoding: 'utf8', timeout: 300000 })
+  const skippedOut = `${skipped.stdout}\n${skipped.stderr}`
+  assert.equal(skipped.status, 0, skippedOut)
+  assert.match(skippedOut, /SKIP installed bin fake-cli --version \(--no-bin-probe/, skippedOut)
+  fs.rmSync(work, { recursive: true, force: true })
 })

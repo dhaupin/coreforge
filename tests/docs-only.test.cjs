@@ -34,3 +34,36 @@ test('create --docs-only stamps a web-less shell with an empty launcher', () => 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// The other half of the same fact: sync skips its docs/* targets when the docs
+// half is off, and update read the template anyway - so a landing-only tree got
+// the whole docs lane written back on its first update (Gemfile, layouts,
+// includes, five pages). `create` cannot stamp this shape (the template ships
+// docs), so the fixture is a landing stamp with the switch flipped and docs/
+// removed, which is how a site that wants one page actually arrives here.
+test('a docs-disabled tree gets no docs lane back from update', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-docs-off-'))
+  try {
+    const created = spawnSync(process.execPath, [CLI, 'create', dir, '--name', 'acme', '--url', 'https://acme.example', '--repo', 'https://github.com/acme/acme'], { encoding: 'utf8' })
+    assert.equal(created.status, 0, created.stdout + created.stderr)
+
+    const cfgPath = join(dir, 'site.config.js')
+    const cfg = readFileSync(cfgPath, 'utf8')
+      .replace("profile: 'landing'", "profile: 'app'")
+      .replace('docs: {\n    enabled: true,', 'docs: {\n    enabled: false,')
+    writeFileSync(cfgPath, cfg)
+    rmSync(join(dir, 'docs'), { recursive: true, force: true })
+
+    const sync = spawnSync(process.execPath, [CLI, 'sync', dir], { encoding: 'utf8' })
+    assert.equal(sync.status, 0, sync.stdout + sync.stderr)
+    assert.ok(!existsSync(join(dir, 'docs')), 'sync must not re-create the docs half')
+
+    const update = spawnSync(process.execPath, [CLI, 'update', '--check', dir], { encoding: 'utf8' })
+    assert.notEqual(update.status, 2, update.stdout + update.stderr)
+    // The site edited its own config, so `siteChanged:` is expected; a docs lane
+    // is not.
+    assert.doesNotMatch(update.stdout, /^added: docs\//m, 'update must not want the docs lane back')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

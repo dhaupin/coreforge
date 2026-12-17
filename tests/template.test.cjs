@@ -12,7 +12,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 
 const os = require('node:os')
@@ -80,6 +80,9 @@ test('the adopter lanes carry the family tool slots (packstruct + the arm-gated 
   // arm-gated on the config (an unconfigured `crashtest run` is a hard exit 2,
   // never a pass - the family forbids theater).
   assert.match(test, /npm run lint:packs/, 'the adopter battery must run the packstruct lane')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8')).devDependencies.packstruct, '1.1.5',
+    'the adopter manifest must declare packstruct, exactly - the lane has no install step to fall back on')
+  assert.doesNotMatch(test, /npm install --no-save[^\n]*packstruct/, 'the adopter battery installs packstruct ad hoc again')
   assert.match(test, /hashFiles\('crashtest\.config\.js'\)/, 'the crashtest lane must arm-gate on the config')
   // The release ladder installs the tool in EVERY job that calls it (the
   // release job calls `coreforge release-notes`), so a lockless adopter is not
@@ -92,22 +95,22 @@ test('the adopter lanes carry the family tool slots (packstruct + the arm-gated 
 })
 
 test('the template ships the packs slot (README + gitignore + public/.gitkeep)', () => {
-  for (const rel of ['packs/README.md', 'packs/.gitignore', 'packs/public/.gitkeep']) {
+  for (const rel of ['packs/README.md', 'packs/gitignore.txt', 'packs/public/.gitkeep']) {
     assert.ok(fs.existsSync(path.join(OUT, rel)), `templates/site/${rel} must exist`)
   }
 })
 
-test('the template ships a .gitignore', () => {
-  assert.ok(fs.existsSync(path.join(OUT, '.gitignore')), 'templates/site/.gitignore must exist')
+test('the template ships a .gitignore (packed under a plain name)', () => {
+  assert.ok(fs.existsSync(path.join(OUT, 'gitignore.txt')), 'templates/site/gitignore.txt must exist')
 })
 
 test('the template .gitignore ignores the in-tree Jekyll + pagefind products (issue #48)', () => {
   // `npm run docs` builds IN-TREE, so Jekyll + pagefind drop products beside
   // the source. The template must ignore them or every adopter rediscovers the
   // untracked-noise trap (gamestruct had to add these by hand).
-  const text = fs.readFileSync(path.join(OUT, '.gitignore'), 'utf8')
+  const text = fs.readFileSync(path.join(OUT, 'gitignore.txt'), 'utf8')
   for (const line of ['docs/.jekyll-cache/', 'docs/.jekyll-metadata', 'docs/pagefind/', 'docs/pagefind*']) {
-    assert.ok(text.includes(line), `templates/site/.gitignore must ignore ${line}`)
+    assert.ok(text.includes(line), `templates/site/gitignore.txt must ignore ${line}`)
   }
   // And the dogfood's own .gitignore must carry them too (same law, both trees).
   const root = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8')
@@ -143,12 +146,34 @@ test('the stamped battery carries the arm-gated eyestruct leg (issue #35)', () =
 })
 
 test('the stamped battery audits the shipped tree (poststruct)', () => {
-  const adopter = fs.readFileSync(path.join(ROOT, 'templates', 'adopter', '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(adopter, /poststruct@1\.6\.0/, 'the adopter battery must pin poststruct exactly')
+  // The pin is a declared devDependency, not a --no-save install: `npm ci` is
+  // the install, so a hand-run gets the version CI does. The lane still runs
+  // the audit, which is what proves the declared version is the one that ran.
+  const ADOPTER = path.join(ROOT, 'templates', 'adopter')
+  const adopter = fs.readFileSync(path.join(ADOPTER, '.github', 'workflows', 'test.yml'), 'utf8')
+  const adopterPkg = JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8'))
+  assert.equal(adopterPkg.devDependencies.poststruct, '1.6.0', 'the adopter manifest must declare poststruct, exactly')
   assert.match(adopter, /audit web\/dist/, 'the adopter battery must audit the baked tree')
+  assert.doesNotMatch(adopter, /npm install --no-save[^\n]*poststruct/, 'the adopter battery installs poststruct ad hoc again')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.match(own, /poststruct@1\.6\.0/, 'the dogfood battery must pin poststruct exactly')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).devDependencies.poststruct, '1.6.0',
+    'the dogfood manifest must declare poststruct, exactly')
   assert.match(own, /check-shipped\.cjs/, 'the dogfood runs the audit through the gate wrapper')
+  assert.doesNotMatch(own, /npm install --no-save[^\n]*poststruct/, 'the dogfood battery installs poststruct ad hoc again')
+})
+
+test('the shell declares the tools its own battery runs (a clean npm ci can verify)', () => {
+  // The gap this closes: packstruct was installed with --no-save inside the
+  // lane only, so `npm run verify` on a fresh `npm ci` died on
+  // PACKSTRUCT_MISSING and read as a red tree. A tool the battery cannot run
+  // without is a declaration, and an EXACT one - a range floats.
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
+  for (const tool of ['packstruct', 'poststruct']) {
+    assert.ok(pkg.devDependencies[tool], `${tool} must be a devDependency - the battery cannot install it ad hoc and be hand-runnable`)
+    assert.match(pkg.devDependencies[tool], /^\d+\.\d+\.\d+/, `${tool} must be an exact pin, not a range`)
+  }
+  const lane = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
+  assert.doesNotMatch(lane, /npm install --no-save[^\n]*packstruct/, 'the shell battery installs packstruct ad hoc again')
 })
 
 test('the template ships NEUTRAL placeholder art, never the shell\'s own brand', () => {
@@ -327,5 +352,323 @@ test('the template walk skips an atomic-write temp file', async () => {
     assert.ok(!files.some((f) => f.includes('.plant-')), 'a temp artifact is never a template file')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// The dogfood's name is also the TOOL's name, so the blind name pass rewrote
+// every command a stamped site must run: `npx coreforge create` shipped as
+// `npx acme create`, a command that does not exist, in the page that tells a
+// new site how to run it. The tool's spellings are the shell's; only the site's
+// name is the site's.
+test('the template names the tool, not the site, in commands', () => {
+  const read = (rel) => fs.readFileSync(path.join(OUT, rel), 'utf8')
+  const how = read('docs/how.md')
+  assert.match(how, /npx __COREFORGE_CLI__ create/, 'the CLI keeps its own name in a command')
+  assert.doesNotMatch(how, /npx __NAME__ /, 'the site name is not a command')
+  assert.match(read('docs/index.md'), /^title: __NAME__ docs$/m, 'the site keeps its own name')
+  assert.match(read('web/src/components/markdown.js'), /`__COREFORGE_CLI__ sync`/, 'a generated header names the tool')
+
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-cli-name-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    const stamped = (rel) => fs.readFileSync(path.join(dir, rel), 'utf8')
+    assert.match(stamped('docs/how.md'), /npx coreforge create \.\/my-site/, 'a stamped site is told to run coreforge')
+    assert.match(stamped('docs/index.md'), /The docs for acme\./, 'and the docs are its own')
+    assert.match(stamped('web/src/themes/active.css'), /GENERATED by coreforge sync/, 'generated headers name the tool')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// The template writes the identity inside quoted literals (`name: '__NAME__'`,
+// `title: '__NAME__ docs'`), so a value has to be escaped for that syntax. A
+// site called Bob's Tools stamped `name: 'Bob's Tools'` - a config the next
+// import() cannot parse - after 96 files were already on disk.
+test('a name that needs escaping stamps a config that parses', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-quote-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', "Bob's Tools", '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    const config = fs.readFileSync(path.join(dir, 'site.config.js'), 'utf8')
+    assert.match(config, /^ {2}name: 'Bob\\'s Tools',$/m, 'the apostrophe is escaped inside the literal')
+    const site = require(path.join(dir, 'site.config.js')).default
+    assert.equal(site.name, "Bob's Tools", 'and the value round-trips exactly')
+    assert.equal(site.wordmark.accent + site.wordmark.rest, "Bob's Tools", 'the wordmark spells the same name')
+    assert.match(config, /^ \* Named site\.config\.js, not Bob's Tools\.config\.js/m, 'a comment keeps the plain value')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+test('a backslash in the name survives the literal too', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-slash-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'A\\B', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(require(path.join(dir, 'site.config.js')).default.name, 'A\\B')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+test('a name with a line break is refused before anything is written', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-line-'))
+  const dir = path.join(base, 'site')
+  try {
+    let failed = null
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+        '--name', 'Line\nBreak', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      failed = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.ok(failed, 'create must refuse the answers')
+    assert.match(failed, /name must be a single line/)
+    assert.equal(fs.existsSync(dir), false, 'and stamp nothing - sync would refuse the config it wrote')
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+// A frontmatter value is YAML: `title: Acme: Tools docs` is a mapping, not a
+// string, and the docs lane failed at build time - far from the answer that
+// caused it. The fill quotes the frontmatter value, and leaves prose alone.
+test('a name YAML would misread is quoted in the docs frontmatter', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-yaml-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Acme: Tools', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    const page = fs.readFileSync(path.join(dir, 'docs/index.md'), 'utf8')
+    assert.match(page, /^title: 'Acme: Tools docs'$/m, 'the colon value is a quoted scalar')
+    assert.match(page, /^description: 'The docs for Acme: Tools\./m, 'so is a value with a colon-space')
+    assert.match(page, /^# Acme: Tools docs$/m, 'the heading keeps the plain name')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+test('a plain name is not quoted (the common stamp stays byte-plain)', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-plain-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Acme Tools', '--url', 'https://acme.example.com', '--repo', 'acme/acme'], { cwd: ROOT, stdio: 'pipe' })
+    assert.match(fs.readFileSync(path.join(dir, 'docs/index.md'), 'utf8'), /^title: Acme Tools docs$/m)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// `create` is pointed at a directory, and a shell that refuses a bad answer
+// names the destination too: a path that is a file used to surface as a raw
+// EEXIST stack, and a directory that is already a site used to keep the foreign
+// config and then fail inside sync, naming a field the caller never wrote.
+test('create refuses a file target and an existing site by name', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-dest-'))
+  try {
+    const file = path.join(base, 'afile')
+    fs.writeFileSync(file, 'x')
+    let failed = null
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', file,
+        '--name', 'F', '--url', 'https://f.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      failed = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.match(failed, /is a file, not a directory/)
+    assert.doesNotMatch(failed, /at mkdirSync/, 'no raw stack trace')
+
+    const site = path.join(base, 'site')
+    fs.mkdirSync(site)
+    fs.writeFileSync(path.join(site, 'site.config.js'), "export default { name: 'Mine' }\n")
+    let second = null
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', site,
+        '--name', 'Other', '--url', 'https://o.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      second = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.match(second, /already has a site\.config\.js/)
+    assert.match(fs.readFileSync(path.join(site, 'site.config.js'), 'utf8'), /Mine/, 'the existing config is untouched')
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+// A flag the parser does not know was dropped in silence: `--docs-baseurl`
+// stamped the fallback baseurl and said nothing.
+test('create refuses an unknown flag and names the near miss', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-flag-')), 'site')
+  let failed = null
+  try {
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+        '--name', 'F', '--url', 'https://f.example.com', '--repo', 'a/b', '--docs-baseurl', '/sub'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      failed = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.match(failed, /unknown flag: --docs-baseurl/)
+    assert.match(failed, /did you mean --docsBaseurl\?/)
+    assert.equal(fs.existsSync(dir), false, 'and stamps nothing')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// Every accepted answer set must stamp a tree that passes the shell's own
+// check. A pipe in the name landed in the page heading (`# A|B Labs docs`) and
+// the docs style gate refused it as a swallowed table cell, so `create`
+// produced a red tree from a legitimate name.
+test('a name with a pipe stamps a heading the style gate accepts', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-pipe-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'A|B Labs', '--url', 'https://ab.example.com', '--repo', 'ab/ab'], { cwd: ROOT, stdio: 'pipe' })
+    assert.match(fs.readFileSync(path.join(dir, 'docs', 'index.md'), 'utf8'), /^# A\\\|B Labs docs$/m,
+      'the pipe is escaped, so the heading renders it and stays a heading')
+    assert.equal(require(path.join(dir, 'site.config.js')).default.name, 'A|B Labs')
+    const style = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-docs-style.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(style.status, 0, style.stdout + style.stderr)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// --docsUrl alone names the whole mount. The three docs answers are derived
+// apart unless the url is read for its origin and its path, and the result was
+// a config whose url said one host and whose host+baseurl said another.
+test('--docsUrl alone derives the host and the baseurl from it', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docsurl-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Doc Site', '--url', 'https://doc.example.com', '--repo', 'acme/doc',
+      '--docsUrl', 'https://docs.example.com/x/'], { cwd: ROOT, stdio: 'pipe' })
+    const docs = require(path.join(dir, 'site.config.js')).default.docs
+    assert.equal(docs.host, 'https://docs.example.com')
+    assert.equal(docs.baseurl, '/x')
+    assert.equal(docs.url, 'https://docs.example.com/x')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// A refused create must leave nothing behind, and every refusal must name the
+// file or the flag. These four did neither.
+test('a bad site.json is named, and stamps nothing', () => {
+  const cases = [
+    ['{not json\n', /site\.json is not valid JSON/],
+    ['[]\n', /must hold one JSON object/],
+    ['{"name": 42, "url": "https://x.example.com", "repo": "a/b"}\n', /name must be a string, got number/],
+  ]
+  for (const [body, want] of cases) {
+    const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-answers-')), 'site')
+    try {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(path.join(dir, 'site.json'), body)
+      const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir], { encoding: 'utf8' })
+      assert.equal(r.status, 1, r.stdout + r.stderr)
+      assert.match(r.stderr, want)
+      assert.doesNotMatch(r.stderr, /at .*\.mjs:/, 'no stack trace')
+      assert.equal(fs.existsSync(path.join(dir, 'site.config.js')), false, 'nothing was stamped')
+    } finally {
+      fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+    }
+  }
+})
+
+test('an uncurated --publishes is refused before anything is written', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-publishes-'))
+  const dir = path.join(parent, 'site')
+  try {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Pub Co', '--url', 'https://pub.example.com', '--repo', 'a/b', '--publishes', 'npm,rubygems'], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /rubygems: no connector/)
+    assert.equal(fs.existsSync(dir), false, 'a refused create leaves no tree at all')
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+test('--version must be semver, and a leading v is stripped', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-version-'))
+  try {
+    const bad = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', path.join(parent, 'bad'),
+      '--name', 'V Co', '--url', 'https://v.example.com', '--repo', 'a/b', '--version', '2.1'], { encoding: 'utf8' })
+    assert.equal(bad.status, 1, bad.stdout + bad.stderr)
+    assert.match(bad.stderr, /version must be semver \(X\.Y\.Z\), got "2\.1"/)
+
+    const good = path.join(parent, 'good')
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', good,
+      '--name', 'V Co', '--url', 'https://v.example.com', '--repo', 'a/b', '--version', 'v2.1.0'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(JSON.parse(fs.readFileSync(path.join(good, 'package.json'), 'utf8')).version, '2.1.0')
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// poststruct grades the baked description at 70-165 chars. A 200-char name
+// pushed the derived sentence to 282 and the stamped tree failed its own meta
+// gate; a supplied description outside the window is refused instead.
+test('a long name still derives a description the meta gate accepts', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-longname-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'L'.repeat(200), '--url', 'https://l.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    const site = require(path.join(dir, 'site.config.js')).default
+    assert.ok(site.description.length >= 70 && site.description.length <= 165, `description is ${site.description.length} chars`)
+    const meta = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-meta.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(meta.status, 0, meta.stdout + meta.stderr)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// Two destinations is a guess, and the guess dropped one: `--root` won and the
+// positional path was never written.
+test('create refuses two destinations by name', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-two-'))
+  try {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', path.join(parent, 'a'),
+      '--name', 'Two Co', '--url', 'https://two.example.com', '--repo', 'a/b', '--root', path.join(parent, 'b')], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /two destinations/)
+    assert.equal(fs.existsSync(path.join(parent, 'a')), false)
+    assert.equal(fs.existsSync(path.join(parent, 'b')), false)
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// A root that is not a site reached the ESM importer, which reported a Node
+// internal (`Cannot find module ... imported from lib/root.cjs`) - it named the
+// tool, not the tree.
+test('a root with no site.config.js is named by every verb that reads one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-nosite-'))
+  try {
+    const sync = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'sync.mjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(sync.status, 1)
+    assert.match(sync.stderr, /no site\.config\.js at/)
+    assert.doesNotMatch(sync.stderr, /Cannot find module|ERR_MODULE_NOT_FOUND/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A docs-only tree keeps one file from web/ (the apps-menu sheet), so the layout
+// kit is absent by design. The gate threw "layout kit not found" and failed a
+// tree `create --docs-only` had just stamped - doctor passed it only because the
+// layout leg is tier 3 (behind --all).
+test('a docs-only tree passes the layout gate it has no web half for', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docsonly-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Docs Only', '--url', 'https://docsonly.example.com', '--repo', 'a/b', '--docs-only'], { cwd: ROOT, stdio: 'pipe' })
+    assert.equal(fs.existsSync(path.join(dir, 'web', 'src', 'pages', 'layout.jsx')), false, 'no web half, as designed')
+    const layout = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-layout.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(layout.status, 0, layout.stdout + layout.stderr)
+    assert.match(layout.stdout, /LAYOUT: PASS \(docs-only site/)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }
 })

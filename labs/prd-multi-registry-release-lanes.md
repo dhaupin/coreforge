@@ -79,4 +79,3 @@ Exposed, in the order they bite:
 2. **A workspace crate is invisible.** The root `Cargo.toml` is `[workspace]` with the version in `[workspace.package]` and `version.workspace = true` in the member. The crates job reads `[package].version` from the root manifest, which does not exist here, and `cargo publish` needs `-p mycelium-db`. The census also skips the crate silently, so nothing checks that number at all.
 3. **An existing adopter cannot opt in through `sync`.** The lane render is shell-only, so a tree already on the shell has no path to a rendered lane except `applyPublishers` (what `create` calls). Either the guard widens once the fixture copies carry `lib/publish/`, or a `coreforge publish declare` verb gives adopters a door.
 4. **`applyPublishers` wrote an unfilled template token.** The release title carries `__NAME__`, so an unfilled render stamps a placeholder into a workflow. Now refused by name; a caller that cannot fill must not write.
-

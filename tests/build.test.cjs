@@ -64,3 +64,17 @@ test('build runs the gates beside the installed package, not from the adopter ro
   assert.match(out, /SHIPPED: PASS/)
   assert.doesNotMatch(out, /Cannot find module/)
 })
+
+// A failing leg already names the cause; the wrapper's job is to say which leg
+// and stop. execSync throws, so the frames used to be the last thing a reader
+// saw, with the gate's message scrolled off the top of a CI log.
+test('a failing leg ends in a named FAIL, not a stack trace', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'web', 'dist', 'index.html'), '<!doctype html><html lang="en"><head></head><body><h1>no title</h1></body></html>\n')
+  const res = spawnSync(process.execPath, [BUILD, '--root', root], { encoding: 'utf8' })
+  rmSync(root, { recursive: true, force: true })
+  const out = `${res.stdout}${res.stderr}`
+  assert.equal(res.status, 1, out)
+  assert.match(out, /^build: FAIL \(node ".*gates\/check-[a-z-]+\.cjs"/m)
+  assert.doesNotMatch(out, /\n\s+at /, 'the failure must not end in stack frames')
+})

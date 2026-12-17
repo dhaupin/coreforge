@@ -89,7 +89,10 @@ jobs:
 {{publish_jobs}}
   release:
     if: inputs.mode != 'dry-run'
-    needs: publish
+    # Every publisher, not just npm: the job that publishes is the job that
+    # uploads its artifact, and this job attaches whatever has been uploaded by
+    # the time it runs (an npm-only lane renders `[publish]`).
+    needs: [{{publisher_needs}}]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -166,6 +169,12 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: '22' }
+      # The --npm ladder compares the served tarball to a fresh `npm pack` of the
+      # release commit, so both legs must pack with the SAME npm: the pack set is
+      # npm-version sensitive, and a mismatch reds a cut that landed. Same floor
+      # the publish job installs, same reason.
+      - name: npm floor - the packer the publish job used
+        run: npm install -g npm@^11
       - name: the post-publish trust ladder (npm + GH release)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -173,13 +182,13 @@ jobs:
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
-          # This shell ships the whole rig on purpose (web/, docs/, tests/,
-          # labs/, packs/, .github/ - the copy source an adopter diffs), so
-          # those prefixes are permitted by name; the family defaults still
-          # refuse source maps, .env*, and node_modules. An adopter narrows
-          # --allow to its own shape.
-          ALLOW="web/,docs/,tests/,labs/,packs/,templates/,.github/"
+          # This shell ships the whole rig on purpose (packs/ rides the tarball
+          # so `create --theme ledger` has a pack to vendor), and `--allow auto`
+          # reads that intent from `files` rather than a list kept here by hand:
+          # a hand-kept one named five directories this tarball has never
+          # carried, and a hand-run without it reported packs/ as forbidden.
+          # The family defaults still refuse source maps, .env*, and node_modules.
           # --exports only when the package declares an exports map (this
           # shell has none; a library adopter does).
-          node lib/verify-release.cjs --npm --version "$V" --allow "$ALLOW"
+          node lib/verify-release.cjs --npm --version "$V" --allow auto{{bin_probe_flag}}
           node lib/verify-release.cjs --gh --tag "v$V" --asset "coreforge-$V.tgz"

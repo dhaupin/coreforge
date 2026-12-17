@@ -23,13 +23,13 @@
 // path serves both the dogfood and an installed adopter.
 import { applyPublishers, normalizePublishers } from '../lib/publish/render.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
-import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { validateIdentity } from '../lib/identity.mjs'
-import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
+import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
+import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
@@ -62,6 +62,7 @@ Usage:
                              when nothing failed.
   coreforge verify-release   the post-publish trust ladder (--npm / --gh --tag)
   coreforge release-notes    extract the CHANGELOG section for a version
+  coreforge prose [--check]  flow hard-wrapped prose in the given .md files
   coreforge lint-packs [dir] packstruct lint over the tree's own install
   coreforge --version        print the installed version
   coreforge help             this
@@ -97,8 +98,49 @@ if (cmd === 'publish') {
   }
   const dirIdx = rest.findIndex((a) => a !== 'publish' && a !== 'declare' && !a.startsWith('--') && rest[rest.indexOf(a) - 1] !== '--publishes')
   const target = resolvePath(rest[dirIdx] || '.')
+  // Every path below reads the config; a missing one used to surface as a bare
+  // ENOENT out of readFileSync, naming neither the tree nor the fix.
+  if (!existsSync(join(target, 'site.config.js'))) {
+    console.error(`publish declare: FAIL (no site.config.js at ${join(target, 'site.config.js')} - not a stamped site)`)
+    process.exit(1)
+  }
   const flag = rest.indexOf('--publishes')
-  const { applyPublishers, normalizePublishers } = renderPublish
+  const { applyPublishers, normalizePublishers, laneFor } = renderPublish
+
+  // --check: the lane on disk must be the lane this tool renders from the tree's
+  // own config. A hand-edited lane, or one rendered by an older coreforge,
+  // drifts silently otherwise - and the lane is what actually publishes.
+  if (rest.includes('--check')) {
+    // `laneFor` refuses a config it cannot read honestly (an unknown registry,
+    // a string where an array belongs). That refusal is the answer, not a
+    // stack trace: name it and stop.
+    let want
+    try {
+      want = laneFor(target)
+    } catch (e) {
+      console.error(`publish declare --check: FAIL (${e.message})`)
+      process.exit(2)
+    }
+    if (want === null) {
+      console.error('publish declare --check: FAIL (site.config.js declares no publishers)')
+      process.exit(2)
+    }
+    const laneFile = join(target, '.github', 'workflows', 'publish.yml')
+    const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
+    if (have === want) {
+      console.log(`publish declare --check: PASS (${target} lane is the lane this renderer produces)`)
+      process.exit(0)
+    }
+    const a = have.split('\n')
+    const b = want.split('\n')
+    const at = a.findIndex((line, i) => line !== b[i])
+    const lineNo = at === -1 ? Math.min(a.length, b.length) + 1 : at + 1
+    console.error(`publish declare --check: FAIL (${target} lane is not what this renderer produces; first difference at line ${lineNo})`)
+    console.error(`  on disk: ${JSON.stringify(a[at] ?? '<end of file>')}`)
+    console.error(`  rendered: ${JSON.stringify(b[at] ?? '<end of file>')}`)
+    console.error('  run `coreforge publish declare` to rewrite it (then `coreforge sync`)')
+    process.exit(1)
+  }
   let publishers
   try {
     if (flag === -1) {
@@ -116,7 +158,12 @@ if (cmd === 'publish') {
   try {
     const cfgText = readFileSync(join(target, 'site.config.js'), 'utf8')
     const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
-    if (!applyPublishers(target, publishers, false, null, pkg)) {
+    // A real release lane fires on a tag and serializes per ref; a stamped site
+    // ships neither. Both are opt-in, and a flag that names neither leaves the
+    // tree's current answer alone.
+    const boolFlag = (on, off) => (rest.includes(on) ? true : rest.includes(off) ? false : null)
+    const knobs = { tagTrigger: boolFlag('--tag-trigger', '--no-tag-trigger'), environments: boolFlag('--environments', '--no-environments') }
+    if (!applyPublishers(target, publishers, false, null, pkg, knobs)) {
       console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
       process.exit(1)
     }
@@ -131,11 +178,41 @@ if (cmd === 'publish') {
 }
 
 
-const VALUE_FLAGS = new Set(['--name', '--url', '--repo', '--org', '--author', '--npm',
-  '--theme', '--layout', '--profile', '--publishes',
-  '--tagline', '--description', '--keywords', '--badge', '--version',
-  '--docsHost', '--docsUrl', '--docsBaseurl', '--makerLabel', '--orgName',
-  '--wordmarkAccent', '--wordmarkRest', '--root', '--template'])
+// One table, so a flag cannot be parsed here and rejected there: the old chain
+// accepted `--docsBaseurl` while `--docs-baseurl` was silently dropped, and the
+// site stamped with the fallback baseurl and no complaint.
+const CREATE_FLAGS = {
+  '--name': 'name',
+  '--url': 'url',
+  '--repo': 'repo',
+  '--org': 'org',
+  '--author': 'author',
+  '--npm': 'npm',
+  '--tagline': 'tagline',
+  '--description': 'description',
+  '--keywords': 'keywords',
+  '--badge': 'badge',
+  '--version': 'version',
+  '--publishes': 'publishes',
+  '--docsHost': 'docsHost',
+  '--docsUrl': 'docsUrl',
+  '--docsBaseurl': 'docsBaseurl',
+  '--makerLabel': 'makerLabel',
+  '--orgName': 'orgName',
+  '--wordmarkAccent': 'wordmarkAccent',
+  '--wordmarkRest': 'wordmarkRest',
+  '--theme': 'theme',
+  '--layout': 'layout',
+  '--profile': 'profile',
+  '--docs-only': 'docsOnly',
+  '--dir': 'dir',
+}
+const flatFlag = (f) => f.replace(/-/g, '').toLowerCase()
+
+// Derived, not repeated: the parser, the positional scan and the unknown-flag
+// refusal read the same table, so a flag cannot be accepted by one and dropped
+// by another (`--docs-baseurl` used to be dropped in silence).
+const VALUE_FLAGS = new Set([...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--root', '--template'])
 const positional = []
 for (let i = 0; i < rest.length; i++) {
   if (VALUE_FLAGS.has(rest[i])) { i++; continue }
@@ -148,7 +225,7 @@ const flagValue = (name) => {
   const i = rest.indexOf(name)
   return i !== -1 ? rest[i + 1] : undefined
 }
-const dir = resolve(flagValue('--root') || positional[0] || '.')
+const dir = resolve(flagValue('--root') || positional[0] || flagValue('--dir') || '.')
 const gate = (rel) => join(PKG_ROOT, 'lib', rel)
 // A passthrough verb forwards the raw args to a lib script, run from <cwd>
 // (the adopter's root) so the script's own cwd-relative resolution is right.
@@ -189,6 +266,9 @@ function checkTree(root, opts = {}) {
     ['gates/check-head.cjs', 'head', 1, () => dist],
     ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
     ['gates/check-performance.cjs', 'performance', 1, () => true],
+    // shell-only: the prose-flow law is the shell's own writing discipline, and
+    // an adopter's markdown is the adopter's (`coreforge prose` is their verb).
+    ['gates/check-prose.cjs', 'prose', 1, () => has('MANIFEST.md')],
     ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
     // the nav feeds every page: an internal link with no route is a site-wide
     // 404, and route:check never looked at the links the site writes.
@@ -273,37 +353,48 @@ function buildTree(root, argv = []) {
 }
 
 // --- create ----------------------------------------------------------------
+
 function readAnswers(root) {
   const flags = {}
   for (let i = 0; i < rest.length; i++) {
-    const a = rest[i]
-    if (a === '--name') flags.name = rest[++i]
-    else if (a === '--url') flags.url = rest[++i]
-    else if (a === '--repo') flags.repo = rest[++i]
-    else if (a === '--org') flags.org = rest[++i]
-    else if (a === '--author') flags.author = rest[++i]
-    else if (a === '--npm') flags.npm = rest[++i]
-    else if (a === '--tagline') flags.tagline = rest[++i]
-    else if (a === '--description') flags.description = rest[++i]
-    else if (a === '--keywords') flags.keywords = rest[++i]
-    else if (a === '--badge') flags.badge = rest[++i]
-    else if (a === '--version') flags.version = rest[++i]
-    else if (a === '--publishes') flags.publishes = rest[++i]
-    else if (a === '--docsHost') flags.docsHost = rest[++i]
-    else if (a === '--docsUrl') flags.docsUrl = rest[++i]
-    else if (a === '--docsBaseurl') flags.docsBaseurl = rest[++i]
-    else if (a === '--makerLabel') flags.makerLabel = rest[++i]
-    else if (a === '--orgName') flags.orgName = rest[++i]
-    else if (a === '--wordmarkAccent') flags.wordmarkAccent = rest[++i]
-    else if (a === '--wordmarkRest') flags.wordmarkRest = rest[++i]
-    else if (a === '--theme') flags.theme = rest[++i]
-    else if (a === '--layout') flags.layout = rest[++i]
-    else if (a === '--profile') flags.profile = rest[++i]
-    else if (a === '--docs-only') flags.docsOnly = true
+    const key = CREATE_FLAGS[rest[i]]
+    if (!key) continue
+    if (key === 'docsOnly') flags.docsOnly = true
+    else flags[key] = rest[++i]
+  }
+  // Every answer lands in a one-line config/YAML/JSON value and most of them in
+  // a title, so a padded value ("  Name  ") carries its spaces into all of them.
+  // Trimmed on BOTH paths: the flag-only create is the common one.
+  const normalize = (answers) => {
+    for (const [k, v] of Object.entries(answers)) {
+      if (typeof v === 'string') answers[k] = v.trim()
+    }
+    return answers
   }
   const answersFile = join(root, 'site.json')
-  if (existsSync(answersFile)) return { ...JSON.parse(readFileSync(answersFile, 'utf8')), ...flags }
-  return flags
+  if (!existsSync(answersFile)) return normalize({ file: null, ...flags })
+  let parsed
+  try {
+    parsed = JSON.parse(readFileSync(answersFile, 'utf8'))
+  } catch (e) {
+    const err = new Error(`${answersFile} is not valid JSON (${e.message})`)
+    err.answersFile = true
+    throw err
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    const err = new Error(`${answersFile} must hold one JSON object of answers, got ${Array.isArray(parsed) ? 'an array' : JSON.stringify(parsed)}`)
+    err.answersFile = true
+    throw err
+  }
+  // The fill reads these as strings (name.slice, url parsing); a number reached
+  // scaffold.mjs and threw a TypeError from inside the fill.
+  const notStrings = ['name', 'url', 'repo'].filter((k) => parsed[k] !== undefined && typeof parsed[k] !== 'string')
+  if (notStrings.length) {
+    const err = new Error(`${answersFile}: ${notStrings.map((k) => `${k} must be a string, got ${typeof parsed[k]}`).join('; ')}`)
+    err.answersFile = true
+    throw err
+  }
+  return normalize({ file: answersFile, ...parsed, ...flags })
 }
 
 function create(root) {
@@ -311,7 +402,58 @@ function create(root) {
     console.error(`coreforge create: the site template is missing (${TEMPLATE}) - a broken install`)
     return 1
   }
-  const answers = readAnswers(root)
+  // Two ways the destination is wrong, both refused before anything is read or
+  // written: a path that is a file (mkdirSync threw EEXIST with a raw stack
+  // trace) and a directory that already is a site (create never clobbers, so it
+  // kept the foreign config and then failed inside sync, naming a field of a
+  // config the caller did not just write).
+  // `--template` is parsed for `update` (which stamps from a template dir); it
+  // was accepted and silently ignored here, so a caller who pointed at their own
+  // tree got the shell's 97 files instead.
+  if (flagValue('--template')) {
+    console.error('coreforge create: FAIL (--template is an update flag - create stamps from the shell\'s own templates/site)')
+    console.error('  to start from a tree you already have, run `coreforge update <dir> --adopt`')
+    return 1
+  }
+  // Two destinations is not a choice to guess: `--root` won silently and the
+  // positional path was never written.
+  const otherTarget = flagValue('--root') || flagValue('--dir')
+  if (otherTarget && positional[0] && resolve(otherTarget) !== resolve(positional[0])) {
+    console.error(`coreforge create: FAIL (two destinations: ${positional[0]} and ${otherTarget})`)
+    console.error('  pass one - `create <dir>` or `create --root <dir>`')
+    return 1
+  }
+  if (existsSync(root) && !statSync(root).isDirectory()) {
+    console.error(`coreforge create: FAIL (${root} is a file, not a directory)`)
+    return 1
+  }
+  // Re-running create over a tree THIS tool stamped is the documented idempotent
+  // path (it skips every file it did not write). A config with no stamp is
+  // someone else's site: create would keep it, then fail inside sync naming a
+  // field the caller never wrote.
+  if (existsSync(join(root, 'site.config.js')) && !existsSync(join(root, '.coreforge', 'stamp.json'))) {
+    console.error(`coreforge create: FAIL (${root} already has a site.config.js - it is a site)`)
+    console.error('  to bring it up to date: coreforge update --check, then coreforge update')
+    return 1
+  }
+  const unknown = rest.filter((a) => a.startsWith('--') && !CREATE_FLAGS[a] && !VALUE_FLAGS.has(a))
+  if (unknown.length) {
+    console.error(`coreforge create: FAIL (unknown flag${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')})`)
+    for (const flag of unknown) {
+      const near = [...Object.keys(CREATE_FLAGS), '--root', '--template'].find((k) => flatFlag(k) === flatFlag(flag))
+      if (near) console.error(`  ${flag} -> did you mean ${near}?`)
+    }
+    console.error(`  the flags are: ${[...Object.keys(CREATE_FLAGS), '--root', '--template'].join(' ')}`)
+    return 1
+  }
+  let answers
+  try {
+    answers = readAnswers(root)
+  } catch (e) {
+    if (!e.answersFile) throw e
+    console.error(`coreforge create: FAIL (${e.message})`)
+    return 1
+  }
   const missing = ['name', 'url', 'repo'].filter((k) => !answers[k])
   if (missing.length) {
     console.error(`coreforge create: missing ${missing.join(', ')} - pass --name/--url/--repo (or a site.json in the target)`)
@@ -330,10 +472,17 @@ function create(root) {
   // Validate the identity BEFORE writing anything: a bad docs.host (missing
   // scheme) would bake a scheme-less URL into the derived surfaces and only
   // fail at docs deploy. Refuse the answers, leave no tree.
-  const identityErrors = validateIdentity({
-    url: site.url,
-    docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
-  })
+  // validateAnswers rides along: it holds the rule sync refuses a config for, so
+  // an answer set sync will not render (a name with a line break) no longer
+  // stamps 96 files and dies in the derived-surface pass, leaving a tree whose
+  // own doctor fails.
+  const identityErrors = [
+    ...validateIdentity({
+      url: site.url,
+      docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
+    }),
+    ...validateAnswers(site),
+  ]
   if (identityErrors.length) {
     console.error(`create: FAIL (the answers are not a valid identity - ${identityErrors.length} error(s)):`)
     for (const e of identityErrors) console.error('  ' + e)
@@ -382,6 +531,26 @@ function create(root) {
       ),
     )
   }
+  // A one-character name leaves `Terms | X` at 9 characters, under the
+  // 10-character floor the shipped gate enforces with a zero-warning budget, so
+  // the stamped tree fails its own `npm run build`. The home title carries the
+  // tagline when the name is short (scaffold), but the per-page titles cannot.
+  if (String(site.name).trim().length < 2) {
+    choiceErrors.push(
+      `name "${site.name}" is one character - the page titles ("Terms | ${site.name}") fall under the 10-character floor the shipped gate enforces; pass a name of at least 2 characters`,
+    )
+  }
+  // The publisher set is a choice like the theme: an uncurated registry used to
+  // fail AFTER every file was written, leaving a tree with no receipt, no sync,
+  // and a doctor that fails - a refused create must leave nothing behind.
+  let publishers = null
+  if (site.publishers) {
+    try {
+      publishers = normalizePublishers(site.publishers.join(','))
+    } catch (e) {
+      choiceErrors.push(e.message)
+    }
+  }
   if (choiceErrors.length) {
     console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)
     for (const e of choiceErrors) console.error('  ' + e)
@@ -391,7 +560,9 @@ function create(root) {
   // A docs-only site keeps exactly one file from web/: the apps-menu sheet the
   // docs include links. Everything else in web/ is the app surface it does not
   // ship.
-  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/') || rel === 'web/src/apps-menu.css')
+  // A docs-only site has no web build, but the shared pages are content, not a
+  // build surface: the docs half projects them, so they must land with the tree.
+  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => shipsWeb(rel, site.docsOnly))
   const created = []
   const skipped = []
   const stampFiles = {}
@@ -401,7 +572,7 @@ function create(root) {
     if (existsSync(dest)) { skipped.push(rel); continue }
     mkdirSync(dirname(dest), { recursive: true })
     const raw = readFileSync(src)
-    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), site))
+    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), site, rel))
     writeFileSync(dest, out)
     stampFiles[rel] = sha256(out)
     created.push(rel)
@@ -461,14 +632,7 @@ function create(root) {
     const m = readFileSync(join(root, rel), 'utf8').match(/__[A-Z][A-Z_]*__/)
     if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
   }
-  if (site.publishers) {
-    let publishers
-    try {
-      publishers = normalizePublishers(site.publishers.join(','))
-    } catch (e) {
-      console.error(`create: FAIL (${e.message})`)
-      return 1
-    }
+  if (publishers) {
     if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)) {
       console.error('create: FAIL (site.config.js has no release line to declare publishers in - the template moved)')
       return 1
@@ -520,13 +684,41 @@ function doctor(root) {
   }
   const sc = spawnSync(process.execPath, [gate('sync.mjs'), '--root', root, '--check'], { encoding: 'utf8' })
   if (sc.status !== 0) findings.push('derived surfaces are stale - run `coreforge sync`')
-  const failed = checkTree(root)
+  // The full battery, not the tier-1/2 slice: doctor is the verb that answers
+  // "is this tree actually OK", and a docs-only stamp used to pass it while
+  // failing its own `check --all` on a layout kit the profile never ships.
+  const failed = checkTree(root, { all: true })
   if (failed) findings.push(`${failed} gate(s) failed`)
 
+  // A receipt that cannot be read is a finding: every UPDATE line below reads
+  // it, and the bare parse used to throw a stack out of doctor instead.
+  let stamp = null
+  let stampError = ''
+  try {
+    stamp = readStamp(root)
+  } catch (e) {
+    stampError = e.message
+    findings.push(`the stamp receipt is unreadable (${e.message})`)
+  }
   for (const msg of findings) console.log(`FAIL ${msg}`)
-  const stamp = readStamp(root)
-  if (!stamp) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
-  else if (stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
+  if (!stamp && !stampError) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
+  else if (stamp && stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
+  // The lane is rendered, and a pin bump re-renders it - so an `update` that
+  // moved the pin leaves a lane the new renderer would not produce, and nothing
+  // else in the battery compares the two. Say it here, where UPDATE is already
+  // the line the reader is looking at.
+  try {
+    const want = renderPublish.laneFor(root)
+    if (want) {
+      const laneFile = join(root, '.github', 'workflows', 'publish.yml')
+      const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
+      if (have !== want) {
+        console.log('LANE: the publish lane is not the lane this coreforge renders - run `coreforge publish declare` (then `coreforge sync`)')
+      }
+    }
+  } catch (e) {
+    console.log(`LANE: could not render this tree's lane (${e.message})`)
+  }
   const updatesDir = join(root, '.coreforge', 'updates')
   if (existsSync(updatesDir)) {
     const ups = []
@@ -534,11 +726,17 @@ function doctor(root) {
       for (const e of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, e.name)
         if (e.isDirectory()) walkUpdates(p)
-        else ups.push(relative(root, p))
+        // The dir's own .gitignore is the self-ignore marker update writes, not
+        // a staged conflict: naming it told the reader to merge or delete it,
+        // and deleting it puts every staged file back in `git status`.
+        else if (!(d === updatesDir && e.name === '.gitignore')) ups.push(relative(root, p))
       }
     }
     walkUpdates(updatesDir)
-    if (ups.length) console.log(`UPDATE: ${ups.length} conflict file(s) in .coreforge/updates - merge or delete them: ${ups.slice(0, 5).join(', ')}`)
+    if (ups.length) {
+      const more = ups.length > 5 ? ` (+${ups.length - 5} more)` : ''
+      console.log(`UPDATE: ${ups.length} conflict file(s) in .coreforge/updates - merge or delete them: ${ups.slice(0, 5).join(', ')}${more}`)
+    }
   }
   console.log(`doctor: ${findings.length} fail(s) - ${findings.length ? 'FAIL' : 'PASS'}`)
   return findings.length ? 1 : 0
@@ -555,5 +753,6 @@ else if (cmd === 'doctor') code = doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
+else if (cmd === 'prose') code = passthrough('unwrap-prose.cjs', rest, process.cwd())
 else { console.error(`coreforge: unknown verb "${cmd}"\n`); console.log(Help); code = 2 }
 process.exit(code)

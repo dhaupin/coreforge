@@ -67,3 +67,29 @@ test('a known tag passes (the core set is not over-refused)', () => {
   const r = run(dir)
   assert.equal(r.status, 0, r.stderr)
 })
+
+test('--root is the battery contract: the gate scans <root>/docs and refuses there', () => {
+  // `coreforge check` passes --root to every gate. Reading argv[2] instead made
+  // this leg resolve a directory named "--root", find nothing, and pass.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jekyll-root-contract-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'docs'))
+    fs.writeFileSync(path.join(dir, 'docs', 'bad.md'), "ok\n{{ page.x | remove: 'a', '' }}\n")
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 1, `expected a refusal, got: ${r.stdout}`)
+    assert.match(r.stderr, /bad\.md:2/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('--root with no docs/ says SKIP instead of passing in silence', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jekyll-root-empty-'))
+  try {
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 0)
+    assert.match(r.stdout, /JEKYLL FILTERS: SKIP/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

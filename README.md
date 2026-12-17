@@ -2,6 +2,8 @@
 
 One repo, every site: one brand file, zero drift. This is the **rig** half of a site: the landing rig, the docs rig, and the CI/release plumbing that the struct family (dhaupin/crashtest, dhaupin/packstruct, ...) keeps rebuilding and re-porting. Every elapsed bug got paid for once, here; new adopters inherit it.
 
+Site: <https://coreforge.creadev.org>. Docs: <https://docs.creadev.org/coreforge>. Built by [Creadev.org](https://creadev.org).
+
 Status: **1.8.4, the guard the renderer owns.** The shell was run over every adopter in the family and the gaps it found were fixed here, not there: two tier-2 gates (a nav link with no route, a description outside the window poststruct grades after the build), `profile:check` promoted into the tier every battery runs, `create --profile docs` unstuck, and a release lane that refuses two cut lanes in one tree. The version below is held equal to `package.json` by the version-truth census leg (`npm test`), so a release moves `package.json`, `web/package.json`, and this line together. The lane is a declaration now: a tree states the registries it publishes to (`release.publishers`, with `pypi:native` for a second distribution and `cratesPackage` for a workspace crate), and `publish.yml` is rendered from that statement rather than kept by hand - `coreforge publish declare` for an existing tree, `create --publishes` for a new one. The 0.x refusal became `release.refuseZero`, off by default.
 
 ## What is in the box
@@ -39,12 +41,12 @@ Status: **1.8.4, the guard the renderer owns.** The shell was run over every ado
 ## Verify before shipping (the same gates the family runs)
 
 ```bash
-npm ci                                   # hermetic - js-yaml (the birth-gate parser) is the one runtime dep, poststruct the one devDep
+npm ci                                   # hermetic - js-yaml (the birth-gate parser) is the one runtime dep; packstruct + poststruct are the devDeps the battery runs
 npm test                                 # version-truth census + ship-lane behavior tests
-npm run check                            # node --check the gates + birth-gate + sync:check + template:check + brand census
+npm run check                            # node --check the gates + birth-gate + sync:check + template:check + brand census + packstruct lint
 npm run lint:docs                        # frontmatter, links, style, fiction signatures, liquid trap, theme parity
 npm run template                         # rebuild templates/site/ after a shell change (never hand-edit it)
-npm run lint:packs                       # packstruct over packs/ (needs a packstruct install; exit 2 names the fix)
+npm run lint:packs                       # packstruct over packs/ on its own (already in `check`; exit 2 names the fix when the devDep is missing)
 npm install --prefix web && npm run build --prefix web   # 3/3 prerender is healthy
 ```
 
