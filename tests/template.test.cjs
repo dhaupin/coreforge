@@ -458,3 +458,59 @@ test('a plain name is not quoted (the common stamp stays byte-plain)', () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }
 })
+
+// `create` is pointed at a directory, and a shell that refuses a bad answer
+// names the destination too: a path that is a file used to surface as a raw
+// EEXIST stack, and a directory that is already a site used to keep the foreign
+// config and then fail inside sync, naming a field the caller never wrote.
+test('create refuses a file target and an existing site by name', () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-dest-'))
+  try {
+    const file = path.join(base, 'afile')
+    fs.writeFileSync(file, 'x')
+    let failed = null
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', file,
+        '--name', 'F', '--url', 'https://f.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      failed = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.match(failed, /is a file, not a directory/)
+    assert.doesNotMatch(failed, /at mkdirSync/, 'no raw stack trace')
+
+    const site = path.join(base, 'site')
+    fs.mkdirSync(site)
+    fs.writeFileSync(path.join(site, 'site.config.js'), "export default { name: 'Mine' }\n")
+    let second = null
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', site,
+        '--name', 'Other', '--url', 'https://o.example.com', '--repo', 'a/b'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      second = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.match(second, /already has a site\.config\.js/)
+    assert.match(fs.readFileSync(path.join(site, 'site.config.js'), 'utf8'), /Mine/, 'the existing config is untouched')
+  } finally {
+    fs.rmSync(base, { recursive: true, force: true })
+  }
+})
+
+// A flag the parser does not know was dropped in silence: `--docs-baseurl`
+// stamped the fallback baseurl and said nothing.
+test('create refuses an unknown flag and names the near miss', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-flag-')), 'site')
+  let failed = null
+  try {
+    try {
+      execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+        '--name', 'F', '--url', 'https://f.example.com', '--repo', 'a/b', '--docs-baseurl', '/sub'], { cwd: ROOT, stdio: 'pipe' })
+    } catch (e) {
+      failed = String((e.stdout || '') + (e.stderr || ''))
+    }
+    assert.match(failed, /unknown flag: --docs-baseurl/)
+    assert.match(failed, /did you mean --docsBaseurl\?/)
+    assert.equal(fs.existsSync(dir), false, 'and stamps nothing')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
