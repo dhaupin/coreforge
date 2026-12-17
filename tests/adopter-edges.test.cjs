@@ -105,3 +105,40 @@ test('a missing identity field fails by name, not with a TypeError', () => {
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+// A syntax error in the identity is the tree's own bug. It used to reach the
+// caller as `SyntaxError: Unexpected token '}'` with no path (or as a bare
+// `node:internal/modules/run_main` stack from sync/update/build), which names
+// neither the file nor the fix.
+test('a site.config.js that does not parse is refused by name in every verb', () => {
+  const dir = fixture((d) => fs.appendFileSync(path.join(d, 'site.config.js'), '\n},\n'))
+  try {
+    for (const args of [['check', '--all'], ['doctor'], ['sync', '--check'], ['update', '--check'], ['build']]) {
+      const r = run(dir, 'bin/coreforge.mjs', ...args)
+      const out = r.stdout + r.stderr
+      assert.notEqual(r.status, 0, `${args[0]} must fail on an unparseable identity`)
+      assert.match(out, /coreforge_bad_site_config: .*site\.config\.js does not parse/, `${args[0]} names the file: ${out.slice(0, 300)}`)
+      assert.doesNotMatch(out, /node:internal\/modules\/run_main/, `${args[0]} must not print a Node internals stack`)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// The web bundle imports the SYNCED view, so an identity edited without `sync`
+// builds the old site and says nothing.
+test('build warns when the synced identity is stale', () => {
+  const dir = fixture((d) => {
+    const cfg = path.join(d, 'site.config.js')
+    fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/tagline: '[^']*'/, "tagline: 'edited without sync'"))
+  })
+  try {
+    const stale = run(dir, 'bin/coreforge.mjs', 'build')
+    assert.match(stale.stderr, /build: WARN the synced identity is stale \(web\/src\/site\.config\.js\)/)
+    assert.equal(run(dir, 'bin/coreforge.mjs', 'sync').status, 0)
+    const fresh = run(dir, 'bin/coreforge.mjs', 'build')
+    assert.doesNotMatch(fresh.stderr, /build: WARN the synced identity is stale/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

@@ -1132,3 +1132,10 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - Fuzzed `create` with hostile answers: apostrophes, double quotes, `</script>`, `$HOME`, backticks, emoji, a newline. All escaped or refused by name; only padding leaked through -> every string answer is trimmed on both the flag and `site.json` paths now, and a whitespace-only name is "missing name".
 - `update` on a tree pinning `coreforge: file:...` rewrote the pin to `1.8.4` (unresolvable) -> non-registry specs are ignored with a named line; registry specs still move.
 - `release-notes` guard merged (#253) with all 22 Unreleased sections folded under `[1.8.4] - 2026-12-16`.
+
+### The fourteenth pass, eighth corner: the identity, when it is broken or stale
+
+- Broke `site.config.js` and ran every verb: `sync`/`update`/`build` printed `node:internal/modules/run_main` stacks; `check`/`doctor` failed with a bare `Unexpected token '}'` and no path. `loadSiteConfig` refuses by name now, both script tops catch it, and eight gates print `GATE: FAIL (coreforge_bad_site_config: ...)`. `check --all` on a broken config: 0 internals stacks, 8 named refusals.
+- Removed a route from `site.config.js` and rebuilt: `7/7 pages` still, `/privacy` still in dist. Cause: the web bundle renders `web/src/site.config.js` (the synced view), and `build` said nothing. `build` now warns `the synced identity is stale` before rendering; after `sync` the same tree renders `6/6` and dist is clean. `sync --check` (and doctor) already failed on the drift - the build was the one surface that stayed quiet.
+- Checked, not assumed: `dist/` IS cleaned by the prerender (deleting a page dir and rebuilding did not resurrect it once the route was gone from the synced view).
+- `node lib/sync.mjs --check` without `--root` resolves the SHELL's own tree (root comes from the file's location, not cwd) - the first version of the build probe checked coreforge instead of the adopter and stayed silent. The probe passes `--root` explicitly now.

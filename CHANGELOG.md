@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.8.4] - 2026-12-16
 
+### Fixed: a broken identity named nothing, and a build that rendered the old site
+
+- **A `site.config.js` that does not parse reached the caller as `SyntaxError: Unexpected token '}'` with no path** - or, from `sync`, `update` and `build`, as a bare `node:internal/modules/run_main` stack. `loadSiteConfig` refuses it by name now (`coreforge_bad_site_config: <path> does not parse (...)`), the two script tops catch that refusal, and the eight gates that load the identity (pack, brand-census, docs-theme, apps, theme-boot, ownership, and the ones that already caught it) print `GATE: FAIL (coreforge_bad_site_config: ...)` instead of a Node internals trace.
+- **`build` rendered the OLD site when the identity had been edited without `sync`.** The web bundle imports the synced view (`web/src/site.config.js`), so a route added or removed in the root config changed nothing until someone remembered to sync - the prerender happily emitted the previous site. `build` now probes the synced surfaces and warns by name before it renders (`build: WARN the synced identity is stale ... run coreforge sync`); `sync --check` and `doctor` still fail hard on the same drift.
+
 ### Fixed: padded answers, and a pin the shell had no business rewriting
 
 - **`create --name '  Padded Co  '` stamped the spaces into the identity.** Answers land in one-line config/YAML/JSON values and in every title, so a padded name, tagline, author or url carried its padding into all of them. Every string answer is trimmed on both paths (flags and `site.json`); a name that is only whitespace is a missing answer, refused before anything is written.
