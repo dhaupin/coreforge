@@ -452,3 +452,42 @@ test('compareVersions orders the receipt versions', () => {
   assert.equal(compareVersions('2.0.0', '10.0.0'), -1)
   assert.equal(compareVersions('1.8.4-beta.1', '1.8.4'), 0)
 })
+
+// A site that pins an unpublished build (`npm i -D coreforge@file:../coreforge-1.8.4.tgz`)
+// is testing on purpose. The shell's pin rule used to rewrite that to the bare
+// version, and the next `npm ci` died with ETARGET on a version that does not
+// exist yet.
+test('update leaves a non-registry coreforge spec alone and says so', () => {
+  const dir = tmp('coreforge-spec-')
+  try {
+    stamp(dir, 'specpin')
+    const pkgPath = join(dir, 'package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    pkg.devDependencies.coreforge = 'file:../coreforge-1.8.4.tgz'
+    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+    const r = cli(['update', dir, '--check'])
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /ignored: package\.json: devDependencies\.coreforge=file:\.\.\/coreforge-1\.8\.4\.tgz/)
+    assert.match(r.stdout, /up to date/)
+    assert.equal(JSON.parse(readFileSync(pkgPath, 'utf8')).devDependencies.coreforge, 'file:../coreforge-1.8.4.tgz')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A registry spec still follows the shell: that is what keeps a pin current.
+test('update still moves a registry coreforge spec to the shell version', () => {
+  const dir = tmp('coreforge-spec-move-')
+  try {
+    stamp(dir, 'specmove')
+    const pkgPath = join(dir, 'package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+    pkg.devDependencies.coreforge = '1.0.0'
+    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+    const r = cli(['update', dir, '--check'])
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stdout, new RegExp(`merged: package\\.json: devDependencies\\.coreforge=${PKG_VERSION.replace(/\./g, '\\.')}`))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

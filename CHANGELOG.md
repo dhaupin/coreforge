@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.8.4] - 2026-12-16
 
+### Fixed: padded answers, and a pin the shell had no business rewriting
+
+- **`create --name '  Padded Co  '` stamped the spaces into the identity.** Answers land in one-line config/YAML/JSON values and in every title, so a padded name, tagline, author or url carried its padding into all of them. Every string answer is trimmed on both paths (flags and `site.json`); a name that is only whitespace is a missing answer, refused before anything is written.
+- **`update` rewrote a deliberate non-registry spec.** A site testing an unpublished build pins `"coreforge": "file:../coreforge-1.8.4.tgz"`; the shell-pin rule replaced it with the bare version, and the next `npm ci` died with ETARGET on a version that does not exist yet. Non-registry specs (`file:`, `link:`, `github:`, a path) are left alone and reported as ignored; version, range and dist-tag specs still follow the shell.
+
 ### Fixed: the release body would have omitted every fix since the last tag
 
 - **`release-notes` extracted the version's section while `## [Unreleased]` still carried 22 sections.** The publish lane pipes that extraction into `gh release create --notes-file`, so tagging `v1.8.4` as staged would have published a body covering one older section and none of the fifteen fixes above. It refuses now, names the count, and names both fixes (fold them in, or bump the version and date a new one).

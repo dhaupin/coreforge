@@ -1126,3 +1126,9 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - Release preflight receipts: 570 tests / 0 fail, 39 gates, `lint:docs` PASS, `ACTION PINS: PASS (26 refs / 8 workflows)`, `check:pack` clean, `doctor: 0 fail(s) - PASS`.
 - Adopter path proven from the **packed tarball**: `npm i -D coreforge@file:coreforge-1.8.4.tgz` -> `npx coreforge create` -> `npm ci` -> `doctor` PASS (34 gates) -> `npm i --prefix web` -> `build` = 7/7 pages, HEAD PASS, SHIPPED PASS (armed from the site's own poststruct), `build --verify` PASS (PERF included), `check --all` 37 gates, `publish declare --check` PASS.
 - `bundler-cache: true` with no committed `docs/Gemfile.lock` is not a bug: setup-ruby's own README says "when there is no lockfile, one is generated with `bundle lock`... it works exactly like `bundle install`".
+
+### The fourteenth pass, seventh corner: answers and pins
+
+- Fuzzed `create` with hostile answers: apostrophes, double quotes, `</script>`, `$HOME`, backticks, emoji, a newline. All escaped or refused by name; only padding leaked through -> every string answer is trimmed on both the flag and `site.json` paths now, and a whitespace-only name is "missing name".
+- `update` on a tree pinning `coreforge: file:...` rewrote the pin to `1.8.4` (unresolvable) -> non-registry specs are ignored with a named line; registry specs still move.
+- `release-notes` guard merged (#253) with all 22 Unreleased sections folded under `[1.8.4] - 2026-12-16`.
