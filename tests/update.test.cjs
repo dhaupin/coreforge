@@ -149,10 +149,22 @@ test('update moves an unmodified shell, conflicts a modified one, and never clob
     assert.equal(sitePkg.devDependencies.coreforge, '9.9.9')
     assert.equal(JSON.parse(readFileSync(join(dir, '.coreforge', 'stamp.json'), 'utf8')).coreforge, '9.9.9')
 
+    // The conflict is still unresolved, so the next run must still say so: the
+    // receipt moves past the file (the tree keeps its own copy), which used to
+    // make this a clean "up to date" over a file that still differs from the
+    // shell - while doctor, counting the same directory, kept naming it.
     const after = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
-    assert.equal(after.status, 0, after.stdout + after.stderr)
+    assert.equal(after.status, 1, after.stdout + after.stderr)
+    assert.match(after.stdout, /staged: \.coreforge\/updates\/web\/src\/components\/Nav\.jsx/, after.stdout)
+    assert.doesNotMatch(after.stdout, /^up to date$/m, after.stdout)
     const doc = cli(['doctor', dir])
     assert.match(doc.stdout, /conflict file\(s\) in \.coreforge\/updates/, doc.stdout)
+
+    // Resolving it is what clears the line, and nothing else.
+    rmSync(join(dir, '.coreforge', 'updates'), { recursive: true, force: true })
+    const resolved = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
+    assert.equal(resolved.status, 0, resolved.stdout + resolved.stderr)
+    assert.match(resolved.stdout, /up to date/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
     rmSync(nt.root, { recursive: true, force: true })
