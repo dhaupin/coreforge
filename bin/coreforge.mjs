@@ -392,6 +392,14 @@ function create(root) {
   // trace) and a directory that already is a site (create never clobbers, so it
   // kept the foreign config and then failed inside sync, naming a field of a
   // config the caller did not just write).
+  // Two destinations is not a choice to guess: `--root` won silently and the
+  // positional path was never written.
+  const otherTarget = flagValue('--root') || flagValue('--dir')
+  if (otherTarget && positional[0] && resolve(otherTarget) !== resolve(positional[0])) {
+    console.error(`coreforge create: FAIL (two destinations: ${positional[0]} and ${otherTarget})`)
+    console.error('  pass one - `create <dir>` or `create --root <dir>`')
+    return 1
+  }
   if (existsSync(root) && !statSync(root).isDirectory()) {
     console.error(`coreforge create: FAIL (${root} is a file, not a directory)`)
     return 1

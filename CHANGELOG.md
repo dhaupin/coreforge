@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the third corner - two destinations, and a root that is not a site
+
+- **`create <dir> --root <other>` wrote one tree and ignored the other.** `--root` won silently. Two destinations is now a refusal that names both, and nothing is written.
+- **A root with no `site.config.js` reported a Node internal.** `check` printed `Cannot find module '/x/site.config.js' imported from lib/root.cjs`, and `sync` threw the ESM loader's stack. Both name the tree and the fix now (`no site.config.js at /x/site.config.js - this is not a stamped site`); a refusal carries a `coreforge_*` code so a caller can print one line and a real bug keeps its trace.
+
 ### Fixed: the rest of the sweep - the refusals that left a tree, and the receipt that could not be read
 
 - **A refused `--publishes` left a half-stamped tree.** The publisher set was validated after every file was written, so `--publishes npm,rubygems` printed a correct refusal and left a directory with no receipt, no sync, and a `doctor` that failed three ways. It is a choice like the theme now: validated with the others, before anything is written.

@@ -623,3 +623,34 @@ test('a long name still derives a description the meta gate accepts', () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }
 })
+
+// Two destinations is a guess, and the guess dropped one: `--root` won and the
+// positional path was never written.
+test('create refuses two destinations by name', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-two-'))
+  try {
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', path.join(parent, 'a'),
+      '--name', 'Two Co', '--url', 'https://two.example.com', '--repo', 'a/b', '--root', path.join(parent, 'b')], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /two destinations/)
+    assert.equal(fs.existsSync(path.join(parent, 'a')), false)
+    assert.equal(fs.existsSync(path.join(parent, 'b')), false)
+  } finally {
+    fs.rmSync(parent, { recursive: true, force: true })
+  }
+})
+
+// A root that is not a site reached the ESM importer, which reported a Node
+// internal (`Cannot find module ... imported from lib/root.cjs`) - it named the
+// tool, not the tree.
+test('a root with no site.config.js is named by every verb that reads one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-nosite-'))
+  try {
+    const sync = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'sync.mjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(sync.status, 1)
+    assert.match(sync.stderr, /no site\.config\.js at/)
+    assert.doesNotMatch(sync.stderr, /Cannot find module|ERR_MODULE_NOT_FOUND/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

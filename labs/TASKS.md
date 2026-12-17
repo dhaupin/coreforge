@@ -1092,3 +1092,10 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - Re-checked mycelium's update set against the new code: `.gitattributes` is gone from `conflicts:` (site-owned now), `added` is the two docs pages + the shared renderer, and `siteChanged` is the same five files as before.
 - Checked for case-colliding paths across the tree (a macOS/Windows checkout hazard): none - `Markdown.jsx` and `markdown.js` differ by extension, not case.
 - Receipts: 562 tests / 0 fail (7 new), 39 gates, template + sync current, dogfood doctor PASS.
+
+### The fourteenth pass, third corner: destinations and roots
+
+- `create <dir> --root <other>` silently wrote only `--root` -> refused by name, nothing written.
+- a root that is not a site reported `Cannot find module ... imported from lib/root.cjs` from `check` and an ESM loader stack from `sync` -> one named line from both, via a `coreforge_*` refusal code.
+- Swept destination shapes (spaces, unicode, deep parents, trailing slash, relative cwd), `create` twice, and the update flag combinations: all behaved; `--adopt --check` and `--write-needs --check` refuse by name.
+- Receipts: 564 tests / 0 fail (2 new).
