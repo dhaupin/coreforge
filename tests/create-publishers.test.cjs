@@ -99,3 +99,29 @@ test('create refuses --template instead of ignoring it', () => {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }
 })
+
+// A padded answer is a shell artifact, not an identity: it lands in one-line
+// config/YAML/JSON values and in every title.
+test('padded answers are trimmed before they are stamped', () => {
+  const { dir, res } = stamp(['--name', '  Padded Co  ', '--url', ' https://padded.example.com ', '--repo', ' a/b '])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+    assert.match(cfg, /name: 'Padded Co',/)
+    assert.match(cfg, /url: 'https:\/\/padded\.example\.com',/)
+    assert.doesNotMatch(cfg, /name: ' Padded Co'/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a blank name is a missing answer, not a blank identity', () => {
+  const { dir, res } = stamp(['--name', '   ', '--url', 'https://blank.example.com', '--repo', 'a/b'])
+  try {
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /missing name/)
+    assert.equal(existsSync(dir), false)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})

@@ -362,8 +362,17 @@ function readAnswers(root) {
     if (key === 'docsOnly') flags.docsOnly = true
     else flags[key] = rest[++i]
   }
+  // Every answer lands in a one-line config/YAML/JSON value and most of them in
+  // a title, so a padded value ("  Name  ") carries its spaces into all of them.
+  // Trimmed on BOTH paths: the flag-only create is the common one.
+  const normalize = (answers) => {
+    for (const [k, v] of Object.entries(answers)) {
+      if (typeof v === 'string') answers[k] = v.trim()
+    }
+    return answers
+  }
   const answersFile = join(root, 'site.json')
-  if (!existsSync(answersFile)) return { file: null, ...flags }
+  if (!existsSync(answersFile)) return normalize({ file: null, ...flags })
   let parsed
   try {
     parsed = JSON.parse(readFileSync(answersFile, 'utf8'))
@@ -385,7 +394,7 @@ function readAnswers(root) {
     err.answersFile = true
     throw err
   }
-  return { file: answersFile, ...parsed, ...flags }
+  return normalize({ file: answersFile, ...parsed, ...flags })
 }
 
 function create(root) {
