@@ -50,3 +50,18 @@ test('a .gitignore is the site\'s, so update never stages one', () => {
     assert.equal(ownership(rel), 'site', `${rel} is a per-repo fact`)
   }
 })
+
+// sync is the writer, so update must not read its output as a shell file. The
+// four docs assets and the paper token were shell-owned until a tree that
+// vendored its own pack (or edited its own apps-menu.css) collected a
+// `conflicts:` copy on every update for a file the shell never wrote.
+test('every surface sync writes is generated, never shell-owned', async () => {
+  const { ownership } = await import('../lib/ownership.mjs')
+  const src = fs.readFileSync(path.join(REPO, 'lib', 'sync.mjs'), 'utf8')
+  const targets = [...src.matchAll(/^\s+path: '([^']+)',/gm)].map((m) => m[1])
+  assert.ok(targets.length >= 10, `sync targets found (${targets.length})`)
+  for (const rel of targets) {
+    assert.notEqual(ownership(rel), 'shell',
+      `${rel} is written by sync - update must not compare it against the template render`)
+  }
+})
