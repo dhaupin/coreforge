@@ -13,6 +13,12 @@ Each one used to end in a wrong tree or a raw stack trace:
 - **An unknown flag was dropped in silence.** `--docs-baseurl /sub` (the documented spelling is `--docsBaseurl`) stamped `baseurl: '/b'` - the fallback from the name - and said nothing. The parser, the positional scan and the refusal now read one table (`CREATE_FLAGS`), so a flag cannot be accepted by one and ignored by another; an unknown flag fails with the near miss named and the valid set printed. `--dir` is a real alias for the positional target (the test helpers passed it and it only worked by accident).
 - **A target that is a file** surfaced as `Error: EEXIST: file already exists, mkdir` with a Node stack trace. It is now `create: FAIL (<path> is a file, not a directory)`.
 - **A directory that is already a site** kept the foreign `site.config.js` (create never clobbers) and then failed inside `sync` - `theme.schemeKey is required` - naming a field the caller never wrote. It is now `create: FAIL (<path> already has a site.config.js - it is a site)`, with the `update` path in the hint. A tree with a `.coreforge/stamp.json` is still re-creatable, which is the documented idempotent path.
+### Fixed: doctor named the staged-conflict marker as a conflict, and a stale lock named nothing
+
+Found by running a real `update` on a copy of mycelium (1.8.1 -> 1.8.4):
+
+- **`.coreforge/updates/.gitignore` was reported as a conflict file.** It is the self-ignore marker `update` writes so the staged copies never show up as untracked noise; doctor told the reader to "merge or delete" it, and deleting it puts every staged file back in `git status`. The count also disagreed with `update`'s own report (6 vs 5). The marker is skipped now, and the list names how many it truncated (`+N more`).
+- **A lock refresh that failed named nothing useful.** npm ends its failure with `A complete log of this run can be found in: ...`, and that was the line `update` reported as `lockStale`. It now names the first real `npm error` line.
 
 ### Fixed: an identity value that breaks the surface it lands in
 

@@ -642,11 +642,17 @@ function doctor(root) {
       for (const e of readdirSync(d, { withFileTypes: true })) {
         const p = join(d, e.name)
         if (e.isDirectory()) walkUpdates(p)
-        else ups.push(relative(root, p))
+        // The dir's own .gitignore is the self-ignore marker update writes, not
+        // a staged conflict: naming it told the reader to merge or delete it,
+        // and deleting it puts every staged file back in `git status`.
+        else if (!(d === updatesDir && e.name === '.gitignore')) ups.push(relative(root, p))
       }
     }
     walkUpdates(updatesDir)
-    if (ups.length) console.log(`UPDATE: ${ups.length} conflict file(s) in .coreforge/updates - merge or delete them: ${ups.slice(0, 5).join(', ')}`)
+    if (ups.length) {
+      const more = ups.length > 5 ? ` (+${ups.length - 5} more)` : ''
+      console.log(`UPDATE: ${ups.length} conflict file(s) in .coreforge/updates - merge or delete them: ${ups.slice(0, 5).join(', ')}${more}`)
+    }
   }
   console.log(`doctor: ${findings.length} fail(s) - ${findings.length ? 'FAIL' : 'PASS'}`)
   return findings.length ? 1 : 0

@@ -1064,3 +1064,9 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - **`--docs-baseurl` was silently dropped**: the documented spelling is `--docsBaseurl`, and an unknown flag just vanished - the site stamped `baseurl: '/b'` (the name fallback) and reported success. The parser and the positional scan kept two separate flag lists; they are one table now, and an unknown flag refuses with a near miss and the valid set. `--dir` (which the test helpers already passed, working only by accident) is a real alias.
 - **`create <file>`** was a raw `EEXIST` stack trace; **`create <existing-site>`** kept the foreign config and died inside `sync` naming a field the caller never wrote. Both refuse by name now; a stamped tree stays re-creatable.
 - **Receipts**: 548 tests / 0 fail, `check --all` 39 gates / 2 skipped, `doctor` 0 fails.
+### The thirteenth pass: a real update on a copy of mycelium
+
+- Ran `update` (1.8.1 -> 1.8.4) on a copy of `/workspace/family/mycelium`: 2 updated, 4 added, 5 conflicts, 5 siteChanged, 6 shared pages seeded by `--write-needs`, then `sync` PASS and 29 gates. Two defects surfaced that no unit test had:
+- **`doctor` counted the updates-dir marker** (`.coreforge/updates/.gitignore`) as a conflict and told the reader to merge or delete it - and its count disagreed with `update`'s own report. Fixed, with a test in `tests/update.test.cjs`.
+- **A failed lock refresh reported npm's log-path line** as the cause. It names the first real `npm error` line now.
+- **Family note**: `npm view coreforge version` is 1.8.3 while the repo (and the stamp the probe wrote) says 1.8.4, so the probe's LOCK gate failed on an unpublished version - the 1.8.4 release is still pending, and mycelium must not update until it is published.

@@ -374,3 +374,25 @@ test('a tree that grew its own battery lane keeps it, without a conflict', () =>
   assert.match(readFileSync(lane, 'utf8'), /echo mine/, 'the tree\'s lane is untouched')
   rmSync(dir, { recursive: true, force: true })
 })
+
+// The staged-conflict directory keeps a self-ignore marker so the copies never
+// show up as untracked noise. doctor counted that marker as a conflict file and
+// named it: "merge or delete them: .coreforge/updates/.gitignore" - and deleting
+// it puts every staged file back in `git status`.
+test('doctor does not count the updates-dir marker as a staged conflict', () => {
+  const dir = tmp('coreforge-doctor-marker-')
+  try {
+    const created = cli(['create', dir, '--name', 'Marker', '--url', 'https://marker.example.com', '--repo', 'a/b'])
+    assert.equal(created.status, 0, created.stderr)
+    mkdirSync(join(dir, '.coreforge', 'updates', 'web'), { recursive: true })
+    writeFileSync(join(dir, '.coreforge', 'updates', '.gitignore'), '*\n')
+    writeFileSync(join(dir, '.coreforge', 'updates', 'web', 'index.html'), 'staged\n')
+
+    const doc = cli(['doctor', dir])
+    assert.match(doc.stdout, /UPDATE: 1 conflict file\(s\)/)
+    assert.match(doc.stdout, /\.coreforge\/updates\/web\/index\.html/)
+    assert.doesNotMatch(doc.stdout, /merge or delete them: .*\.coreforge\/updates\/\.gitignore/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
