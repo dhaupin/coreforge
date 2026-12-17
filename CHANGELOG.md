@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: an identity value that breaks the surface it lands in
+
+`create` splices the answers into the template as plain text, so a name, tagline, description or author that carries a quote, a backslash, or a colon landed inside a literal it broke:
+
+- **`--name "Bob's Tools"`** wrote `name: 'Bob's Tools'` - a `site.config.js` the next `import()` cannot parse. `create` had already written 96 files, so it left a half-stamped tree and a raw loader stack trace, and its own `doctor` failed. The fill now escapes a value only where it lands **inside** a literal (an odd count of the enclosing quote before the token), in JS and JSON files; a comment keeps the plain value, and prose is untouched.
+- **`--name "Acme: Tools"`** wrote `title: Acme: Tools docs` in every docs frontmatter - a YAML mapping, not a string, so the docs lane failed at build time. A frontmatter line whose value YAML would misread is now a quoted scalar (`title: 'Acme: Tools docs'`); the heading and prose keep the plain name.
+- **A line break in any rendered answer** stamped the whole tree and then failed in the derived-surface pass. `create` now validates the answers with `validateAnswers` before it writes, so it names `name must be a single line` and stamps nothing.
+
+
 ### Fixed: four surfaces sync writes were read as the shell's
 
 `update` decides what it may replace by asking `lib/ownership.mjs` whether a path is shell-owned, site-owned, or generated. Four files `sync` writes were classified **shell**, so every update compared them against the template render - one valid content among several. A tree that vendored its own pack (`create --theme ledger`) got `docs/assets/docs-theme.css` and `web/src/theme-paper.js` staged as a conflict the moment the shell's default pack changed; a tree that edited its own `web/src/apps-menu.css` or `content.css` got the docs projection staged the same way. Found by running a real update on a copy of mycelium after the tool-name fix changed the default pack's header: `conflicts: docs/assets/docs-theme.css` for a file the shell never wrote.

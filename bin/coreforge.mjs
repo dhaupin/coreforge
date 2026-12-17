@@ -28,7 +28,7 @@ import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { validateIdentity } from '../lib/identity.mjs'
+import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
@@ -374,10 +374,17 @@ function create(root) {
   // Validate the identity BEFORE writing anything: a bad docs.host (missing
   // scheme) would bake a scheme-less URL into the derived surfaces and only
   // fail at docs deploy. Refuse the answers, leave no tree.
-  const identityErrors = validateIdentity({
-    url: site.url,
-    docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
-  })
+  // validateAnswers rides along: it holds the rule sync refuses a config for, so
+  // an answer set sync will not render (a name with a line break) no longer
+  // stamps 96 files and dies in the derived-surface pass, leaving a tree whose
+  // own doctor fails.
+  const identityErrors = [
+    ...validateIdentity({
+      url: site.url,
+      docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
+    }),
+    ...validateAnswers(site),
+  ]
   if (identityErrors.length) {
     console.error(`create: FAIL (the answers are not a valid identity - ${identityErrors.length} error(s)):`)
     for (const e of identityErrors) console.error('  ' + e)
@@ -447,7 +454,7 @@ function create(root) {
     if (existsSync(dest)) { skipped.push(rel); continue }
     mkdirSync(dirname(dest), { recursive: true })
     const raw = readFileSync(src)
-    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), site))
+    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), site, rel))
     writeFileSync(dest, out)
     stampFiles[rel] = sha256(out)
     created.push(rel)
