@@ -185,10 +185,24 @@ test('release-notes reads Keep-a-Changelog sections and refuses an absent versio
   const missing = spawnSync('node', [notes, '9.9.9'], { cwd: root, encoding: 'utf8' })
   assert.equal(missing.status, 1, 'release-notes must refuse a version with no changelog section')
   assert.ok(missing.stderr.includes('no "## [9.9.9]" section'), `the refusal names the miss: ${missing.stderr}`)
+  // A release body is cut from everything merged before the tag, so the
+  // extractor refuses while `## [Unreleased]` still carries sections - the
+  // v1.8.4 cut was staged with 22 of them, and the published body would have
+  // omitted every one.
+  const unrelIdx = changelog.search(/^## \[Unreleased\]/m)
+  const unrelTail = changelog.slice(changelog.indexOf('\n', unrelIdx) + 1)
+  const unrelStop = unrelTail.search(/^## /m)
+  const unrelBody = (unrelStop === -1 ? unrelTail : unrelTail.slice(0, unrelStop)).trim()
   if (new RegExp(`^## \\[${pkg.version.replace(/\./g, '\\.')}\\]`, 'm').test(changelog)) {
     const r = spawnSync('node', [notes, pkg.version], { cwd: root, encoding: 'utf8' })
-    assert.equal(r.status, 0, `release-notes refused the current version: ${r.stderr}`)
-    assert.ok(r.stdout.trim().length > 0, 'release-notes produced an empty section')
+    if (unrelBody) {
+      assert.equal(r.status, 1, `release-notes must refuse while Unreleased carries work: ${r.stdout}`)
+      assert.match(r.stderr, /"## \[Unreleased\]" still carries \d+ section\(s\) newer than/)
+      assert.equal(r.stdout.trim(), '', 'a refused run must not print a partial body')
+    } else {
+      assert.equal(r.status, 0, `release-notes refused the current version: ${r.stderr}`)
+      assert.ok(r.stdout.trim().length > 0, 'release-notes produced an empty section')
+    }
 
     // A flag read as a version blames the changelog for the caller's mistake.
     const flag = spawnSync('node', [notes, '--version', pkg.version], { cwd: root, encoding: 'utf8' })
@@ -198,8 +212,8 @@ test('release-notes reads Keep-a-Changelog sections and refuses an absent versio
     // `--root` is the family's flag, and the version stays positional in
     // either order.
     const rooted = spawnSync('node', [notes, '--root', root, pkg.version], { cwd: os.tmpdir(), encoding: 'utf8' })
-    assert.equal(rooted.status, 0, rooted.stderr)
-    assert.ok(rooted.stdout.trim().length > 0, 'release-notes --root produced an empty section')
+    assert.equal(rooted.status, unrelBody ? 1 : 0, rooted.stderr)
+    if (!unrelBody) assert.ok(rooted.stdout.trim().length > 0, 'release-notes --root produced an empty section')
   }
 });
 
