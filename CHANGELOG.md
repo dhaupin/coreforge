@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.8.4] - 2026-12-16
+
+### Fixed: the release body would have omitted every fix since the last tag
+
+- **`release-notes` extracted the version's section while `## [Unreleased]` still carried 22 sections.** The publish lane pipes that extraction into `gh release create --notes-file`, so tagging `v1.8.4` as staged would have published a body covering one older section and none of the fifteen fixes above. It refuses now, names the count, and names both fixes (fold them in, or bump the version and date a new one).
+- **The `[1.8.4]` section was dated before the work it now carries.** It was never tagged or published (npm stops at 1.8.3, no `v1.8.4` ref), so the section is folded and dated the day it ships.
+
 ### Fixed: a name and a flag the shell accepted, and the release verbs that named nothing
 
 - **A short name stamped a tree whose own `npm run build` refused it.** poststruct warns below 10 characters and the shipped gate's budget is zero, so `create --name Xy` produced `Terms | Xy` (10 chars, fine) and a 2-character home title (not fine). The home title now carries the tagline until the name alone clears the floor, and a one-character name - where every page title falls short - is refused by name before anything is written.
@@ -197,8 +204,6 @@ The cross-repo pass over mycelium's four-registry lane (`dhaupin/mycelium#122`) 
 **The adopter's release page carried only the tarball.** The shell's release job has attached every artifact since the multi-artifact shape landed (`mapfile -t ASSETS < <(find ...)`); the adopter template still uploaded `$(ls .../*.tgz)`. An npm-only site cannot tell the difference, which is how it survived: a multi-registry tree's release page silently hid the wheels, the sdist, and the crate. The adopter carries the shell's block verbatim, guard included.
 
 Receipts: `node lib/publish/render.cjs` rewrote the stamped lane, `templates/site` was untouched (the adopter lane renders npm-only), the two byte-for-byte render tests still hold, and the battery is 478 tests with 28 gates green. Two tests are new (the environment map, and "a job that runs the installed tool installs it first") and one changed: "the adopter fragments are the shell fragments plus the installed tool" strips the install block before comparing, because the adopter now needs one step the shell does not.
-
-## [1.8.4] - 2026-12-05
 
 ### Fixed: the dry-run guard is the renderer's job
 

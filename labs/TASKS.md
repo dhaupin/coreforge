@@ -1117,3 +1117,12 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - Verified end to end: `create --name Xy` -> `npm install --prefix web` -> `coreforge build` = 7/7 pages, `HEAD: PASS`, `SHIPPED: PASS`.
 - mycelium end to end with the merged shell: `update` (no `.gitattributes` conflict), `--write-needs` seeded the three shared pages + their routes, `sync:check` PASS, `update --check` "up to date", web build 27/27 pages with `HEAD: PASS` + `SHIPPED: PASS`, `check --all` 36 gates with only `lock` failing (1.8.4 unpublished here).
 - Receipts: 570 tests / 0 fail (5 new), 39 gates, template + sync current, dogfood doctor PASS.
+
+### The fourteenth pass, sixth corner: the release body
+
+- `node lib/release-notes.cjs 1.8.4` on the staged cut: the `[1.8.4]` section was dated 2026-12-05 and held one older section, while `## [Unreleased]` held **22** sections (everything since). The publish lane pipes that output into `gh release create --notes-file`, so tagging as staged would have shipped a body that omitted every fix in this release.
+- Guard: `release-notes` refuses while Unreleased is non-empty, naming the count and both fixes. The existing test now asserts the guard in the pre-release state and the body in the post-release state.
+- Folded all 22 sections under `## [1.8.4] - 2026-12-16` (never tagged, never published: npm stops at 1.8.3, no `v1.8.4` ref). `release-notes 1.8.4` now emits 24 sections.
+- Release preflight receipts: 570 tests / 0 fail, 39 gates, `lint:docs` PASS, `ACTION PINS: PASS (26 refs / 8 workflows)`, `check:pack` clean, `doctor: 0 fail(s) - PASS`.
+- Adopter path proven from the **packed tarball**: `npm i -D coreforge@file:coreforge-1.8.4.tgz` -> `npx coreforge create` -> `npm ci` -> `doctor` PASS (34 gates) -> `npm i --prefix web` -> `build` = 7/7 pages, HEAD PASS, SHIPPED PASS (armed from the site's own poststruct), `build --verify` PASS (PERF included), `check --all` 37 gates, `publish declare --check` PASS.
+- `bundler-cache: true` with no committed `docs/Gemfile.lock` is not a bug: setup-ruby's own README says "when there is no lockfile, one is generated with `bundle lock`... it works exactly like `bundle install`".
