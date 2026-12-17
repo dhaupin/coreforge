@@ -120,7 +120,7 @@ if (cmd === 'publish') {
       process.exit(2)
     }
     const laneFile = join(target, '.github', 'workflows', 'publish.yml')
-    const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8') : ''
+    const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
     if (have === want) {
       console.log(`publish declare --check: PASS (${target} lane is the lane this renderer produces)`)
       process.exit(0)
@@ -588,7 +588,7 @@ function doctor(root) {
     const want = renderPublish.laneFor(root)
     if (want) {
       const laneFile = join(root, '.github', 'workflows', 'publish.yml')
-      const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8') : ''
+      const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
       if (have !== want) {
         console.log('LANE: the publish lane is not the lane this coreforge renders - run `coreforge publish declare` (then `coreforge sync`)')
       }

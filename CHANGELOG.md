@@ -14,6 +14,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - **`--name "Acme: Tools"`** wrote `title: Acme: Tools docs` in every docs frontmatter - a YAML mapping, not a string, so the docs lane failed at build time. A frontmatter line whose value YAML would misread is now a quoted scalar (`title: 'Acme: Tools docs'`); the heading and prose keep the plain name.
 - **A line break in any rendered answer** stamped the whole tree and then failed in the derived-surface pass. `create` now validates the answers with `validateAnswers` before it writes, so it names `name must be a single line` and stamps nothing.
 
+### Fixed: a Windows checkout is the same tree, and a site stamped from npm keeps its ignore file
+
+Two ways the shell depended on bytes that a real checkout does not have:
+
+- **CRLF.** `core.autocrlf=true` is the Git for Windows default and Notepad writes CRLF, so a Windows clone failed `check-docs-frontmatter` (`---\r` is not the frontmatter opener), `check-docs-theme` and `check-theme-boot` (byte compare against a LF render), reported every derived surface as `DRIFTED`, and never took a shell fix again - the stamp is a byte hash, so every CRLF file read as "the site edited this" and the next shell change arrived as a conflict. The comparisons now normalize to LF (`sync --check`, the three docs gates, `publish declare --check`, doctor's LANE, and `update`'s stamp hash, which stays compatible with every existing LF stamp), and the shell ships a `.gitattributes` (`* text=auto eol=lf`) so a clone is LF in the first place.
+- **`.gitignore`.** npm strips a `.gitignore` from every tarball, so a site stamped from the published package got no ignore file at all - `node_modules/`, `dist/` and `.coreforge/updates/` were committable - while a stamp from a checkout got one. The template now carries `gitignore.txt` and `gitattributes.txt`, and the stamp writes them back dotted; the release scan still refuses a dotfile in the tarball.
 
 ### Fixed: four surfaces sync writes were read as the shell's
 
