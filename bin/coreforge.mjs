@@ -296,9 +296,12 @@ function checkTree(root, opts = {}) {
     // reads the shipped output, so it wakes once there is a build to read.
     ['gates/check-static-profile.cjs', 'static profile', 2, () => has('web/dist')],
     ['gates/check-theme-boot.mjs', 'theme boot', 2, () => has('web/public/theme-boot.js')],
-    // repo-level: it compares the shell's lane with the stamped copy, so it
-    // only means something in the coreforge repo itself.
-    ['gates/check-release-lane.cjs', 'release lane', 2, () => has('templates/adopter')],
+    // The lane is the tree's, so the gate runs in the tree: it compares the
+    // shell's copy with the stamped one only when both exist, and every other
+    // rule (shape, uploaders, registries, connectors) is about the tree's own
+    // lane. Gating it on templates/adopter skipped it in exactly the trees that
+    // cut releases (mycelium carried two lanes and nothing judged either).
+    ['gates/check-release-lane.cjs', 'release lane', 2, () => has('.github/workflows/publish.yml')],
     ['gates/check-version-census.cjs', 'version census', 2, () => has('pyproject.toml') || has('Cargo.toml')],
     ['gates/check-mount.cjs', 'mount', 2, () => web],
     ['gates/check-ownership.mjs', 'ownership', 3, () => true],
@@ -555,6 +558,16 @@ function create(root) {
     console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)
     for (const e of choiceErrors) console.error('  ' + e)
     return 1
+  }
+  // npm is the gate's home (the tag == version check lives in that job), so the
+  // lane always declares it first. That widening is stated rather than silent:
+  // `--publishes pypi` used to stamp npm publishing the caller never asked for.
+  if (publishers && !site.publishers.some((p) => String(p).split(':')[0] === 'npm')) {
+    console.log(
+      `create: publishers - npm is declared first in every lane (the tag gate lives in that job); ${publishers
+        .slice(1)
+        .join(', ')} rides behind it`,
+    )
   }
 
   // A docs-only site keeps exactly one file from web/: the apps-menu sheet the

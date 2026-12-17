@@ -29,7 +29,7 @@
           # status: a 403 is a refusal to answer, not a version that is missing,
           # and reading it as "not served" would publish over a served version.
           UA='coreforge-lane (+https://github.com/dhaupin/coreforge)'
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" "https://crates.io/api/v1/crates/$NAME/$VERSION")
+          CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -A "$UA" "https://crates.io/api/v1/crates/$NAME/$VERSION" || echo 000)
           case "$CODE" in
             200) echo "crates: $NAME $VERSION is already served -- skipping publish"
                  echo "skip=true" >> "$GITHUB_OUTPUT" ;;

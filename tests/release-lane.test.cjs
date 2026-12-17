@@ -176,3 +176,46 @@ jobs:
   assert.equal(res.status, 1)
   assert.match(res.stderr, /release\.yml: publishes to npm - release\.yml mirrors what publish\.yml shipped/)
 })
+
+test('a workflow the gate cannot parse is a problem, not a skip', () => {
+  // `catch { continue }` judged nothing and said nothing: a broken lane sat in
+  // the tree until a tag.
+  const res = runGate({
+    '.github/workflows/publish.yml': lane(),
+    'templates/adopter/.github/workflows/publish.yml': lane(),
+    '.github/workflows/broken.yml': 'name: broken\non: push\njobs:\n  a: [\n',
+  })
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /\.github\/workflows\/broken\.yml: not valid YAML/)
+})
+
+test('two jobs uploading one artifact name are refused by name', () => {
+  // upload-artifact answers a duplicate name with a 409 on the second upload,
+  // after the first registry already published. The release attaches what the
+  // uploaders left, so one name per job is a shape rule.
+  const body = lane().replace(
+    '  release:',
+    `  publish-second:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ${UPLOAD}
+        with: { name: tarball, path: y }
+  release:`,
+  )
+  const res = runGate(both(body))
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /jobs "publish" and "publish-second" both upload an artifact named "tarball"/)
+})
+
+test('a release object a formatter wrapped is still read', () => {
+  // The single-line regex read a wrapped object as "no publishers", so the
+  // manifest rule went quiet about a tree that declares pypi.
+  const res = runGate({
+    'site.config.js': "export default {\n  release: {\n    publishers: ['npm', 'pypi'],\n    refuseZero: false,\n  },\n}\n",
+    '.github/workflows/publish.yml': lane(),
+    'templates/adopter/.github/workflows/publish.yml': lane(),
+  })
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /declares the "pypi" publisher but the tree has no pyproject\.toml/)
+})

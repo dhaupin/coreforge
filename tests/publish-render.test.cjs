@@ -157,7 +157,9 @@ test('a declared key lands in the config whatever the line already ends with', (
 
 test('a qualified entry names its own job and fills its distribution', () => {
   const yaml = require('js-yaml')
-  const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'] })
+  const root = nativeRoot()
+  const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'], root })
+  rmSync(root, { recursive: true, force: true })
   const doc = yaml.load(text)
   assert.deepEqual(Object.keys(doc.jobs), ['publish', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
   assert.match(text, /DIST='native'/)
@@ -368,9 +370,11 @@ test('tagTrigger arms the lane on a version tag and serializes per ref', () => {
 
 test('environments binds every publisher job to its gate, dry-run included', () => {
   const yaml = require('js-yaml')
+  const root = nativeRoot()
   const doc = yaml.load(
-    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true }),
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true, root }),
   )
+  rmSync(root, { recursive: true, force: true })
   const gates = Object.entries(doc.jobs)
     .filter(([id]) => id.startsWith('publish'))
     .map(([id, job]) => [id, job.environment && job.environment.name, job.name])
@@ -464,11 +468,25 @@ test('an environments map names the gate after the tree\'s own registration', ()
   assert.equal(doc.jobs['publish-pypi'].environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
 })
 
+// A tree-owned fragment for the qualified distribution: `pypi:native` builds
+// its own wheels, so it ships its own job (and its own artifact name).
+function nativeRoot(name = 'native-wheels-${{ matrix.os }}') {
+  const dir = mkdtempSync(join(tmpdir(), 'ff-native-'))
+  mkdirSync(join(dir, 'lib', 'publish', 'lane', 'jobs'), { recursive: true })
+  writeFileSync(
+    join(dir, 'lib', 'publish', 'lane', 'jobs', 'pypi.native.adopter.yml'),
+    readFileSync(join(ROOT, 'lib', 'publish', 'lane', 'jobs', 'pypi.adopter.yml'), 'utf8').replace('name: dist', `name: ${name}`),
+  )
+  return dir
+}
+
 test('a job that runs the installed tool installs it first', () => {
   const yaml = require('js-yaml')
+  const root = nativeRoot()
   const doc = yaml.load(
-    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true }),
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], environments: true, root }),
   )
+  rmSync(root, { recursive: true, force: true })
   const ran = []
   for (const [id, job] of Object.entries(doc.jobs)) {
     const steps = job.steps || []
@@ -479,15 +497,16 @@ test('a job that runs the installed tool installs it first', () => {
       `${id}: runs \`npx --no-install coreforge\` with no install in the job - the proof reds after the publish landed`,
     )
   }
-  // the shell has no native fragment, so pypi:native renders the pypi job
   assert.deepEqual(ran.sort(), ['publish-crates', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
 })
 
 test('the release waits for every publisher that uploads an artifact', () => {
   const yaml = require('js-yaml')
+  const root = nativeRoot()
   const doc = yaml.load(
-    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], tagTrigger: true }),
+    renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native', 'crates'], tagTrigger: true, root }),
   )
+  rmSync(root, { recursive: true, force: true })
   const uploaders = Object.entries(doc.jobs)
     .filter(([, job]) => (job.steps || []).some((s) => /^actions\/upload-artifact@/.test(s.uses || '')))
     .map(([id]) => id)
@@ -580,4 +599,79 @@ test('declare writes the lane laneFor renders - two readers of one config, one a
   assert.match(onDisk, /--no-bin-probe/)
   assert.match(onDisk, /tags: \['v\*'\]/)
   rmSync(dir, { recursive: true, force: true })
+})
+
+test('two publishers cannot upload one artifact name - the run refuses it with a 409', () => {
+  // upload-artifact is unique per workflow run, and the release attaches what
+  // the uploaders left behind. A tree-owned pypi:native fragment that copied
+  // `dist` from the shell's composed cleanly and then died mid-cut, after npm
+  // had already published.
+  const dir = mkdtempSync(join(tmpdir(), 'ff-dupe-artifact-'))
+  try {
+    mkdirSync(join(dir, 'lib', 'publish', 'lane', 'jobs'), { recursive: true })
+    writeFileSync(
+      join(dir, 'lib', 'publish', 'lane', 'jobs', 'pypi.native.adopter.yml'),
+      readFileSync(join(ROOT, 'lib', 'publish', 'lane', 'jobs', 'pypi.adopter.yml'), 'utf8'),
+    )
+    assert.throws(
+      () => renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'], root: dir }),
+      /publish-pypi-native: uploads an artifact named "dist", which publish-pypi already uploads/,
+    )
+    // A name of its own composes, and the lane still parses.
+    writeFileSync(
+      join(dir, 'lib', 'publish', 'lane', 'jobs', 'pypi.native.adopter.yml'),
+      readFileSync(join(ROOT, 'lib', 'publish', 'lane', 'jobs', 'pypi.adopter.yml'), 'utf8').replace(
+        'name: dist',
+        'name: native-wheels-${{ matrix.os }}',
+      ),
+    )
+    const lane = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi', 'pypi:native'], root: dir })
+    assert.match(lane, /name: native-wheels-\$\{\{ matrix\.os \}\}/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a release object a formatter wrapped is still read, written, and rendered', () => {
+  // Reading the release line by regex answered "no publishers" about a tree
+  // that declares three: check-release-lane went quiet and `declare` refused
+  // with the wrong reason. The object is read by its braces now.
+  const { applyPublishers, releaseObject } = require('../lib/publish/render.cjs')
+  const dir = mkdtempSync(join(tmpdir(), 'ff-multiline-release-'))
+  try {
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }))
+    writeFileSync(
+      join(dir, 'site.config.js'),
+      "export default {\n  name: 'x',\n  release: {\n    publishers: ['npm'],\n    refuseZero: false,\n  },\n  url: 'https://x.example',\n}\n",
+    )
+    assert.equal(releaseObject(readFileSync(join(dir, 'site.config.js'), 'utf8')).text, "{ publishers: ['npm'], refuseZero: false, }")
+    assert.equal(applyPublishers(dir, ['npm', 'pypi'], false), true)
+    const after = readFileSync(join(dir, 'site.config.js'), 'utf8')
+    // written back in place: the key, the indent, and the trailing comma stay
+    assert.match(after, /^ {2}release: \{ publishers: \['npm', 'pypi'\], refuseZero: false, \},$/m)
+    assert.match(after, /^ {2}url: 'https:\/\/x\.example',$/m)
+    assert.match(laneFor(dir), /^ {2}publish-pypi:$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('declare writes the shell flavor in the shell tree - one flavor reader, two callers', () => {
+  // `declare` hardcoded the adopter flavor while `--check` auto-detected, so
+  // running it in this repo replaced the curated lane with the stamped one and
+  // every later `--check` failed. This test is the shell's own lane, twice.
+  const { applyPublishers } = require('../lib/publish/render.cjs')
+  const dir = mkdtempSync(join(tmpdir(), 'ff-flavor-'))
+  try {
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'coreforge', version: '1.0.0' }))
+    writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n")
+    applyPublishers(dir, ['npm'], false)
+    const written = readFileSync(join(dir, '.github', 'workflows', 'publish.yml'), 'utf8')
+    assert.equal(written, renderPublishLane({ flavor: 'shell', publishers: ['npm'] }))
+    assert.equal(written, laneFor(dir))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

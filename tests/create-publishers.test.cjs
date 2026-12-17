@@ -125,3 +125,24 @@ test('a blank name is a missing answer, not a blank identity', () => {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }
 })
+
+test('create names the npm expansion instead of widening the set in silence', () => {
+  // `--publishes pypi` used to stamp npm publishing the caller never asked for,
+  // with no line saying so - and a stamped package is `private`, so the lane it
+  // wrote could not cut at all.
+  const { dir, res } = stamp(['--name', 'pysite', '--url', 'https://pysite.example.com', '--repo', 'acme/pysite', '--publishes', 'pypi'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    assert.match(res.stdout, /npm is declared first in every lane \(the tag gate lives in that job\); pypi rides behind it/)
+    assert.match(readFileSync(join(dir, 'site.config.js'), 'utf8'), /publishers: \['npm', 'pypi'\]/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+  // A set that already names npm says nothing extra.
+  const plain = stamp(['--name', 'npmsite', '--url', 'https://npmsite.example.com', '--repo', 'acme/npmsite', '--publishes', 'npm'])
+  try {
+    assert.doesNotMatch(plain.res.stdout, /npm is declared first in every lane/)
+  } finally {
+    rmSync(join(plain.dir, '..'), { recursive: true, force: true })
+  }
+})

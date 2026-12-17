@@ -31,7 +31,7 @@
           # declining to answer), and a refusal read as "not served" publishes
           # over a version that is already there.
           UA='coreforge-lane (+https://github.com/dhaupin/coreforge)'
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" "https://pypi.org/pypi/$NAME/$VERSION/json")
+          CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -A "$UA" "https://pypi.org/pypi/$NAME/$VERSION/json" || echo 000)
           case "$CODE" in
             200) echo "pypi: $NAME $VERSION is already served -- skipping publish"
                  echo "skip=true" >> "$GITHUB_OUTPUT" ;;
