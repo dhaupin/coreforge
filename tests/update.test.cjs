@@ -39,7 +39,10 @@ function newTemplate() {
 test('ownership classifies the shell, the site, and the generated surfaces', async () => {
   const { ownership } = await import('../lib/ownership.mjs')
   assert.equal(ownership('web/src/components/Nav.jsx'), 'shell')
-  assert.equal(ownership('.github/workflows/test.yml'), 'shell')
+  // The stamped battery lane is the tree's to grow (its own comment says so);
+  // the publish lane is rendered from the tree's release line.
+  assert.equal(ownership('.github/workflows/test.yml'), 'site')
+  assert.equal(ownership('.github/workflows/publish.yml'), 'generated')
   assert.equal(ownership('packs/README.md'), 'shell')
   assert.equal(ownership('site.config.js'), 'site')
   assert.equal(ownership('web/src/pages/Home.jsx'), 'site')
@@ -317,4 +320,57 @@ test('doctor names a publish lane this coreforge would not render', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('create and update agree: a fresh stamp is already up to date', () => {
+  // They did not. `update` re-renders site.config.js from the template, and the
+  // fill map carried no profile / theme.pack / layout.kit, so the first update
+  // of a fresh stamp blanked all three (fill treats a missing key as ''), and
+  // `update --check` on a tree seconds old said "updated: site.config.js".
+  const dir = tmp('coreforge-agree-')
+  stamp(dir, 'agreeforge')
+  const check = cli(['update', '--check', dir])
+  assert.equal(check.status, 0, check.stdout + check.stderr)
+  assert.match(check.stdout, /up to date/, check.stdout)
+
+  const wrote = cli(['update', dir])
+  assert.equal(wrote.status, 0, wrote.stdout + wrote.stderr)
+  const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+  assert.match(cfg, /^ {2}profile: 'landing',$/m)
+  assert.match(cfg, /^ {4}kit: 'default',$/m)
+  assert.match(cfg, /^ {4}pack: 'default',$/m)
+  const again = cli(['update', '--check', dir])
+  assert.match(again.stdout, /up to date/, again.stdout)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('a re-declared publish lane is not a conflict', () => {
+  // The lane is rendered from the tree's own release line, so it is generated,
+  // not a shell file. Classified as shell, the npm-only template render
+  // disagreed with any tree declaring more than npm and `update --check`
+  // reported `conflicts: .github/workflows/publish.yml` for a lane that
+  // `publish declare --check` calls current.
+  const dir = tmp('coreforge-lane-')
+  stamp(dir, 'laneforge')
+  const lane = join(dir, '.github/workflows/publish.yml')
+  assert.ok(existsSync(lane), 'create stamps the lane')
+  appendFileSync(lane, '# re-declared by a later coreforge\n')
+  const r = cli(['update', '--check', dir])
+  assert.ok(!/conflicts: .*publish\.yml/.test(r.stdout), r.stdout)
+  assert.ok(!/updated: .*publish\.yml/.test(r.stdout), r.stdout)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('a tree that grew its own battery lane keeps it, without a conflict', () => {
+  // The stamped lane's own comment says it is "yours to edit", and mycelium
+  // runs ten jobs through it. Shell-owned read that edit as a conflict on every
+  // update - noise that trains people to skip the `conflicts:` line.
+  const dir = tmp('coreforge-battery-')
+  stamp(dir, 'batteryforge')
+  const lane = join(dir, '.github/workflows/test.yml')
+  writeFileSync(lane, 'name: test\non: [push]\njobs:\n  mine:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo mine\n')
+  const r = cli(['update', '--check', dir])
+  assert.ok(!/conflicts: .*test\.yml/.test(r.stdout), r.stdout)
+  assert.match(readFileSync(lane, 'utf8'), /echo mine/, 'the tree\'s lane is untouched')
+  rmSync(dir, { recursive: true, force: true })
 })

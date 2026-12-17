@@ -1,9 +1,6 @@
 # PRD: coreforge shell contracts (the content-agnostic pass)
 
-**Status:** shipped in 1.2.0 (2026-12-05) - kept as the design record · Owner: dhaupin · **Role:** forge - the site rig.
-**Depends on:** coreforge 1.1.7 (the six site-owned hooks) and 1.1.8 (the update docs tree + the SEO route list).
-**Extends:** [prd-flowforge.md](./prd-flowforge.md) (the rig/site split). This PRD adds the contracts that let any site shape use the shell without a fork.
-**Core law:** the shell is a host. A site type is a **profile** plus a **theme**, never a shell fork. A capability that cannot be expressed as config, a slot, a hook file, or a data module is a **contract gap**; fix it in coreforge, never in a per-site copy.
+**Status:** shipped in 1.2.0 (2026-12-05) - kept as the design record · Owner: dhaupin · **Role:** forge - the site rig. **Depends on:** coreforge 1.1.7 (the six site-owned hooks) and 1.1.8 (the update docs tree + the SEO route list). **Extends:** [prd-flowforge.md](./prd-flowforge.md) (the rig/site split). This PRD adds the contracts that let any site shape use the shell without a fork. **Core law:** the shell is a host. A site type is a **profile** plus a **theme**, never a shell fork. A capability that cannot be expressed as config, a slot, a hook file, or a data module is a **contract gap**; fix it in coreforge, never in a per-site copy.
 
 ---
 
@@ -280,4 +277,3 @@ The contracts above are the concepts. These are the operational gaps a complete 
 - **The gates.** `eyestruct` baselines per theme/layout, `poststruct` with the mount, `crashtest` on the shell, the pins, the `check-npm-tracking`, the `check-railyard`.
 - **The rollback.** `update --check`/`--dry-run`, `.coreforge/updates`, the `stamp`, `release-notes`, `DEPLOY`, `verify-release`.
 - **The open red flags.** prestruct `basePath`, the `apps` hand-copy, the monoforge profile, the family roster, the docs `baseurl`/poststruct, the eyestruct baselines, the civic-bestiary `og-type` 204, the fiction gate, the `update` token fill, the nine adopters.
-

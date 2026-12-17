@@ -5,9 +5,10 @@
 // so any drift after this point is a bug in the render, not in the change.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { readFileSync } = require('node:fs')
+const { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } = require('node:fs')
+const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
-const { renderPublishLane } = require('../lib/publish/render.cjs')
+const { renderPublishLane, laneFor } = require('../lib/publish/render.cjs')
 
 const ROOT = resolve(__dirname, '..')
 
@@ -541,4 +542,42 @@ test('publish declare --check refuses a lane the renderer would not produce', ()
   } finally {
     fsx.rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('release.binProbe: false declares the opt-out the lane cannot be hand-edited into', () => {
+  // The lane is generated and `publish declare --check` refuses a hand edit, so
+  // an adopter whose CLI answers no `--version` (mycelium 0.3.0) needs a knob,
+  // not a flag they add themselves.
+  const withFlag = renderPublishLane({ flavor: 'adopter', publishers: ['npm'], binProbe: false })
+  assert.match(withFlag, /verify-release --npm --version "\$V" --allow "\$ALLOW" --no-bin-probe/)
+  const without = renderPublishLane({ flavor: 'adopter', publishers: ['npm'] })
+  assert.ok(!without.includes('--no-bin-probe'), 'the default lane must not opt out')
+
+  // laneFor reads it from the release line, so declare --check compares the
+  // lane the tree's own config asks for.
+  const dir = mkdtempSync(join(tmpdir(), 'ff-binprobe-'))
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }))
+  writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], binProbe: false },\n}\n")
+  assert.match(laneFor(dir), /--no-bin-probe/)
+  writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], binProbe: 'no' },\n}\n")
+  assert.throws(() => laneFor(dir), /release\.binProbe must be true or false - got 'no'/)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('declare writes the lane laneFor renders - two readers of one config, one answer', () => {
+  // They diverged: `laneFor` (the --check reader) learned the binProbe knob and
+  // `applyPublishers` (the write path) did not, so `publish declare` wrote a
+  // lane that `publish declare --check` then refused. Any knob added to one
+  // reader has to reach the other, and this is the test that says so.
+  const { applyPublishers } = require('../lib/publish/render.cjs')
+  const dir = mkdtempSync(join(tmpdir(), 'ff-declare-roundtrip-'))
+  mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }))
+  writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], binProbe: false, tagTrigger: true },\n}\n")
+  applyPublishers(dir, ['npm'])
+  const onDisk = readFileSync(join(dir, '.github', 'workflows', 'publish.yml'), 'utf8')
+  assert.equal(onDisk, laneFor(dir))
+  assert.match(onDisk, /--no-bin-probe/)
+  assert.match(onDisk, /tags: \['v\*'\]/)
+  rmSync(dir, { recursive: true, force: true })
 })

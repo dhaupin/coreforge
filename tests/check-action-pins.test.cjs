@@ -102,3 +102,36 @@ test('the action.yml leg scans the composite Action manifest too (a float there 
   assert.equal(res.status, 1);
   assert.match(res.stderr, /action\.yml.*floating ref/);
 });
+
+test('--root points at a tree, and a scan that finds nothing is not a pass', () => {
+  // `--root .` used to be filtered out as a flag and `.` taken as the
+  // workflows dir, so the scan read the tree's own directory, found no YAML,
+  // and printed "0 ref(s) across 0 workflow(s)" - a vacuous PASS on a tree
+  // with 67 real refs. mycelium is where it was found.
+  const dir = mkdtempSync(join(tmpdir(), 'pins-root-'));
+  const wf = join(dir, '.github', 'workflows');
+  mkdirSync(wf, { recursive: true });
+  writeFileSync(join(wf, 'ci.yml'), `jobs:\n  a:\n    steps:\n      - uses: actions/checkout@v4\n`);
+  const float = spawnSync(process.execPath, [GUARD, '--root', dir], { encoding: 'utf8' });
+  assert.equal(float.status, 1, float.stdout);
+  assert.match(float.stderr, /ci\.yml:4: floating ref "actions\/checkout@v4"/);
+
+  writeFileSync(join(wf, 'ci.yml'), `jobs:\n  a:\n    steps:\n      - uses: actions/checkout@${SHA} # v4\n`);
+  const pinned = spawnSync(process.execPath, [GUARD, '--root', dir], { encoding: 'utf8' });
+  assert.equal(pinned.status, 0, pinned.stderr);
+  assert.match(pinned.stdout, /1 ref\(s\) across 1 workflow\(s\)/);
+
+  // No workflows at all: named, not a pass.
+  const empty = mkdtempSync(join(tmpdir(), 'pins-empty-'));
+  mkdirSync(join(empty, '.github', 'workflows'), { recursive: true });
+  const vacuous = spawnSync(process.execPath, [GUARD, '--root', empty], { encoding: 'utf8' });
+  assert.equal(vacuous.status, 1, vacuous.stdout);
+  assert.match(vacuous.stderr, /no workflow files under .* - a scan that finds nothing is not a pass/);
+
+  // A flag is never a value.
+  const missing = spawnSync(process.execPath, [GUARD, '--root', '--verify-tags'], { encoding: 'utf8' });
+  assert.equal(missing.status, 2, missing.stdout);
+  assert.match(missing.stderr, /--root expects a tree dir/);
+  rmSync(dir, { recursive: true, force: true });
+  rmSync(empty, { recursive: true, force: true });
+});

@@ -29,7 +29,7 @@ import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity } from '../lib/identity.mjs'
-import { siteFromAnswers, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
+import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
@@ -62,6 +62,7 @@ Usage:
                              when nothing failed.
   coreforge verify-release   the post-publish trust ladder (--npm / --gh --tag)
   coreforge release-notes    extract the CHANGELOG section for a version
+  coreforge prose [--check]  flow hard-wrapped prose in the given .md files
   coreforge lint-packs [dir] packstruct lint over the tree's own install
   coreforge --version        print the installed version
   coreforge help             this
@@ -104,7 +105,16 @@ if (cmd === 'publish') {
   // own config. A hand-edited lane, or one rendered by an older coreforge,
   // drifts silently otherwise - and the lane is what actually publishes.
   if (rest.includes('--check')) {
-    const want = laneFor(target)
+    // `laneFor` refuses a config it cannot read honestly (an unknown registry,
+    // a string where an array belongs). That refusal is the answer, not a
+    // stack trace: name it and stop.
+    let want
+    try {
+      want = laneFor(target)
+    } catch (e) {
+      console.error(`publish declare --check: FAIL (${e.message})`)
+      process.exit(2)
+    }
     if (want === null) {
       console.error('publish declare --check: FAIL (site.config.js declares no publishers)')
       process.exit(2)
@@ -220,6 +230,9 @@ function checkTree(root, opts = {}) {
     ['gates/check-head.cjs', 'head', 1, () => dist],
     ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
     ['gates/check-performance.cjs', 'performance', 1, () => true],
+    // shell-only: the prose-flow law is the shell's own writing discipline, and
+    // an adopter's markdown is the adopter's (`coreforge prose` is their verb).
+    ['gates/check-prose.cjs', 'prose', 1, () => has('MANIFEST.md')],
     ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
     // the nav feeds every page: an internal link with no route is a site-wide
     // 404, and route:check never looked at the links the site writes.
@@ -424,8 +437,7 @@ function create(root) {
   // ship.
   // A docs-only site has no web build, but the shared pages are content, not a
   // build surface: the docs half projects them, so they must land with the tree.
-  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => !site.docsOnly || !rel.startsWith('web/')
-    || rel === 'web/src/apps-menu.css' || rel.startsWith('web/src/shared/'))
+  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => shipsWeb(rel, site.docsOnly))
   const created = []
   const skipped = []
   const stampFiles = {}
@@ -605,5 +617,6 @@ else if (cmd === 'doctor') code = doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
+else if (cmd === 'prose') code = passthrough('unwrap-prose.cjs', rest, process.cwd())
 else { console.error(`coreforge: unknown verb "${cmd}"\n`); console.log(Help); code = 2 }
 process.exit(code)

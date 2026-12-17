@@ -404,3 +404,38 @@ test('a served set that drifts from the tree names the tree it packed', () => {
   assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
   fs.rmSync(work, { recursive: true, force: true })
 })
+
+test('a flag is never a value, and a bin that cannot answer --version says so', () => {
+  // `--pypi --name x` used to make `--name` the dist directory and answer
+  // "`--pypi: --name does not exist`" - the caller's mistake reported as a
+  // missing path.
+  const misparse = spawnSync('node', [script, '--pypi', '--name', 'x', '--version', '1.0.0'], { cwd: root, encoding: 'utf8' })
+  assert.equal(misparse.status, 2, misparse.stdout + misparse.stderr)
+  assert.match(misparse.stderr, /--pypi expects a value, got --name/)
+
+  // The bin probe is the one ladder step that demands a surface a package may
+  // not have (mycelium 0.3.0 shipped a CLI with no --version). The refusal
+  // names the contract and the opt-out, and the opt-out is a NAMED skip.
+  // The set comparison packs the CWD, so the fake tree is the cwd and its own
+  // `npm pack` is the served tarball: the only difference is the bin.
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-bin-'))
+  fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({
+    name: 'fake-cli', version: '1.0.0', files: ['cli.js'], bin: { 'fake-cli': 'cli.js' },
+  }, null, 2))
+  fs.writeFileSync(path.join(work, 'cli.js'), '#!/usr/bin/env node\nprocess.exit(2)\n')
+  const packed = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000 })
+  assert.equal(packed.status, 0, packed.stderr)
+  const tgz = path.join(work, 'fake-cli-1.0.0.tgz')
+  assert.ok(fs.existsSync(tgz), packed.stdout)
+
+  const refused = spawnSync('node', [script, '--pack', tgz, '--name', 'fake-cli', '--version', '1.0.0', '--allow', 'auto'], { cwd: work, encoding: 'utf8', timeout: 300000 })
+  const refusedOut = `${refused.stdout}\n${refused.stderr}`
+  assert.equal(refused.status, 1, refusedOut)
+  assert.match(refusedOut, /installed bin fake-cli --version answered "[^"]*" \(wanted 1\.0\.0\) - a bin must answer --version with the package version; pass --no-bin-probe/, refusedOut)
+
+  const skipped = spawnSync('node', [script, '--pack', tgz, '--name', 'fake-cli', '--version', '1.0.0', '--allow', 'auto', '--no-bin-probe'], { cwd: work, encoding: 'utf8', timeout: 300000 })
+  const skippedOut = `${skipped.stdout}\n${skipped.stderr}`
+  assert.equal(skipped.status, 0, skippedOut)
+  assert.match(skippedOut, /SKIP installed bin fake-cli --version \(--no-bin-probe/, skippedOut)
+  fs.rmSync(work, { recursive: true, force: true })
+})

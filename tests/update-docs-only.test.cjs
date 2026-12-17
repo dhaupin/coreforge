@@ -59,8 +59,17 @@ test('adopting a docs-only tree records no web baseline', () => {
     const adopt = run(tmp, '--adopt')
     assert.equal(adopt.status, 0, adopt.stderr)
     const stamp = JSON.parse(fs.readFileSync(path.join(tmp, '.coreforge', 'stamp.json'), 'utf8'))
-    const web = Object.keys(stamp.files).filter((rel) => rel.startsWith('web/') && !rel.startsWith('web/src/shared/'))
+    // Two things in web/ are not the build surface: the shared prose the docs
+    // half projects, and the apps-menu sheet the docs layout's header links.
+    // `create` always kept both, so a filter that dropped the sheet deleted a
+    // stylesheet the layout loads on the tree's first update.
+    const KEEPS = (rel) => rel.startsWith('web/src/shared/') || rel === 'web/src/apps-menu.css'
+    const web = Object.keys(stamp.files).filter((rel) => rel.startsWith('web/') && !KEEPS(rel))
     assert.deepEqual(web, [], 'a docs-only tree has no web build surface to baseline')
+    assert.ok(
+      Object.keys(stamp.files).includes('web/src/apps-menu.css'),
+      'the sheet the docs layout links is stamped',
+    )
     assert.ok(
       Object.keys(stamp.files).some((rel) => rel.startsWith('web/src/shared/')),
       'the shared page sources are content, not a build surface, and still land',
@@ -79,6 +88,26 @@ test('checking a docs-only tree never offers to add a web rig', () => {
     const out = check.stdout + check.stderr
     const webAdditions = out.split('\n').filter((line) => line.includes('web/'))
     assert.deepEqual(webAdditions, [], `no web/ path may appear in the update preview:\n${out}`)
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+test('a docs-only stamp keeps the apps-menu sheet through an update', () => {
+  // `create` has always kept exactly one file from web/ on a docs-only tree -
+  // the apps-menu sheet the docs layout's header links - while update's filter
+  // kept only web/src/shared/. The first update therefore deleted the sheet and
+  // left the layout's .apps-menu rules pointing at a file that was gone.
+  const tmp = fixture()
+  try {
+    assert.equal(run(tmp, '--adopt').status, 0)
+    const sheet = path.join(tmp, 'web/src/apps-menu.css')
+    assert.ok(fs.existsSync(sheet), 'the fixture starts with the sheet')
+    const check = run(tmp, '--check')
+    const out = check.stdout + check.stderr
+    assert.ok(!/removed:.*apps-menu/.test(out), out)
+    assert.equal(run(tmp).status, 0, 'the real update runs')
+    assert.ok(fs.existsSync(sheet), 'the sheet survives the update')
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })
   }

@@ -175,7 +175,7 @@ jobs:
           # built site halves. An adopter narrows --allow to its own shape; the
           # family defaults still refuse source maps, .env*, and node_modules.
           ALLOW="web/,docs/,.github/"
-          npx --no-install coreforge verify-release --npm --version "$V" --allow "$ALLOW"
+          npx --no-install coreforge verify-release --npm --version "$V" --allow "$ALLOW"{{bin_probe_flag}}
           # npm flattens the scope into the filename it packs (@acme/widget ->
           # acme-widget-1.2.3.tgz), and the release attaches that basename, so
           # the asset this leg looks for is flattened the same way.
