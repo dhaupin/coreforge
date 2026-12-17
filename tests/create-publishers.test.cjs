@@ -6,7 +6,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs')
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
@@ -55,6 +55,46 @@ test('create --publishes refuses an uncurated registry by name', () => {
   try {
     assert.equal(res.status, 1)
     assert.match(res.stdout + res.stderr, /maven: no connector in lib\/publish/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+// A name the shell accepts must stamp a tree its own `npm run build` accepts.
+// poststruct warns under 10 characters and the shipped gate's budget is 0, so
+// the home title carries the tagline and a one-character name is refused.
+test('a short name gets a title that clears the shipped gate floor', () => {
+  const { dir, res } = stamp(['--name', 'Xy', '--url', 'https://xy.example.com', '--repo', 'a/b'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+    const home = cfg.match(/title: '([^']+)',\n\s+description:/)
+    assert.ok(home, 'the home route carries a title')
+    assert.ok(home[1].length >= 10, `home title "${home[1]}" must clear the 10-character floor`)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a one-character name is refused and stamps nothing', () => {
+  const { dir, res } = stamp(['--name', 'X', '--url', 'https://x.example.com', '--repo', 'a/b'])
+  try {
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /one character/)
+    assert.equal(existsSync(dir), false)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+// `--template` is an update flag; create accepted it and silently stamped the
+// shell's own tree instead of the one the caller pointed at.
+test('create refuses --template instead of ignoring it', () => {
+  const { dir, res } = stamp(['--name', 'Tpl Co', '--url', 'https://tpl.example.com', '--repo', 'a/b', '--template', join(tmpdir(), 'nope')])
+  try {
+    assert.equal(res.status, 1)
+    assert.match(res.stderr, /--template is an update flag/)
+    assert.equal(existsSync(dir), false)
   } finally {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }

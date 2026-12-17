@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a name and a flag the shell accepted, and the release verbs that named nothing
+
+- **A short name stamped a tree whose own `npm run build` refused it.** poststruct warns below 10 characters and the shipped gate's budget is zero, so `create --name Xy` produced `Terms | Xy` (10 chars, fine) and a 2-character home title (not fine). The home title now carries the tagline until the name alone clears the floor, and a one-character name - where every page title falls short - is refused by name before anything is written.
+- **`create --template <dir>` was parsed and ignored.** It stamped the shell's own 97 files and said nothing about the tree the caller pointed at. It is an `update` flag; `create` refuses it and names `update --adopt`.
+- **`release-notes` and `verify-release` in the wrong directory threw a bare `node:fs` ENOENT stack** (`binding.readFileUtf8`). Both name the file and the fix now.
+- **`publish declare` in a directory that is not a site reported `ENOENT: ... site.config.js`.** It names the tree now.
+
 ### Fixed: `doctor` was not the whole battery, and the docs-only stamp failed one of the gates it skipped
 
 - **`create --docs-only` (and `--profile docs`) stamped a tree that fails its own `check --all`.** A docs-only site keeps one file from `web/`, so `web/src/pages/layout.jsx` is absent by design - and the layout gate threw `layout kit not found` instead of reading the site's own declaration. It skips the way `check-ownership` already does (`docsOnly` or `profile: 'docs'`).
