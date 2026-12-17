@@ -12,7 +12,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const { execFileSync } = require('node:child_process')
+const { execFileSync, spawnSync } = require('node:child_process')
 const { pathToFileURL } = require('node:url')
 
 const os = require('node:os')
@@ -510,6 +510,43 @@ test('create refuses an unknown flag and names the near miss', () => {
     assert.match(failed, /unknown flag: --docs-baseurl/)
     assert.match(failed, /did you mean --docsBaseurl\?/)
     assert.equal(fs.existsSync(dir), false, 'and stamps nothing')
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// Every accepted answer set must stamp a tree that passes the shell's own
+// check. A pipe in the name landed in the page heading (`# A|B Labs docs`) and
+// the docs style gate refused it as a swallowed table cell, so `create`
+// produced a red tree from a legitimate name.
+test('a name with a pipe stamps a heading the style gate accepts', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-pipe-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'A|B Labs', '--url', 'https://ab.example.com', '--repo', 'ab/ab'], { cwd: ROOT, stdio: 'pipe' })
+    assert.match(fs.readFileSync(path.join(dir, 'docs', 'index.md'), 'utf8'), /^# A\\\|B Labs docs$/m,
+      'the pipe is escaped, so the heading renders it and stays a heading')
+    assert.equal(require(path.join(dir, 'site.config.js')).default.name, 'A|B Labs')
+    const style = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-docs-style.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(style.status, 0, style.stdout + style.stderr)
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true })
+  }
+})
+
+// --docsUrl alone names the whole mount. The three docs answers are derived
+// apart unless the url is read for its origin and its path, and the result was
+// a config whose url said one host and whose host+baseurl said another.
+test('--docsUrl alone derives the host and the baseurl from it', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-docsurl-')), 'site')
+  try {
+    execFileSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir,
+      '--name', 'Doc Site', '--url', 'https://doc.example.com', '--repo', 'acme/doc',
+      '--docsUrl', 'https://docs.example.com/x/'], { cwd: ROOT, stdio: 'pipe' })
+    const docs = require(path.join(dir, 'site.config.js')).default.docs
+    assert.equal(docs.host, 'https://docs.example.com')
+    assert.equal(docs.baseurl, '/x')
+    assert.equal(docs.url, 'https://docs.example.com/x')
   } finally {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }

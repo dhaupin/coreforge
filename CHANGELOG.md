@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: five edges a sweep of `create` and the docs gates turned up
+
+Every one of these stamps a tree that fails its own check, or ships a link that 404s.
+
+- **A pipe in the name broke the page heading.** `--name 'A|B Labs'` wrote `# A|B Labs docs`, and the docs style gate reads a pipe in a heading as a table cell the heading swallowed - so `create` produced a red tree from a legitimate name. The fill escapes the pipe in ATX headings (Markdown renders `\|` as `|`), and the gate now ignores an escaped pipe, which is a character rather than a separator.
+- **`--docsUrl` alone produced an identity nobody serves.** It set `docs.url` and left `docs.host`/`docs.baseurl` derived from the site url and the name: `url: https://docs.example.com/x`, `host: https://docs.doc.example.com`, `baseurl: /doc-site`. `create` accepted it and the tree's docs gate refused it. The url now supplies its origin as the host and its path as the baseurl, a trailing slash is trimmed, and `validateIdentity` refuses a trio that disagrees (`docs.url` must be `docs.host + docs.baseurl` - the lane joins the two).
+- **A baseurl that is a string prefix of an unrelated path was read as one.** With `baseurl: /r`, `/release-lanes/` started with `/r`, so the link gate stripped two characters and called a real page a bad permalink. The prefix check needs a path boundary now.
+- **Two dead links shipped with a green gate.** `docs/connectors.md` linked `/release-lanes/` and `docs/release-lanes.md` linked `/connectors/`, both without the site prefix, so both 404 on the dogfood and on every stamped site. The gate's prefix branch skipped them silently; it now refuses a link that names a real permalink without the prefix and prints the href to use.
+- **`.gitattributes` is the site's, not the shell's.** It is a per-repo fact (binary art, linguist rules, eol overrides) exactly like `.gitignore`, and mycelium - which has had its own for longer than the shell has - collected a staged conflict for it on the first update after the shell shipped one.
+
 ### Fixed: `create` refuses the three ways its destination or its answers are wrong
 
 Each one used to end in a wrong tree or a raw stack trace:

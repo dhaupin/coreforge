@@ -1070,3 +1070,13 @@ Stamped trees under names that are not the tool's (`--name "Acme Tools"`, a path
 - **`doctor` counted the updates-dir marker** (`.coreforge/updates/.gitignore`) as a conflict and told the reader to merge or delete it - and its count disagreed with `update`'s own report. Fixed, with a test in `tests/update.test.cjs`.
 - **A failed lock refresh reported npm's log-path line** as the cause. It names the first real `npm error` line now.
 - **Family note**: `npm view coreforge version` is 1.8.3 while the repo (and the stamp the probe wrote) says 1.8.4, so the probe's LOCK gate failed on an unpublished version - the 1.8.4 release is still pending, and mycelium must not update until it is published.
+
+### The fourteenth pass: the edge sweep
+
+- Swept `create` over 20 names, 12 urls, 8 repo forms and 9 docs-flag combinations, then every stamped tree through `doctor`. Five defects, all of the same class (an accepted answer set stamps a tree its own check refuses, or a surface links somewhere that does not exist):
+- pipe in a name -> heading -> docs style FAIL (escape the heading, teach the gate the escape);
+- `--docsUrl` alone -> a docs trio that disagrees with itself (derive host+baseurl from it, validate the trio);
+- a one-letter baseurl read as a string prefix of an unrelated path (path boundary);
+- two dogfood docs links missing the baseurl, hidden by the same prefix blind spot (fixed the links, and the gate now names the missing prefix);
+- `.gitattributes` treated as shell-owned, so an adopter's own copy became a staged conflict (site-owned now, like `.gitignore`).
+- Receipts: 555 tests / 0 fail (6 new), 39 gates, template + sync current.
