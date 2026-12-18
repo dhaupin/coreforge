@@ -16,6 +16,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - `check-theme-boot` gained the leg that would have caught it: it reads the manifest and refuses a `background_color`/`theme_color` that is not the first-paint paper, naming `web/public/site.webmanifest:<line>`. A pack swap or a `defaultMode` change now fails at cause instead of shipping the wrong splash.
 - Consumer action: `coreforge sync` after bumping (the manifest is a derived surface). Light-default adopters get their manifest corrected; dark-default ones are byte-identical.
 
+### Fixed: a hand-written lane was judged as a rendered one, and never told why
+
+- **`check-release-lane` - which now runs in adopter trees - reported "verify job has no npm ladder (--npm)" against a lane that cannot have one.** A tree stamped before the lane was rendered from the release line has no `publish:` block in `site.config.js`, so its `publish.yml` is hand-written and will never match the rendered shape. The two missing steps were the symptom, not the cause, and the fix - declare, then render - was nowhere in the message.
+- Found on **railyard**, stamped at coreforge 1.5.0: its lane verifies the registry version, integrity, provenance, the GH release, and the attached tarball by hand. That is real verification and the gate still refuses it, correctly - a hand-rolled copy of the ladder drifts from the tool's - but both ladder messages now end with the cause: "site.config.js declares no publishers, so this lane is hand-written; add a `publish:` block and run `coreforge publish declare`".
+- The migration note for a 1.5/1.7 adopter is now readable off the gate output: bump, `coreforge sync` (the manifest is the right half of the pack now), declare publishers, `coreforge publish declare` to re-render the lane - then expect `META` (the 70-165 description window) and `NAV` (a link with no route) to have opinions about content written before those gates existed.
+
 
 ### Fixed: create declared a registry whose artifact it never wrote (and crashed on a qualified one)
 
