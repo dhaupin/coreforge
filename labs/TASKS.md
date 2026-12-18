@@ -1159,3 +1159,11 @@ Probed the publish lane against mycelium's real shape (`npm,pypi,pypi:native,cra
 - Not a spurious conflict: each of the four differs from both the receipt and the incoming, and two sibling docs (`why.md`, `how.md`) that a human had hand-applied converge instead - the ownership contract is working. The record was the part that lied.
 - Fix: `update` reads the staging dir (`staged:` in the report, counted in `changed`), `--check` exits 1 while anything is staged, and the `next:` line says the shell copy is not in the tree until it is merged and deleted. `tests/update.test.cjs` now asserts the honest second run and that deleting the copy is what clears it.
 - Battery after: 583 tests / 0 fail, 39 gates, doctor PASS.
+
+### The fifteenth pass, the third corner: what a stamped tree links to
+
+- Stamped a throwaway tree with mycelium's identity and walked every shipped `.md`: `packs/README.md` linked `../MANIFEST.md`, which is the SHELL's per-file receipt and does not exist in an adopter - one dead relative link in every stamped tree, in the page that documents the packs contract.
+- Same file: `[__AUTHOR__/packstruct](https://github.com/__AUTHOR__/packstruct)` filled with the site's DISPLAY author, so mycelium's tree read `[Mycelium contributors/packstruct](https://github.com/Mycelium contributors/packstruct)` - a URL with a space in it, dead. `dhaupin/freestruct` already had `__LANE_REPO__` for exactly this reason; the other five family rigs had nothing.
+- Fix: `__FAMILY_OWNER__` (filled `dhaupin`) for the family repo paths in `packs/README.md` and the two `web/scripts/*.mjs` provenance comments; the dead MANIFEST link is dropped from the template's related-docs line. Both are tokenizer transforms in `lib/template.mjs`, so the dogfood's prose stays natural.
+- Test: `tests/template.test.cjs` stamps a tree and refuses (a) a relative markdown link that does not resolve, (b) a link destination containing whitespace, (c) an unfilled token. The pre-fix tree failed (a) and (b) - verified against `/tmp/stamp-probe`.
+- Battery: 584 tests / 0 fail, 39 gates, doctor PASS.

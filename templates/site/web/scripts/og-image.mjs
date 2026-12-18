@@ -7,7 +7,7 @@
  * brand as data, no hex or copy baked into this file beyond the token
  * palette defaults.
  *
- * Transcribed from __AUTHOR__/eyestruct web/scripts/og-image.mjs @ 33a7c19
+ * Transcribed from __FAMILY_OWNER__/eyestruct web/scripts/og-image.mjs @ 33a7c19
  * (the token-palette card; the mark inlines via brand-mark.json).
  *
  * Reproduce (no lockfile change - the font is a build-local helper):

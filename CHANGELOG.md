@@ -8,6 +8,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.8.4] - 2026-12-16
 
+### Fixed: a stamped tree's packs README linked to a file it does not have, and named a repo with a space in it
+
+- **`packs/README.md` linked `../MANIFEST.md`**, which is the shell's own per-file receipt - a stamped tree does not have one, so the link was dead in every adopter. The related-docs line keeps the two files a tree does carry.
+- **`dhaupin/packstruct` shipped as `[Mycelium contributors/packstruct](https://github.com/Mycelium contributors/packstruct)`** - the template tokenized the family owner with `__AUTHOR__`, which is the site's DISPLAY author, so every GitHub URL in the packs contract carried a space and resolved to nothing. The family rigs get their own token (`__FAMILY_OWNER__`, filled with the shell's owner), the way `dhaupin/freestruct` already had `__LANE_REPO__`; `__AUTHOR__` stays the display name in `site.config.js`.
+- `tests/template.test.cjs` now stamps a tree and refuses a relative markdown link that does not resolve, a link destination carrying whitespace, and any unfilled token - the three checks that would have caught both.
+
 ### Fixed: an update that called four unresolved conflicts "up to date"
 
 - **A staged conflict was reported once and then forgotten.** The receipt advanced to the new content even though the tree kept its own copy, so the next `update` had nothing to stage and printed `up to date` over files that still differ from the shell - and `update --check` exited 0 on them, while `doctor`, counting the same directory, kept naming them. The staging dir is the record now: every run reports `staged: <path>` and `--check` exits 1 until the copy is merged and deleted (which is the only thing that clears it). Found on mycelium, which had four staged copies from an earlier shell and a clean bill of health from `update`.
