@@ -316,3 +316,5 @@ npm run check                              # STAMP RECEIPT must pass before you 
 ```
 
 The 1.8.1 cut was refused here after the tag was pushed, which cost a tag move. A tag that never published is not a moved release, but the gate was right: a tree whose own record disagrees with its package.json is not ready to ship.
+
+`--adopt` records the shell's **render** for every shell file, which is the only reading that is safe for a tree that predates the receipt: it cannot tell an old shell's copy from a hand edit, so anything that differs is recorded as the site's. That is a decision about those files - they are frozen, and the next shell change to one arrives as a staged conflict rather than an update - so `--adopt` names them (`drifted: ...`) with the remedy: restore the file from the shell if the difference is not your work. A content site should not be forking shell files at all (AGENTS.md #5 lists the site-owned hooks), so a `drifted:` line on a first adopt usually means the tree is older than the shell it just adopted.
