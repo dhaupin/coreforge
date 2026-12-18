@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: a Docker Hub publisher, the one registry the shell allows a stored credential for
+
+- **`release: { publishers: ['npm', 'docker'] }` renders a second job that builds the image, pushes `<account>/<package>:<version>` and `:latest`, and records the manifest digest the registry minted.** The image name comes from the tree's own `package.json` (scope stripped) and the account the token belongs to, so no image coordinate is copied into a config that can drift from the package.
+- **The proof is the digest, not the tag.** A tag is a mutable pointer: the job uploads `image-digest.txt` (the release attaches it) and runs `verify-release --docker <image> --version <tag> --digest <sha256:...>`, which mints a pull token, reads the `Docker-Content-Digest` the registry serves now, and refuses a value the cut did not push. A repointed tag fails at the cut instead of in a user's `docker pull`. Verified live against Docker Hub (`library/hello-world`) in all three shapes: served, repointed, and unknown repository.
+- **The OIDC law gains its one declared exception, and keeps its teeth.** Docker Hub has no trusted publishing, so its connector declares `credentials: { kind: 'stored', names: ['DOCKERHUB_USERNAME','DOCKERHUB_TOKEN'], why }`; the registry refuses a stored credential with no names or no reason, and `check-release-lane` refuses a lane that reads *any* secret no connector declares. A dry run builds the image (under a local `dry-run/` name) and never logs in, pushes, or proves; the login fails closed by name when either secret is absent, before anything is built.
+- `NEEDS_MANIFEST` gains `docker: 'Dockerfile'`, so a tree that declares the publisher without the file it builds is refused by name, and the lane gate now recognises `docker push` as a publish verb (a dry-run cannot push).
+- Docs: `docs/connectors.md` carries the connector, the image naming, the digest proof, and the amended law.
+
+
 ## [1.8.4] - 2026-12-16
 
 ### Fixed: every light-default site shipped a near-black manifest, the dogfood included
