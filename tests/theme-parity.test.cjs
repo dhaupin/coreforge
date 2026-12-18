@@ -32,10 +32,10 @@ function runGate(scriptPath) {
 // `pack` writes web/src/themes/active.css - the file an adopter on
 // `theme.pack "default"` actually carries (1.5.1: the gate used to read only
 // themes/default.css, which no adopter has).
-function fixture({ schemes, styles, docs, pack }) {
+function fixture({ schemes, styles, docs, pack, noDocs }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-parity-'))
   fs.mkdirSync(path.join(dir, 'web', 'src'), { recursive: true })
-  fs.mkdirSync(path.join(dir, 'docs', '_layouts'), { recursive: true })
+  if (!noDocs) fs.mkdirSync(path.join(dir, 'docs', '_layouts'), { recursive: true })
   fs.mkdirSync(path.join(dir, 'lib', 'gates'), { recursive: true })
   fs.copyFileSync(path.join(ROOT, 'lib', 'root.cjs'), path.join(dir, 'lib', 'root.cjs'))
   fs.copyFileSync(GATE, path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs'))
@@ -46,7 +46,7 @@ function fixture({ schemes, styles, docs, pack }) {
     fs.writeFileSync(path.join(dir, 'web', 'src', 'themes', 'active.css'), pack)
   }
   fs.writeFileSync(path.join(dir, 'web', 'src', 'styles.css'), styles || '')
-  fs.writeFileSync(path.join(dir, 'docs', '_layouts', 'default.html'), docs)
+  if (!noDocs) fs.writeFileSync(path.join(dir, 'docs', '_layouts', 'default.html'), docs)
   return path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs')
 }
 
@@ -117,4 +117,33 @@ test('reads themes/active.css, so a scheme missing there fails even if styles.cs
   const r = runGate(gate)
   assert.equal(r.code, 1)
   assert.match(r.out, /active\.css.*jade.*no \[data-scheme="jade"\]\[data-theme="light"\] half/)
+})
+
+// A tree may ship the web half alone (`docs.enabled: false`, no docs/). There is
+// no second surface to compare, and reading the layout anyway died with an
+// ENOENT stack - a gate that crashes instead of naming the file is the thing
+// house rule 3 exists to prevent.
+test('a tree with no docs half compares the web surface alone', () => {
+  const gate = fixture({ schemes: ['petrol', 'jade'], styles: GOOD('jade'), noDocs: true })
+  const r = runGate(gate)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /THEME-PARITY: PASS/)
+  assert.doesNotMatch(r.out, /ENOENT/)
+})
+
+// ...but a docs half that exists with no theme surface is a tree that forgot to
+// sync, and that is still a named failure.
+test('a docs half with no theme surface fails by name, not with a stack', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-parity-empty-docs-'))
+  fs.mkdirSync(path.join(dir, 'web', 'src'), { recursive: true })
+  fs.mkdirSync(path.join(dir, 'docs'), { recursive: true })
+  fs.mkdirSync(path.join(dir, 'lib', 'gates'), { recursive: true })
+  fs.copyFileSync(path.join(ROOT, 'lib', 'root.cjs'), path.join(dir, 'lib', 'root.cjs'))
+  fs.copyFileSync(GATE, path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs'))
+  fs.writeFileSync(path.join(dir, 'web', 'src', 'theme-paper.js'), "export const SCHEMES = ['petrol']\n")
+  fs.writeFileSync(path.join(dir, 'web', 'src', 'styles.css'), '')
+  const r = runGate(path.join(dir, 'lib', 'gates', 'check-theme-parity.cjs'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /docs\/: no docs-theme\.css and no _layouts\/default\.html/)
+  assert.doesNotMatch(r.out, /ENOENT/)
 })

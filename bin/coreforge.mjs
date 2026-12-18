@@ -559,7 +559,7 @@ function create(root) {
   const profileName = answers.profile || 'landing'
   const templateCfg = readFileSync(join(TEMPLATE, 'site.config.js'), 'utf8')
   const templateRoutes = [...templateCfg.matchAll(/path:\s*'([^']+)'/g)].map((m) => ({ path: m[1] }))
-  const profileCheck = checkProfile({ profile: profileName, routes: templateRoutes, docs: { enabled: true }, docsOnly: Boolean(site.docsOnly) })
+  const profileCheck = checkProfile({ profile: profileName, routes: templateRoutes, docsOnly: Boolean(site.docsOnly) })
   if (!profileCheck.ok) {
     // checkProfile's own message already names the known profiles.
     choiceErrors.push(

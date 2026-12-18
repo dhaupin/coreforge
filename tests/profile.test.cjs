@@ -46,10 +46,24 @@ test('profile:check bites on an unknown profile', () => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test('profile:check bites when an app profile leaves docs on', () => {
-  const dir = tempTree("export default { profile: 'app', routes: [{ path: '/' }], docs: { enabled: true } }\n")
+// docs off is a config switch, not a site type: any profile may set it, so a
+// landing tree with no docs half is a landing tree (the retired `app` profile
+// used to be the only way to say it).
+test('profile:check accepts docs.enabled: false under a landing profile', () => {
+  const dir = tempTree(
+    "export default { profile: 'landing', routes: [{ path: '/' }, { path: '/terms' }, { path: '/privacy' }], docs: { enabled: false } }\n",
+  )
+  const r = run(path.join(dir, 'lib', 'gates', 'check-profile.cjs'), dir)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /PROFILE: PASS/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+// The retirement's receipt: `app` is gone, and the refusal names the registry.
+test('the retired app profile is refused as unknown, naming the known set', () => {
+  const dir = tempTree("export default { profile: 'app', routes: [{ path: '/' }] }\n")
   const r = run(path.join(dir, 'lib', 'gates', 'check-profile.cjs'), dir)
   assert.equal(r.code, 1, r.out)
-  assert.match(r.out, /docs\.enabled: false/)
+  assert.match(r.out, /unknown profile "app" \(known: landing, content, docs, static\)/)
   fs.rmSync(dir, { recursive: true, force: true })
 })

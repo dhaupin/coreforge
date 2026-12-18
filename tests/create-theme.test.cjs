@@ -68,12 +68,13 @@ test('create --layout with a kit that resolves to nothing refuses', () => {
   assert.match(r.out, /layout "ledger" does not resolve under packs\/public\/layouts\//)
 })
 
-test('create --profile refuses a profile the stamped routes cannot satisfy', () => {
+test('create --profile refuses an unknown profile, naming the registry once', () => {
   const bad = create(['--profile', 'app'])
   assert.equal(bad.code, 1, bad.out)
-  // one "known:" list, not two: checkProfile already names the registry
-  assert.match(bad.out, /profile "app": profile "app" requires docs\.enabled: false/)
-  assert.equal((bad.out.match(/\(known:/g) || []).length, 0)
+  // `app` was retired (docs off is `docs.enabled: false`, a switch any profile
+  // sets), and one "known:" list is enough: checkProfile already names it.
+  assert.match(bad.out, /unknown profile "app" \(known: landing, content, docs, static\)/)
+  assert.equal((bad.out.match(/\(known:/g) || []).length, 1)
   const ok = create(['--profile', 'content'])
   assert.equal(ok.code, 0, ok.out)
   assert.match(cfg(ok.dir), /profile: 'content'/)
@@ -86,8 +87,9 @@ test('create --profile docs implies docs-only (the profile is the declaration)',
   assert.match(cfg(ok.dir), /docsOnly: true/)
 })
 
-test('create --profile app names the real reason: the stamp ships the docs half', () => {
+test('create --profile app is refused as retired, not as a docs mismatch', () => {
   const bad = create(['--profile', 'app'])
   assert.equal(bad.code, 1, bad.out)
-  assert.match(bad.out, /the stamped template ships the docs half/)
+  assert.doesNotMatch(bad.out, /requires docs\.enabled/)
+  assert.match(bad.out, /unknown profile "app"/)
 })
