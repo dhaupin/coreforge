@@ -1,23 +1,22 @@
   publish:
     {{mode_name}}
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest{{job_defaults}}
     permissions:
       contents: read
       id-token: write
     outputs:
       version: ${{ steps.gate.outputs.version }}
-      tag: ${{ steps.gate.outputs.tag }}
+      tag: ${{ steps.gate.outputs.tag }}{{resolve_outputs}}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
-
+{{resolve}}
       - name: npm floor for trusted publishing (11.5.1+)
         run: npm install -g npm@^11
-
       - id: gate
         name: the gate - tag == packaged version
         env:
@@ -25,7 +24,7 @@
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -e
-          V="$(node -p "require('./package.json').version")"
+          V={{gate_v}}
 {{zero_gate}}
           # A stamped site is `private: true` on purpose (a website is not a
           # library), and npm refuses to publish one - but only after the tag is
@@ -38,10 +37,10 @@
           fi
           REF="$TAG_REF"
           EVENT="$EVENT_NAME"
-          if [ "$EVENT" = "push" ] && [ "$REF" != "v$V" ]; then
-            echo "publish gate: refusing - tag $REF does not equal the packaged version v$V"; exit 1
+          if [ "$EVENT" = "push" ] && [ "$REF" != {{gate_tag}} ]; then
+            echo "publish gate: refusing - tag $REF does not equal {{gate_tag_msg}}"; exit 1
           fi
-          TAG="v$V"
+          TAG={{gate_tag}}
           echo "publish gate: $TAG passes the gate"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -73,11 +72,18 @@
                  exit 1 ;;
             esac
           fi
+          # A prerelease (1.2.0-alpha.1) published without --tag lands on
+          # `latest`, so every plain `npm install` would serve an alpha. The
+          # dist-tag is derived from the version, never defaulted silently, and
+          # verify-release reads the same tag back.
+          DIST_TAG=latest
+          case "$LOCAL" in *-*) DIST_TAG=next ;; esac
           if [ "$REMOTE" = "$LOCAL" ]; then
             echo "$NAME@$LOCAL already on the registry -- skipping publish"
           else
-            npm publish --provenance
+            npm publish --provenance --tag "$DIST_TAG"
           fi
+          echo "npm: $NAME@$LOCAL -> dist-tag $DIST_TAG"
 
       # The tarball this job minted, captured once so the release job attaches
       # it with no registry poll (a five-minute poll can still miss a
