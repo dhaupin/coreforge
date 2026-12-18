@@ -233,3 +233,43 @@ test('create --publishes with nothing in it is refused, not widened to npm', () 
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }
 })
+
+// npm validates the package name at publish time, after the tag exists, and a
+// display name is not a package name: `--name "Vant OS"` stamped
+// `"name": "Vant OS"` and the cut died with `Invalid name: "Vant OS"` (verified
+// with npm publish --dry-run). The manifest carries the slug; a bare --npm
+// answer names the package the caller already has, and wins.
+test('a display name stamps a publishable package name', () => {
+  const { dir, res } = stamp(['--name', 'Vant OS', '--url', 'https://vant.example.com', '--repo', 'vant/os', '--publishes', 'npm'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))
+    assert.equal(pkg.name, 'vant-os')
+    assert.equal(pkg.private, false)
+    // the display name is untouched everywhere a human reads it
+    assert.match(readFileSync(join(dir, 'site.config.js'), 'utf8'), /name: 'Vant OS'/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a bare --npm answer is the package name', () => {
+  const { dir, res } = stamp(['--name', 'Vant OS', '--url', 'https://vant.example.com', '--repo', 'vant/os', '--npm', '@vant/os'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).name, '@vant/os')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a name that slugs to nothing is refused before anything is written', () => {
+  const { dir, res } = stamp(['--name', '日本語', '--url', 'https://jp.example.com', '--repo', 'jp/jp'])
+  try {
+    assert.equal(res.status, 1, res.stdout + res.stderr)
+    assert.match(res.stderr, /package name "" is not a valid npm package name/)
+    assert.equal(existsSync(dir), false, 'a refused create leaves nothing behind')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
