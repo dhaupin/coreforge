@@ -219,3 +219,12 @@ test('a release object a formatter wrapped is still read', () => {
   assert.equal(res.status, 1, res.stdout)
   assert.match(res.stderr, /declares the "pypi" publisher but the tree has no pyproject\.toml/)
 })
+
+test('a hand-written lane names the cause: no publishers declared', () => {
+  // railyard, stamped at coreforge 1.5.0: a lane with no `publish:` block in
+  // site.config.js, so it is not a rendered lane and cannot be judged as one.
+  // The ladder messages used to name two missing steps and never the cause.
+  const res = runGate(both(lane({ gh: false })))
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /verify job has no GH-release ladder \(--gh\) - and site\.config\.js declares no publishers/)
+})
