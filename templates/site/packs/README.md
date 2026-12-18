@@ -17,12 +17,12 @@ packs/local/<pack-name>/      gitignored, private packs (same semantics,
 
 ## Who owns what (the struct family)
 
-- **The spec** lives in SPEC v1, [__AUTHOR__/packstruct](https://github.com/__AUTHOR__/packstruct) - the frozen manifest table, entry profiles, lifecycle norms, and the `implements: packstruct@1` pin convention.
-- **packstruct** is also the linter: `packstruct lint <packs-dir>` enforces the manifest grammar + directory contract (exit 0 conforming / 1 violations / 2 usage error). Adopting repos pin the SPEC commit and wire the lint lane in CI - see __AUTHOR__/crashtest's lane for the working shape (pinned-SHA clone, lint + receipt byte-compare).
-- **__AUTHOR__/crashtest** is the `scenario`-profile reference implementation: its loaders execute hostile scenarios in-process against a fake transport (the fake transport IS the product - zero sockets), and its docs + packs (`packs/public/*/pack.json`) double as the real-world corpus packstruct lints against.
-- **__AUTHOR__/poststruct** is the `check`-profile sibling: declarative, pure-reading verifiers over files on disk. It is queued on the same SPEC; its birth thread reserves its column in the shared refusal matrix.
-- **__AUTHOR__/eyestruct** is the `check`-profile capture lane: it loads `eye-shapes` / `eye-text-leg` / `eye-ci-gate` through the same pinned SPEC, conformance-checked at load, so its `implements: packstruct@1` pin is verifiable rather than honorary.
-- **__AUTHOR__/govstruct** is the govern arm: it holds `registry.v1.json` and `members/<id>.json` - the family roster this rig's site half is a member of. It lints its own pack battery through the same SPEC and publishes the per-member conformance status the family reads.
+- **The spec** lives in SPEC v1, [__FAMILY_OWNER__/packstruct](https://github.com/__FAMILY_OWNER__/packstruct) - the frozen manifest table, entry profiles, lifecycle norms, and the `implements: packstruct@1` pin convention.
+- **packstruct** is also the linter: `packstruct lint <packs-dir>` enforces the manifest grammar + directory contract (exit 0 conforming / 1 violations / 2 usage error). Adopting repos pin the SPEC commit and wire the lint lane in CI - see __FAMILY_OWNER__/crashtest's lane for the working shape (pinned-SHA clone, lint + receipt byte-compare).
+- **__FAMILY_OWNER__/crashtest** is the `scenario`-profile reference implementation: its loaders execute hostile scenarios in-process against a fake transport (the fake transport IS the product - zero sockets), and its docs + packs (`packs/public/*/pack.json`) double as the real-world corpus packstruct lints against.
+- **__FAMILY_OWNER__/poststruct** is the `check`-profile sibling: declarative, pure-reading verifiers over files on disk. It is queued on the same SPEC; its birth thread reserves its column in the shared refusal matrix.
+- **__FAMILY_OWNER__/eyestruct** is the `check`-profile capture lane: it loads `eye-shapes` / `eye-text-leg` / `eye-ci-gate` through the same pinned SPEC, conformance-checked at load, so its `implements: packstruct@1` pin is verifiable rather than honorary.
+- **__FAMILY_OWNER__/govstruct** is the govern arm: it holds `registry.v1.json` and `members/<id>.json` - the family roster this rig's site half is a member of. It lints its own pack battery through the same SPEC and publishes the per-member conformance status the family reads.
 
 The two forges compose a member's two halves and are not arms themselves: **__COREFORGE_CLI__** (the shell's rig) rigs the site half, **monoforge** stamps the repo half, and **railyard** composes them.
 
@@ -32,4 +32,4 @@ The two forges compose a member's two halves and are not arms themselves: **__CO
 - Adopters wire a lint lane against a PINNED packstruct commit; a floating linter is a random CI. When the pinned SPEC moves, re-derive in one reviewed commit.
 - Pack semver is per-pack: minor shell version bumps don't drag packs along (crashtest's house policy, now yours).
 
-Related docs: [../AGENTS.md](../AGENTS.md) (map + house rules), [../MANIFEST.md](../MANIFEST.md) (the receipts this rig copied), [../CHANGELOG.md](../CHANGELOG.md) (version history - and note packs are versioned independently of it).
+Related docs: [../AGENTS.md](../AGENTS.md) (map + house rules), [../CHANGELOG.md](../CHANGELOG.md) (version history - and note packs are versioned independently of it).

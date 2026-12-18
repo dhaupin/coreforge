@@ -45,6 +45,50 @@ test('template:check passes on the live tree (templates/site is current)', () =>
   assert.match(r.out, /template:check: PASS/)
 })
 
+test('a stamped tree links only to files it has, and the family owner is not the display author', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-stamp-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'site.json'), JSON.stringify({
+      name: 'linkforge',
+      url: 'https://linkforge.example',
+      repo: 'https://github.com/example/linkforge',
+      docsHost: 'https://linkforge.example',
+      docsBaseurl: '',
+      author: 'Link Forge Contributors',
+    }))
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+
+    const md = []
+    const walk = (d) => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        if (entry.name === 'node_modules' || entry.name === '.git') continue
+        const full = path.join(d, entry.name)
+        if (entry.isDirectory()) walk(full)
+        else if (entry.name.endsWith('.md')) md.push(full)
+      }
+    }
+    walk(dir)
+
+    const rel = (f) => path.relative(dir, f)
+    const dead = []
+    for (const file of md) {
+      for (const m of fs.readFileSync(file, 'utf8').matchAll(/\]\((\.{1,2}\/[^)#\s]*)\)/g)) {
+        if (!fs.existsSync(path.resolve(path.dirname(file), m[1]))) dead.push(`${rel(file)} -> ${m[1]}`)
+      }
+    }
+    assert.deepEqual(dead, [], 'a stamped tree must not link to a file it does not have')
+
+    const spaced = md.filter((f) => /\]\([^)\s]*\s[^)]*\)/.test(fs.readFileSync(f, 'utf8'))).map(rel)
+    assert.deepEqual(spaced, [], 'a link destination cannot carry the display author - the family owner is its own token')
+
+    const leftover = md.filter((f) => /__(AUTHOR|FAMILY_OWNER|LANE_REPO|COREFORGE_CLI|SITE_VERSION|DESCRIPTION|KEYWORDS)__/.test(fs.readFileSync(f, 'utf8'))).map(rel)
+    assert.deepEqual(leftover, [], 'create fills every token it writes')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('the template ships the shell (web + docs + the identity file)', () => {
   for (const rel of [
     'site.config.js', 'web/package.json', 'web/index.html', 'docs/_layouts/default.html',

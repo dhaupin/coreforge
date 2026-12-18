@@ -16,7 +16,7 @@
  *      and icon.svg copied into BOTH web/public/ and docs/ so the two faces
  *      stay byte-identical.
  *
- * Transcribed from __AUTHOR__/eyestruct web/scripts/make-icons.mjs @ e4a73ac
+ * Transcribed from __FAMILY_OWNER__/eyestruct web/scripts/make-icons.mjs @ e4a73ac
  * (the traced-mark pipeline; introduced 6556225) - generalized to take any
  * source art via --art.
  * Run it after dropping a logo; output paths are the only repo-specific bits.
