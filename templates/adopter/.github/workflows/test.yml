@@ -103,10 +103,12 @@ jobs:
         run: node node_modules/eyestruct/bin/eyestruct.js gate
 
       - name: Install web deps
+        if: ${{ hashFiles('web/package.json') != '' }}
         run: |
           if [ -f web/package-lock.json ]; then npm ci --prefix web --no-audit --no-fund; else npm install --prefix web --no-audit --no-fund; fi
 
       - name: Web build (prestruct prerender)
+        if: ${{ hashFiles('web/package.json') != '' }}
         run: npm run build --prefix web
 
       # poststruct audits the bytes that shipped, not the source that produced
@@ -117,6 +119,7 @@ jobs:
       # zero: the voice rules report as warns by default, and this lane is
       # where they become errors.
       - name: poststruct audit web/dist (the shipped tree)
+        if: ${{ hashFiles('web/package.json') != '' }}
         run: |
           printf '{"packs":["node_modules/poststruct/packs/public/prose"]}\n' > poststruct.config.json
           node node_modules/poststruct/bin/cli.mjs audit web/dist --max-warnings 0

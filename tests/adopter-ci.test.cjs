@@ -36,3 +36,16 @@ test('a lane without the tree gate reads as missing', () => {
   const list = steps('jobs:\n  test:\n    steps:\n      - name: x\n        run: npm test\n');
   assert.equal(indexOfStep(list, 'coreforge check'), -1);
 });
+
+// A docs-only stamp keeps web/src/shared/ (the docs half projects it) and no
+// web/package.json, so every app-surface step in this lane died with an npm
+// ENOENT on the adopter's first push. The guard is the same hashFiles idiom the
+// optional tools already use.
+test('the app-surface steps are guarded - a docs-only stamp has no web/package.json', () => {
+  const list = steps(readFileSync(LANE, 'utf8'));
+  for (const name of ['Install web deps', 'Web build (prestruct prerender)', 'poststruct audit web/dist (the shipped tree)']) {
+    const step = list.find((s) => s.name === name);
+    assert.ok(step, `the lane no longer has the "${name}" step`);
+    assert.match(String(step.if || ''), /hashFiles\('web\/package\.json'\) != ''/, `"${name}" runs on a tree with no web/package.json`);
+  }
+});
