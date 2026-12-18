@@ -18,6 +18,11 @@ _1.9.0 folds the staged, never-published 1.8.4 work, so the manifest fix ships w
 - `NEEDS_MANIFEST` gains `docker: 'Dockerfile'`, so a tree that declares the publisher without the file it builds is refused by name, and the lane gate now recognises `docker push` as a publish verb (a dry-run cannot push).
 - Docs: `docs/connectors.md` carries the connector, the image naming, the digest proof, and the amended law.
 
+### Fixed: the brand census refused an adopter's own art, by filename
+
+- **The filename leg walked `web/` and `docs/` in every tree and refused any path carrying the site's own name, so railyard's `web/public/railyard-logo.jpg` failed its own census.** That rule earns its keep in the SHELL's tree (the art master shipped as `flowforge-logo.jpg`, and `create` must never stamp the shell's art into a site), but an adopter naming its art after itself is the normal thing to do - and the literal list is derived from the CURRENT config, so the leg could never catch a previous brand in an adopter's tree anyway. It only ever refused a legitimate file.
+- The leg is scoped to the shell now (a tree with `MANIFEST.md`), and the PASS line says which half ran. Two legs: the shell still refuses the filename, an adopter's own art passes.
+
 ### Fixed: a docs page's `version:` was the shell's, frozen at the release it was written in
 
 - **The token pass matches the shell's CURRENT version, so a docs page written at 1.8.0 shipped `version: 1.8.0` in every stamp cut after the shell moved on.** `templates/site/docs/theme.md` and `release-lanes.md` carried the literal 1.8.0, `connectors.md` carried 1.8.4 - a stamped site advertising a version it does not have, in a frontmatter field the site owns. Found by the 1.9.0 bump: the regenerated template stopped carrying `__SITE_VERSION__` and carried the old number instead, which is the whole signature of a value-matched token.
