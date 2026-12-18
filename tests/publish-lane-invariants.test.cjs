@@ -222,7 +222,12 @@ test('a release knob typo is refused by name, never read as its default', () => 
   }
   const cases = [
     ["{ publishers: 'npm' }", /release\.publishers must be an array literal - got 'npm'/],
-    ["{ publishers: ['npm','rubygems'] }", /rubygems: no connector in lib\/publish \(known: npm, pypi, crates\)/],
+    // The known list is read from the registry, so adding a connector does not
+    // silently reword the refusal this test pins.
+    [
+      "{ publishers: ['npm','rubygems'] }",
+      new RegExp(`rubygems: no connector in lib/publish \\(known: ${require('../lib/publish/index.cjs').all().map((d) => d.id).join(', ')}\\)`),
+    ],
     ["{ publishers: ['npm'], tagTrigger: 'yes' }", /release\.tagTrigger must be true or false - got 'yes'/],
     ["{ publishers: ['npm'], refuseZero: 'no' }", /release\.refuseZero must be true or false - got 'no'/],
     ["{ publishers: ['npm'], environments: 'prod' }", /release\.environments must be true, false, or a \{ registry: 'name' \} map - got 'prod'/],

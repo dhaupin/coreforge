@@ -675,3 +675,33 @@ test('declare writes the shell flavor in the shell tree - one flavor reader, two
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a docker publisher composes a second job that builds in a dry-run and pushes only outside one', () => {
+  // Docker Hub is the one connector with a stored credential, so the job that
+  // logs in, pushes and proves is the one that must never run in a dry-run -
+  // and the build must, or a dry-run proves nothing.
+  const yaml = require('js-yaml')
+  for (const flavor of ['adopter', 'shell']) {
+    const doc = yaml.load(renderPublishLane({ flavor, publishers: ['npm', 'docker'] }))
+    const job = doc.jobs['publish-docker']
+    assert.ok(job, `${flavor}: no publish-docker job`)
+    assert.deepEqual(doc.jobs.release.needs, ['publish', 'publish-docker'], `${flavor}: release must wait for both`)
+    const named = (re) => job.steps.find((s) => re.test(s.run || ''))
+    for (const [label, re] of [
+      ['login', /docker login/],
+      ['push', /docker push/],
+      ['proof', /verify-release(\.cjs)? --docker/],
+    ]) {
+      const step = named(re)
+      assert.ok(step, `${flavor}: no ${label} step`)
+      assert.match(String(step.if || ''), /inputs\.mode != 'dry-run'/, `${flavor}: the ${label} step can run in a dry-run`)
+    }
+    const build = named(/docker build /)
+    assert.ok(build, `${flavor}: no build step`)
+    assert.equal(build.if, undefined, `${flavor}: the build must run in a dry-run too`)
+    const upload = job.steps.find((s) => /^actions\/upload-artifact@/.test(s.uses || ''))
+    assert.ok(upload, `${flavor}: the digest artifact is missing`)
+    assert.equal(upload.with.name, 'image-digest')
+    assert.match(String(upload.if || ''), /dry-run/, `${flavor}: a dry-run has no digest file to upload`)
+  }
+})
