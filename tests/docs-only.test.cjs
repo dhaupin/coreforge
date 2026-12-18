@@ -48,9 +48,7 @@ test('a docs-disabled tree gets no docs lane back from update', () => {
     assert.equal(created.status, 0, created.stdout + created.stderr)
 
     const cfgPath = join(dir, 'site.config.js')
-    const cfg = readFileSync(cfgPath, 'utf8')
-      .replace("profile: 'landing'", "profile: 'app'")
-      .replace('docs: {\n    enabled: true,', 'docs: {\n    enabled: false,')
+    const cfg = readFileSync(cfgPath, 'utf8').replace('docs: {\n    enabled: true,', 'docs: {\n    enabled: false,')
     writeFileSync(cfgPath, cfg)
     rmSync(join(dir, 'docs'), { recursive: true, force: true })
 
