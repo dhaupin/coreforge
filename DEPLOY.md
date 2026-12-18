@@ -134,6 +134,33 @@ The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `
 - **A private package cannot cut.** A stamped site is `"private": true` on purpose; remove it before the first release. The gate refuses by name before anything ships, and a dry-run dispatch still runs - it publishes nothing.
 - **A qualified publisher ships its own job.** `pypi:native` (maturin wheels) needs `lib/publish/lane/jobs/pypi.native.adopter.yml` in the tree, and that job uploads its artifact under its own name: one workflow run cannot hold two artifacts under one name, and the second upload is a 409.
 - **Docker Hub is the one registry that needs a stored credential.** It has no OIDC trusted publishing, so declaring `docker` means setting `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (an access token with read/write on the repository) as repository secrets, plus a `Dockerfile` at the root - the gate refuses the declaration without it, and the lane fails closed by name when a secret is missing. The image is `<DOCKERHUB_USERNAME>/<package name>`, pushed as `<version>` and `latest`, and the job's proof compares the manifest digest the registry serves against the digest the push minted: a repointed tag fails the cut, not a user's `docker pull`. The digest rides `image-digest.txt` onto the release.
+### One tree, more than one package
+
+A tree that ships a server plus a dashboard has two packages and two versions, so a single tag cannot name both. `release.packages` declares them and the lane resolves the tag at run time:
+
+```js
+release: {
+  publishers: ['npm', 'docker'],
+  packages: [{ dir: '.' }, { dir: 'web/dashboard', docker: false }],
+}
+```
+
+- **One tag names one package.** `v0.8.6` is the root package; `vant-dashboard@0.1.0-alpha.1` is a nested one. The resolve step reads each declared `package.json`, matches the pushed tag, and refuses a tag that names none or two - by name, before anything builds. Nothing is copied into the lane, so the resolution cannot drift from the packages it reads.
+- **`docker: false` is how a package ships no image.** Declared otherwise, a package needs a `Dockerfile` in its own dir and the gate refuses the declaration without it. The image job runs only for the package the tag named, so a dashboard cut never touches Docker Hub.
+- **A prerelease publishes under `next`.** `0.1.0-alpha.1` sent to `latest` would serve an alpha to every plain `npm install`; the lane derives the dist-tag from the version and `verify-release` reads the same tag back.
+- **Every run step defaults to the resolved package dir**, so `npm ci`, `npm pack`, the proof, and the release notes all judge the package the tag named. `publish declare --check` still compares the lane byte for byte, so a hand edit is still refused.
+- **npm and docker read `packages`; pypi and crates do not yet.** Declaring both is refused by name rather than half-honoured - a tree with a wheel and a second package owns its own lane.
+
+### Running just the lane (a la carte)
+
+A tree that wants the release lane and nothing else - a product repo with its own web and docs, or a server that will never be a site - declares the same object in `release.config.json` and skips `site.config.js` entirely:
+
+```json
+{ "publishers": ["npm", "docker"], "packages": [{ "dir": "." }] }
+```
+
+`coreforge publish declare --publishes npm,docker .` creates that file and the lane in a repo that has a `package.json`; a freshly created declaration starts with `tagTrigger` armed, because a product repo's release is a tag. A tree with a `site.config.js` keeps its `release:` block authoritative and the JSON file is ignored - one tree, one declaration. The gates that need an identity (`nav`, `routes`, `brand-census`, ...) still need the site; the lane, `check-release-lane`, and `publish declare --check` do not.
+
 - **Every publisher proves its own bytes in its own job, and the release attaches what the jobs left behind** - the npm tarball, the sdist + wheel, the crate, the native wheels. A publisher that finds its version already served skips its publish (and its own proof, which would assert a publish that did not happen); the release still attaches the bytes this build made, and `verify` judges the registry and the release object.
 ### The cut, in order (the exact sequence)
 

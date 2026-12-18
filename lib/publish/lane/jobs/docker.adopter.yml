@@ -1,8 +1,8 @@
   publish:
     {{mode_name}}
     needs: publish
-    if: github.event_name == 'push' || inputs.mode != 'verify-only'
-    runs-on: ubuntu-latest
+    if: {{docker_if}}
+    runs-on: ubuntu-latest{{docker_defaults}}
     permissions:
       contents: read
     steps:

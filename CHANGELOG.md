@@ -8,6 +8,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.9.0] - 2026-12-16
 
+### Added: one tree, more than one package (one tag names one package)
+
+- **`release.packages: [{ dir, docker }]` lets a tree ship a server and a dashboard from one lane.** A single tag cannot name two versions, so the tag names the package instead: `vX.Y.Z` is the root package (every existing `v*` flow is untouched) and `<name>@<version>` is a nested one. A resolve step reads each declared `package.json`, matches the pushed tag, and refuses a tag that names none or two - by name, before anything builds. No name or version is copied into the generated lane, so the resolution cannot drift from the packages it reads.
+- **The image job runs only for a package that ships one.** `docker: false` opts a package out, the docker job is guarded on the resolved package, and the release job is `!cancelled() && !failure()` so a skipped image job does not skip the release (skipped is not failed). Every `run:` step in the publish and image jobs defaults to the resolved package dir; the verify leg `cd`s into it and judges the tag the resolve step produced; the release notes read `--root` the same dir.
+- **A prerelease publishes under `next`, and the ladder reads the tag it wrote.** `0.1.0-alpha.1` sent to `latest` serves an alpha to every plain `npm install`; the publish step derives the dist-tag from the version and `verify-release` compares `dist-tags[next]` for a prerelease instead of `dist-tags[latest]`.
+- **npm and docker read `packages`; pypi and crates refuse it by name** rather than half-honouring it - a tree with a wheel and a second package owns its own lane.
+- A tree with no `packages` renders the single-package lane it always had (no resolve step, no job defaults, `v*` only, the old `if:` strings), held by a test.
+
+### Added: a la carte - the lane without a site
+
+- **`release.config.json` is the same declaration for a tree that will never be a site**: `{ "publishers": ["npm","docker"], "packages": [{ "dir": "." }] }`. `coreforge publish declare --publishes npm,docker .` creates it and the lane in a repo that has a `package.json`, with `tagTrigger` armed on a fresh declaration (a product repo's release is a tag). A tree with a `site.config.js` keeps its `release:` block authoritative and the JSON file is ignored.
+- `publish declare` and `publish declare --check` no longer require a `site.config.js`: they read whichever surface the tree uses, and refuse a directory that has neither a site nor a package by name. `check-release-lane` reads a bare tree the same way.
+- Docs: `DEPLOY.md` carries both sections (multi-package, a la carte).
+
+
 _1.9.0 folds the staged, never-published 1.8.4 work, so the manifest fix ships with the connector._
 
 ### Added: a Docker Hub publisher, the one registry the shell allows a stored credential for
