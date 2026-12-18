@@ -373,6 +373,25 @@ test('the site config prose never becomes the site version token', () => {
     assert.doesNotMatch(out, /__SITE_VERSION__/, 'site.config.js carries the site-version token - prose in it named the shell version')
 })
 
+test('a docs page ships the site version token, never the shell\'s number', () => {
+  // The version pass only matches the shell's CURRENT version, so a docs page
+  // written at 1.8.0 shipped `version: 1.8.0` in every stamp cut after the shell
+  // moved on - a stamped site advertising a version it does not have, in a field
+  // the site owns. The frontmatter field is structural now.
+  const dir = path.join(ROOT, 'templates/site/docs')
+  const pages = fs.readdirSync(dir).filter((f) => f.endsWith('.md'))
+  assert.ok(pages.length > 0, 'the template ships docs pages')
+  for (const page of pages) {
+    const text = fs.readFileSync(path.join(dir, page), 'utf8')
+    const m = /^---\n[\s\S]*?\n---/.exec(text)
+    assert.ok(m, `${page} carries frontmatter`)
+    const version = m[0].match(/^version:(.*)$/m)
+    if (!version) continue
+    assert.match(version[1], /__SITE_VERSION__/, `${page} frontmatter version is the site's token, not a literal`)
+    assert.doesNotMatch(version[1], /\d+\.\d+/, `${page} frontmatter version carries no literal number`)
+  }
+})
+
 test('a dependency pin is not the site version (the 1.7.0 collision)', () => {
   // The shell pins prestruct at 1.7.0 and the shell IS 1.7.0, so the blind
   // version pass rewrote the pin to __SITE_VERSION__ and every stamp would
