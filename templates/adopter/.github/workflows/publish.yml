@@ -91,7 +91,6 @@ jobs:
 
       - name: npm floor for trusted publishing (11.5.1+)
         run: npm install -g npm@^11
-
       - id: gate
         name: the gate - tag == packaged version
         env:
@@ -148,11 +147,18 @@ jobs:
                  exit 1 ;;
             esac
           fi
+          # A prerelease (1.2.0-alpha.1) published without --tag lands on
+          # `latest`, so every plain `npm install` would serve an alpha. The
+          # dist-tag is derived from the version, never defaulted silently, and
+          # verify-release reads the same tag back.
+          DIST_TAG=latest
+          case "$LOCAL" in *-*) DIST_TAG=next ;; esac
           if [ "$REMOTE" = "$LOCAL" ]; then
             echo "$NAME@$LOCAL already on the registry -- skipping publish"
           else
-            npm publish --provenance
+            npm publish --provenance --tag "$DIST_TAG"
           fi
+          echo "npm: $NAME@$LOCAL -> dist-tag $DIST_TAG"
 
       # The tarball this job minted, captured once so the release job attaches
       # it with no registry poll (a five-minute poll can still miss a

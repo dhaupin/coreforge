@@ -6,7 +6,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, rmSync } = require('node:fs')
+const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
@@ -26,13 +26,32 @@ test('release-notes names the file it could not read', () => {
   }
 })
 
-test('publish declare names a directory that is not a site', () => {
+test('publish declare names a directory that is neither a site nor a package', () => {
+  // A la carte changed the answer, not the shape of it: a tree with no
+  // site.config.js but with a package.json can now declare the lane in
+  // release.config.json. A directory with neither is still refused, by name.
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-pub-'))
   try {
     const r = spawnSync(process.execPath, [join(ROOT, 'bin', 'coreforge.mjs'), 'publish', 'declare', '--publishes', 'npm', dir], { encoding: 'utf8' })
     assert.equal(r.status, 1)
-    assert.match(r.stderr, /no site\.config\.js at/)
+    assert.match(r.stderr, /no site\.config\.js and no package\.json at/)
     assert.doesNotMatch(r.stderr, /ENOENT/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('publish declare bootstraps release.config.json in a product repo', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-bare-'))
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'product', version: '1.0.0' }, null, 2))
+    const r = spawnSync(process.execPath, [join(ROOT, 'bin', 'coreforge.mjs'), 'publish', 'declare', '--publishes', 'npm', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    const cfg = JSON.parse(readFileSync(join(dir, 'release.config.json'), 'utf8'))
+    assert.deepEqual(cfg.publishers, ['npm'])
+    const lane = readFileSync(join(dir, '.github', 'workflows', 'publish.yml'), 'utf8')
+    assert.match(lane, /npx --no-install coreforge verify-release/)
+    assert.match(lane, /tags: \['v\*'\]/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

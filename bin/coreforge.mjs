@@ -100,8 +100,27 @@ if (cmd === 'publish') {
   const target = resolvePath(rest[dirIdx] || '.')
   // Every path below reads the config; a missing one used to surface as a bare
   // ENOENT out of readFileSync, naming neither the tree nor the fix.
-  if (!existsSync(join(target, 'site.config.js'))) {
-    console.error(`publish declare: FAIL (no site.config.js at ${join(target, 'site.config.js')} - not a stamped site)`)
+  // A stamped site keeps `release:` in site.config.js; a tree that wants ONLY
+  // the lane keeps the same object in release.config.json (a la carte). With
+  // neither, --publishes creates the release file - a product repo can ask for
+  // the lane and nothing else.
+  const hasSite = existsSync(join(target, 'site.config.js'))
+  const hasBare = existsSync(join(target, 'release.config.json'))
+  // The lane reads its version truth from a package.json, so the a la carte
+  // path needs one too: a directory with neither a site nor a package is not a
+  // tree the lane can render for, and it says so by name.
+  if (!hasSite && !existsSync(join(target, 'package.json'))) {
+    console.error(
+      `publish declare: FAIL (no site.config.js and no package.json at ${target}) - a site keeps release: in site.config.js, ` +
+        'a product repo declares release.config.json beside its package.json',
+    )
+    process.exit(1)
+  }
+  if (!hasSite && !hasBare && !rest.includes('--publishes')) {
+    console.error(
+      'publish declare: FAIL (no site.config.js and no release.config.json) - a site keeps release: in site.config.js, ' +
+        'a product repo in release.config.json; pass --publishes to create the release file',
+    )
     process.exit(1)
   }
   const flag = rest.indexOf('--publishes')
@@ -144,10 +163,15 @@ if (cmd === 'publish') {
   let publishers
   try {
     if (flag === -1) {
-      const cfg = readFileSync(join(target, 'site.config.js'), 'utf8')
-      const m = cfg.match(/publishers: \[([^\]]*)\]/)
-      if (!m) throw new Error('site.config.js declares no publishers; pass --publishes npm,pypi,crates')
-      publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
+      // Whichever surface this tree uses: a site's release block, or the a la
+      // carte release.config.json (JSON, so the publishers read as data).
+      const siteText = existsSync(join(target, 'site.config.js')) ? readFileSync(join(target, 'site.config.js'), 'utf8') : ''
+      const bareText = existsSync(join(target, 'release.config.json')) ? readFileSync(join(target, 'release.config.json'), 'utf8') : ''
+      const m = siteText.match(/publishers: \[([^\]]*)\]/)
+      const bare = bareText ? JSON.parse(bareText) : null
+      if (m) publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
+      else if (bare && Array.isArray(bare.publishers)) publishers = normalizePublishers(bare.publishers.join(','))
+      else throw new Error('no publishers declared (site.config.js release block or release.config.json); pass --publishes npm,pypi,crates')
     } else {
       publishers = normalizePublishers(rest[flag + 1])
     }
@@ -156,7 +180,7 @@ if (cmd === 'publish') {
     process.exit(1)
   }
   try {
-    const cfgText = readFileSync(join(target, 'site.config.js'), 'utf8')
+    const cfgText = existsSync(join(target, 'site.config.js')) ? readFileSync(join(target, 'site.config.js'), 'utf8') : ''
     const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
     // A real release lane fires on a tag and serializes per ref; a stamped site
     // ships neither. Both are opt-in, and a flag that names neither leaves the
@@ -164,7 +188,7 @@ if (cmd === 'publish') {
     const boolFlag = (on, off) => (rest.includes(on) ? true : rest.includes(off) ? false : null)
     const knobs = { tagTrigger: boolFlag('--tag-trigger', '--no-tag-trigger'), environments: boolFlag('--environments', '--no-environments') }
     if (!applyPublishers(target, publishers, false, null, pkg, knobs)) {
-      console.error('publish declare: FAIL (site.config.js has no release line to declare publishers in)')
+      console.error('publish declare: FAIL (no release line to declare publishers in - site.config.js `release: { ... }` or release.config.json)')
       process.exit(1)
     }
   } catch (e) {
