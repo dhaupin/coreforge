@@ -29,10 +29,11 @@ import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
-import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, fill } from '../lib/scaffold.mjs'
+import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
+import { ownership } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
@@ -640,6 +641,27 @@ function create(root) {
     created.push(rel)
   }
 
+  // The template ships `private: true` because a website is not an npm library,
+  // and the lane refuses a private package at the cut (npm's EPRIVATE). A stamp
+  // that asked for publishers asked to publish, so it gets a cut-ready manifest;
+  // the default stamp keeps the flag (every stamp carries the lane) and is told
+  // where the release runbook removes it, instead of discovering it at the cut.
+  if (created.includes('package.json')) {
+    const rootPkg = join(root, 'package.json')
+    const pkg = JSON.parse(readFileSync(rootPkg, 'utf8'))
+    const publishes = (Array.isArray(site.publishers) ? site.publishers : []).some(
+      (p) => String(p).split(':')[0] === 'npm',
+    )
+    if (publishes && pkg.private === true) {
+      pkg.private = false
+      writeFileSync(rootPkg, JSON.stringify(pkg, null, 2) + '\n')
+    } else if (!publishes && pkg.private === true && existsSync(join(root, '.github', 'workflows', 'publish.yml'))) {
+      console.log(
+        'create: package.json is "private": true - the stamped lane refuses a private package at the cut (EPRIVATE); remove it before your first release (DEPLOY.md)',
+      )
+    }
+  }
+
   // A tree that already exists can be commonjs at the root (its own tool half
   // is CJS - eyestruct's shape). `create` never clobbers that package.json, so
   // the identity file has to match the tree it lands in or nothing can load it
@@ -719,14 +741,6 @@ function create(root) {
     return 1
   }
 
-  // The receipt is the update base. A partial create (existing files skipped)
-  // has no single base, so it does not write one; `update --adopt` can.
-  if (skipped.length === 0) {
-    writeStamp(root, { coreforge: pkg.version, files: stampFiles })
-  } else {
-    console.log('create: existing files were skipped, so no stamp receipt was written - run `coreforge update --adopt` to baseline')
-  }
-
   // Generate the derived surfaces now, so a fresh stamp is doctor-clean rather
   // than failing on the stale-derived check. `sync` is idempotent and derives
   // only from site.config.js, so this is safe even when create skipped files.
@@ -734,6 +748,24 @@ function create(root) {
   if (synced !== 0) {
     console.error('create: FAIL (sync of the derived surfaces failed - see above)')
     return 1
+  }
+
+  // The receipt is the update base. A partial create (existing files skipped)
+  // has no single base, so it does not write one; `update --adopt` can.
+  if (skipped.length === 0) {
+    // The template walk records what it wrote, but sync and `publish declare`
+    // rewrite their own surfaces after it - so those rows name the bytes on
+    // disk, the same value `update` records. Recording the pre-sync render made
+    // the first update rewrite the receipt of a tree it called "up to date".
+    for (const rel of Object.keys(stampFiles)) {
+      if (ownership(rel) !== 'generated') continue
+      const p = join(root, rel)
+      if (existsSync(p)) stampFiles[rel] = hashFor(rel, readFileSync(p))
+      else delete stampFiles[rel]
+    }
+    writeStamp(root, { coreforge: pkg.version, files: stampFiles })
+  } else {
+    console.log('create: existing files were skipped, so no stamp receipt was written - run `coreforge update --adopt` to baseline')
   }
   console.log('create: next - npm install, then `coreforge doctor`; later, `coreforge update --check`')
   return 0

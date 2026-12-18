@@ -90,3 +90,35 @@ test('update on a deploy-path stamp keeps the prefix in its links', () => {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }
 })
+
+// The receipt is the update base: the rows tell `update` which files the shell
+// wrote. Generated surfaces (docs/why.md, docs/assets/*.css, the publish lane)
+// are written by sync/declare after the template walk, so their rows were
+// recorded pre-sync and then dropped by the first update - a tree the verb had
+// just called "up to date" came back with a rewritten receipt. A docs-only
+// stamp is the shape where most of the tree is generated, so it is the one that
+// showed it.
+test('the first update leaves the stamp receipt alone', () => {
+  const dir = join(mkdtempSync(join(tmpdir(), 'coreforge-update-')), 'site')
+  const res = spawnSync(
+    process.execPath,
+    [CLI, 'create', '--dir', dir, '--name', 'qasite', '--url', 'https://qasite.example.com', '--repo', 'qasite/qasite',
+      '--author', 'QA Bot', '--npm', 'qasite', '--tagline', 'A QA site',
+      '--description', 'A QA site stamped from the shell template to prove the whole ladder runs end to end.',
+      '--docsHost', 'https://docs.qasite.example.com', '--docsUrl', 'https://docs.qasite.example.com',
+      '--docsBaseurl', '', '--docs-only', '--publishes', 'npm'],
+    { encoding: 'utf8' },
+  )
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const receipt = join(dir, '.coreforge/stamp.json')
+    const before = readFileSync(receipt, 'utf8')
+    assert.match(before, /docs\/why\.md/, 'create no longer records a generated surface')
+    assert.match(before, /\.github\/workflows\/publish\.yml/, 'create no longer records the rendered lane')
+    const run = update(dir)
+    assert.equal(run.status, 0, run.stdout + run.stderr)
+    assert.equal(readFileSync(receipt, 'utf8'), before, 'update rewrote the receipt of an up-to-date tree')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})

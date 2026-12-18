@@ -24,6 +24,30 @@ function stamp(args, plant) {
   return { dir, res }
 }
 
+// The template ships `private: true` (a website is not an npm library) and the
+// lane refuses a private package at the cut (EPRIVATE), so a stamp that declares
+// an npm lane could not reach its first release without a hand-edit DEPLOY.md
+// describes. The stamp answers it: declaring npm is asking to publish.
+test('create --publishes npm stamps a package that can publish', () => {
+  const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', 'npm'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).private, false)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('create with no lane keeps the template private flag', () => {
+  const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).private, true)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
 test('create --publishes refuses a registry whose artifact the stamp does not write, and writes nothing', () => {
   const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', 'pypi,crates'])
   try {
