@@ -163,3 +163,40 @@ test('check-theme-boot refuses a drifted boot file', () => {
   fs.writeFileSync(path.join(dir, 'web/index.html'), read('web/index.html') + '\n<meta name="theme-color" content="#000" />\n')
   assert.match(run().out, /carries a static theme-color meta/)
 })
+
+test('the manifest paints the paper the boot paints first, not the pack\'s dark half', async () => {
+  const { prePaintPaper } = await paper()
+  const { readThemePack } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
+  const css = readThemePack(REPO, 'default')
+  const site = (mode) => ({ theme: { pack: 'default', defaultMode: mode, defaultScheme: 'petrol' } })
+  assert.equal(prePaintPaper(site('light'), css), '#edf3f2')
+  assert.equal(prePaintPaper(site('dark'), css), '#0a1113')
+  // A site that names no mode boots light, so its manifest has to say light too.
+  assert.equal(prePaintPaper({ theme: { pack: 'default' } }, css), '#edf3f2')
+  // The dogfood is light-default: its manifest is the light paper.
+  const manifest = JSON.parse(read('web/public/site.webmanifest'))
+  assert.equal(manifest.theme_color, '#edf3f2')
+  assert.equal(manifest.background_color, '#edf3f2')
+})
+
+test('check-theme-boot refuses a manifest painted with the wrong half of the pack', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cf-manifest-'))
+  dirs.push(dir)
+  for (const rel of ['site.config.js', 'web/index.html', 'web/src/theme-paper.js', 'web/public/theme-boot.js', 'web/public/site.webmanifest']) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+    fs.copyFileSync(path.join(REPO, rel), path.join(dir, rel))
+  }
+  fs.mkdirSync(path.join(dir, 'packs/public'), { recursive: true })
+  fs.cpSync(path.join(REPO, 'packs/public/ledger'), path.join(dir, 'packs/public/ledger'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'site.config.js'),
+    read('site.config.js').replace(/pack: 'default'/, "pack: 'ledger'"))
+  const run = () => {
+    try { return { code: 0, out: execFileSync(process.execPath, [path.join(REPO, 'lib/gates/check-theme-boot.mjs'), '--root', dir], { encoding: 'utf8' }) } }
+    catch (e) { return { code: e.status ?? 1, out: (e.stdout || '') + (e.stderr || '') } }
+  }
+  // The dogfood manifest carries the default pack's paper; under the ledger pack
+  // it is the wrong colour for the scheme, and the gate has to say so.
+  const refused = run()
+  assert.equal(refused.code, 1)
+  assert.match(refused.out, /web\/public\/site\.webmanifest:\d+ theme_color is #edf3f2, but the boot paints #f8f5ef first/)
+})

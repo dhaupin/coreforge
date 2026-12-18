@@ -8,6 +8,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.8.4] - 2026-12-16
 
+### Fixed: every light-default site shipped a near-black manifest, the dogfood included
+
+- **`sync` derived `web/public/site.webmanifest`'s colour from the pack's DARK half whatever `theme.defaultMode` said** - `paperMap(...)[first].dark`, hardcoded. A light-default site therefore got `#0a1113` in the manifest and `#edf3f2` on first paint: near-black browser chrome and a dark PWA splash over a pale page. That is the 1.7.1 fix overshooting in the other direction (it removed a pale status bar from every dark site by always taking the dark paper), and the dogfood's own manifest carried it - the shell is `defaultMode: 'light'`, which is why nothing noticed.
+- Found by bumping **railyard** from coreforge 1.5.0 to 1.8.3: its committed manifest said the light paper, `sync` wanted to paint it dark, and `doctor` reported it as a stale derived surface rather than a wrong one.
+- `prePaintPaper(site, css)` in `lib/theme-paper.mjs` is now the one derivation of "the paper the boot paints before storage is consulted" - the site's default scheme AND mode - and `sync`'s manifest target delegates to it.
+- `check-theme-boot` gained the leg that would have caught it: it reads the manifest and refuses a `background_color`/`theme_color` that is not the first-paint paper, naming `web/public/site.webmanifest:<line>`. A pack swap or a `defaultMode` change now fails at cause instead of shipping the wrong splash.
+- Consumer action: `coreforge sync` after bumping (the manifest is a derived surface). Light-default adopters get their manifest corrected; dark-default ones are byte-identical.
+
+
 ### Fixed: create declared a registry whose artifact it never wrote (and crashed on a qualified one)
 
 - **`create --publishes pypi` (or `crates`) stamped a tree that refused its own `release-lane` gate on the first check**: the declaration named a publisher whose job reads `pyproject.toml` / `Cargo.toml` at cut time, and the template writes neither. The tree said `create: PASS` and then `doctor: FAIL`, with the failure only visible to whoever ran doctor.
