@@ -21,7 +21,7 @@
 // site half travels by `create` (templates/site + templates/adopter). The
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
-import { applyPublishers, normalizePublishers } from '../lib/publish/render.cjs'
+import { applyPublishers, normalizePublishers, missingManifests, missingManifestError } from '../lib/publish/render.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
@@ -180,6 +180,11 @@ if (cmd === 'publish') {
     console.error(`publish declare: FAIL (${e.message})`)
     process.exit(1)
   }
+  const missing = missingManifests(target, publishers)
+  if (missing.length) {
+    console.error(`publish declare: FAIL (${missingManifestError(missing)})`)
+    process.exit(1)
+  }
   try {
     const cfgText = existsSync(join(target, 'site.config.js')) ? readFileSync(join(target, 'site.config.js'), 'utf8') : ''
     const pkg = (cfgText.match(/cratesPackage:\s*'([^']+)'/) || [])[1] || null
@@ -273,6 +278,13 @@ function checkTree(root, opts = {}) {
   const all = !!opts.all
   const has = (rel) => existsSync(join(root, rel))
   const siteCfg = join(root, 'site.config.js')
+  // A product repo that took the a la carte lane has no site.config.js and never
+  // will: asking it for the site's identity gates was four failures about a file
+  // it is not supposed to have, and a repo that cannot run `coreforge check` at
+  // all cannot put the lane gate in CI. A tree that WAS stamped keeps the
+  // question - its receipt is the evidence that it should have an identity, so a
+  // vanished site.config.js still reds.
+  const needsSite = existsSync(siteCfg) || has('.coreforge/stamp.json')
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   const web = has('web/src') && !docsOnly
   const dist = has('web/dist')
@@ -290,17 +302,17 @@ function checkTree(root, opts = {}) {
     ['gates/check-icons.cjs', 'icons', 1, () => web],
     ['gates/check-head.cjs', 'head', 1, () => dist],
     ['gates/check-shipped.cjs', 'shipped', 1, () => dist],
-    ['gates/check-performance.cjs', 'performance', 1, () => true],
+    ['gates/check-performance.cjs', 'performance', 1, () => needsSite],
     // shell-only: the prose-flow law is the shell's own writing discipline, and
     // an adopter's markdown is the adopter's (`coreforge prose` is their verb).
     ['gates/check-prose.cjs', 'prose', 1, () => has('MANIFEST.md')],
     ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
     // the nav feeds every page: an internal link with no route is a site-wide
     // 404, and route:check never looked at the links the site writes.
-    ['gates/check-nav.cjs', 'nav', 2, () => true],
+    ['gates/check-nav.cjs', 'nav', 2, () => needsSite],
     // the description window the shipped gate enforces, read at config time so
     // the failure names site.config.js instead of a baked HTML file.
-    ['gates/check-meta.cjs', 'meta', 2, () => true],
+    ['gates/check-meta.cjs', 'meta', 2, () => needsSite],
     ['gates/check-docs-theme.mjs', 'docs theme', 2, () => docs && !docsOnly],
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
@@ -331,12 +343,12 @@ function checkTree(root, opts = {}) {
     ['gates/check-mount.cjs', 'mount', 2, () => web],
     ['gates/check-ownership.mjs', 'ownership', 3, () => true],
     ['gates/check-pack.mjs', 'pack', 3, () => has('packs')],
-    ['gates/check-profile.cjs', 'profile', 2, () => true],
+    ['gates/check-profile.cjs', 'profile', 2, () => needsSite],
     ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
-    ['gates/check-brand-census.mjs', 'brand census', 3, () => !docsOnly],
+    ['gates/check-brand-census.mjs', 'brand census', 3, () => needsSite && !docsOnly],
   ]
 
   const active = legs.filter(([, , tier, when]) => {
@@ -344,6 +356,7 @@ function checkTree(root, opts = {}) {
     return when()
   })
   const skipped = legs.length - active.length
+  if (!needsSite) console.log('coreforge check: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)')
   let failed = 0
   for (const [rel, name] of active) {
     const r = spawnSync(process.execPath, [gate(rel), '--root', root], { stdio: 'inherit' })
@@ -578,6 +591,10 @@ function create(root) {
     } catch (e) {
       choiceErrors.push(e.message)
     }
+  } else if (rest.includes('--publishes')) {
+    // `--publishes ''` is a flag that names nothing: stamping a private tree with
+    // no lane is not what the caller asked for, it is what a typo looks like.
+    choiceErrors.push('no publishers - pass at least one (npm, pypi, crates, docker), or drop --publishes to stamp without a lane')
   }
   // A publisher's job reads a file at cut time (pypi -> pyproject.toml, crates
   // -> Cargo.toml), and a qualified publisher ships its own job fragment. The
@@ -586,12 +603,17 @@ function create(root) {
   // stack halfway through the stamp, with 97 files already written. Refuse
   // before a file is written, naming the file that has to exist first.
   if (publishers) {
-    for (const [pubId, file] of [['pypi', 'pyproject.toml'], ['crates', 'Cargo.toml']]) {
-      if (publishers.some((entry) => String(entry).split(':')[0] === pubId) && !existsSync(join(root, file)) && !existsSync(join(TEMPLATE, file))) {
-        choiceErrors.push(
-          `${pubId} is declared, but nothing in this stamp writes a ${file} - the ${pubId} job reads it at cut time, so the tree would fail its own release-lane gate. Write the ${file} first, then run \`coreforge publish declare\` to render the lane from site.config.js`,
-        )
-      }
+    // The list of manifests lives with the renderer, which is what refuses a
+    // declaration at write time too: a hand-kept copy here went stale the day
+    // docker was added, and `--publishes docker` stamped a tree its own
+    // release-lane gate refused (no Dockerfile, and nothing in the stamp writes
+    // one).
+    const shipsInStamp = (manifest) => existsSync(join(TEMPLATE, manifest)) || existsSync(join(ADOPTER, manifest))
+    for (const { publisher, manifest } of missingManifests(root, publishers)) {
+      if (shipsInStamp(manifest)) continue
+      choiceErrors.push(
+        `${publisher} is declared, but nothing in this stamp writes a ${manifest} - the ${publisher} job reads it at cut time, so the tree would fail its own release-lane gate. Write the ${manifest} first, then run \`coreforge publish declare\` to render the lane from site.config.js`,
+      )
     }
     for (const entry of publishers) {
       const [pubId, pubDist] = String(entry).split(':')

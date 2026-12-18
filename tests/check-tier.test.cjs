@@ -55,3 +55,37 @@ test('the tiers run the gates: a planted route drift fails the check', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// A product repo that took the a la carte lane has no site.config.js and never
+// will. `coreforge check` used to fail four site gates about that missing file,
+// so the one tree that declares a lane could not run the gate that judges it.
+test('a la carte tree runs the lane gate and skips the site gates', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-bare-'));
+  try {
+    writeFileSync(join(dir, 'package.json'), '{"name":"bare","version":"1.0.0","private":false}\n');
+    const declare = run([CLI, 'publish', 'declare', '--publishes', 'npm', dir]);
+    assert.equal(declare.status, 0, declare.stdout + declare.stderr);
+    const res = run([CLI, 'check', dir]);
+    const out = res.stdout + res.stderr;
+    assert.equal(res.status, 0, out);
+    assert.match(out, /RELEASE LANE: PASS/, out);
+    assert.match(out, /no site\.config\.js - the site gates are skipped/, out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ...but a tree that WAS stamped keeps the question: its receipt is the evidence
+// that it should have an identity, so a vanished site.config.js still reds.
+test('a stamped tree that lost its site.config.js still fails the site gates', () => {
+  const dir = stamp();
+  try {
+    rmSync(join(dir, 'site.config.js'));
+    const res = run([CLI, 'check', dir]);
+    const out = res.stdout + res.stderr;
+    assert.notEqual(res.status, 0, out);
+    assert.match(out, /not a stamped site/, out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

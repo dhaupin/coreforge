@@ -250,3 +250,27 @@ test('a docker lane reading the declared credential passes', () => {
   assert.equal(res.status, 0, res.stderr)
   assert.match(res.stdout, /PASS/)
 })
+
+// The a la carte declaration is release.config.json. The gate read only
+// site.config.js, so in exactly the trees that file exists for (a product repo
+// with no site) the manifest rule never ran: `publish declare --publishes
+// npm,docker` produced a lane that passed its own gate and then died at the cut,
+// after npm had already shipped.
+test('the gate judges a release.config.json declaration, not only a site', () => {
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-lane-bare-'))
+  try {
+    writeFileSync(join(root, 'package.json'), '{"name":"bare","version":"1.0.0","private":false}\n')
+    writeFileSync(join(root, 'release.config.json'), JSON.stringify({ publishers: ['npm', 'docker'], tagTrigger: true }, null, 2))
+    mkdirSync(join(root, '.github', 'workflows'), { recursive: true })
+    writeFileSync(join(root, '.github', 'workflows', 'publish.yml'), '')
+    const res = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    const out = res.stdout + res.stderr
+    assert.match(out, /release\.config\.json: release declares the "docker" publisher but the tree has no Dockerfile/, out)
+    // ...and the same tree passes once the manifest is there.
+    writeFileSync(join(root, 'Dockerfile'), 'FROM nginx\n')
+    const after = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.doesNotMatch(after.stdout + after.stderr, /no Dockerfile/, after.stdout + after.stderr)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

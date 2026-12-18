@@ -193,3 +193,43 @@ test('create names the npm expansion instead of widening the set in silence', ()
     rmSync(join(plain.dir, '..'), { recursive: true, force: true })
   }
 })
+
+// docker was added to the connectors after this pre-write check was written, and
+// the list of manifests was hand-kept here - so `--publishes docker` stamped a
+// tree whose own release-lane gate refused it (no Dockerfile, and nothing in the
+// stamp writes one). The list lives with the renderer now.
+test('create --publishes docker refuses without a Dockerfile, and writes nothing', () => {
+  const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', 'npm,docker'])
+  try {
+    assert.equal(res.status, 1, res.stdout + res.stderr)
+    assert.match(res.stderr, /docker is declared, but nothing in this stamp writes a Dockerfile/)
+    assert.equal(existsSync(dir), false, 'a refused create leaves nothing behind')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('create --publishes docker stamps when the tree brings its own Dockerfile', () => {
+  const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', 'npm,docker'], (d) =>
+    writeFileSync(join(d, 'Dockerfile'), 'FROM nginx\n'),
+  )
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    assert.match(readFileSync(join(dir, 'site.config.js'), 'utf8'), /publishers: \['npm', 'docker'\]/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+// An empty set is a typo, not a request. `--publishes ''` used to widen to npm
+// silently and hand back a lane the caller never asked for.
+test('create --publishes with nothing in it is refused, not widened to npm', () => {
+  const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', ''])
+  try {
+    assert.equal(res.status, 1, res.stdout + res.stderr)
+    assert.match(res.stderr, /no publishers - pass at least one/)
+    assert.equal(existsSync(dir), false, 'a refused create leaves nothing behind')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
