@@ -22,13 +22,21 @@
           V=$(node -p "require('./package.json').version")
           REPO=$(node -p "require('./package.json').name.replace(/^@[^/]+\//,'')")
           echo "version=$V" >> "$GITHUB_OUTPUT"
+          # `latest` is the tag a plain `docker pull` resolves, so a prerelease
+          # must never move it: 1.2.0-alpha.1 ships as its own tag only. Same
+          # rule as the npm dist-tag, derived from the version - never a knob.
+          case "$V" in *-*) echo "latest=false" >> "$GITHUB_OUTPUT" ;; *) echo "latest=true" >> "$GITHUB_OUTPUT" ;; esac
           # A dry-run publishes nothing, so it builds under a local name: the
           # point of the run is the build, and a build that needs the registry
           # account proves less than one that does not.
           echo "image=${DOCKERHUB_USERNAME:-dry-run}/$REPO" >> "$GITHUB_OUTPUT"
 
       - name: build the image (the dry-run stops here)
-        run: docker build -t '${{ steps.probe.outputs.image }}:${{ steps.probe.outputs.version }}' -t '${{ steps.probe.outputs.image }}:latest' .
+        run: |
+          set -e
+          TAGS="-t '${{ steps.probe.outputs.image }}:${{ steps.probe.outputs.version }}'"
+          if [ '${{ steps.probe.outputs.latest }}' = 'true' ]; then TAGS="$TAGS -t '${{ steps.probe.outputs.image }}:latest'"; fi
+          eval docker build $TAGS .
 
       # Docker Hub is the one registry here with no OIDC trusted publishing:
       # the push authenticates with the stored credential the connector
@@ -51,7 +59,11 @@
           IMAGE='${{ steps.probe.outputs.image }}'
           V='${{ steps.probe.outputs.version }}'
           docker push "$IMAGE:$V"
-          docker push "$IMAGE:latest"
+          if [ '${{ steps.probe.outputs.latest }}' = 'true' ]; then
+            docker push "$IMAGE:latest"
+          else
+            echo "docker: $V is a prerelease - not moving $IMAGE:latest"
+          fi
           # The digest the registry serves for the version tag, read back from
           # the push itself. It is what the proof below compares and what the
           # release attaches, so a tag repointed after the cut cannot pass as

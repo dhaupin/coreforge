@@ -16,6 +16,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - **npm and docker read `packages`; pypi and crates refuse it by name** rather than half-honouring it - a tree with a wheel and a second package owns its own lane.
 - A tree with no `packages` renders the single-package lane it always had (no resolve step, no job defaults, `v*` only, the old `if:` strings), held by a test.
 
+### Fixed: a prerelease could take over every channel at once
+
+- **The Docker job built and pushed `:latest` unconditionally, so tagging `v1.2.0-alpha.1` repointed the image every `docker pull` resolves to.** It now derives `latest` from the version (a prerelease ships as its own tag only) and says so in the log. This is the same bug the npm lane had, one registry over - found by asking what a version means to each channel rather than by a cut going wrong.
+- **`gh release create` marked a prerelease as a normal release**, which makes GitHub serve it as the repository's "Latest release". The release step now passes `--prerelease` for a hyphenated version, and `verify-release` asserts the flag matches the version, so a cut that lands in the wrong channel reds the ladder.
+- Documented as one rule in `DEPLOY.md` ("Channels: what a version means"): the version's shape decides the npm dist-tag, the docker tags, and the release flag, with no knob - `1.2.0` -> `latest` everywhere, `1.2.0-alpha.1` -> `next` + its own image tag + a prerelease.
+- Tests: `tests/publish-channels.test.cjs` executes the derivations (the docker probe against four versions, the push step against a `docker` stub that records its argv, the release-flag case, the npm dist-tag) and pins `distTagFor`.
+
 ### Added: a la carte - the lane without a site
 
 - **`release.config.json` is the same declaration for a tree that will never be a site**: `{ "publishers": ["npm","docker"], "packages": [{ "dir": "." }] }`. `coreforge publish declare --publishes npm,docker .` creates it and the lane in a repo that has a `package.json`, with `tagTrigger` armed on a fresh declaration (a product repo's release is a tag). A tree with a `site.config.js` keeps its `release:` block authoritative and the JSON file is ignored.

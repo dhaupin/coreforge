@@ -134,6 +134,19 @@ The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `
 - **A private package cannot cut.** A stamped site is `"private": true` on purpose; remove it before the first release. The gate refuses by name before anything ships, and a dry-run dispatch still runs - it publishes nothing.
 - **A qualified publisher ships its own job.** `pypi:native` (maturin wheels) needs `lib/publish/lane/jobs/pypi.native.adopter.yml` in the tree, and that job uploads its artifact under its own name: one workflow run cannot hold two artifacts under one name, and the second upload is a 409.
 - **Docker Hub is the one registry that needs a stored credential.** It has no OIDC trusted publishing, so declaring `docker` means setting `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (an access token with read/write on the repository) as repository secrets, plus a `Dockerfile` at the root - the gate refuses the declaration without it, and the lane fails closed by name when a secret is missing. The image is `<DOCKERHUB_USERNAME>/<package name>`, pushed as `<version>` and `latest`, and the job's proof compares the manifest digest the registry serves against the digest the push minted: a repointed tag fails the cut, not a user's `docker pull`. The digest rides `image-digest.txt` onto the release.
+### Channels: what a version means
+
+There is no channel knob. A version's own shape decides, in all four places at once, and every one of them derives it the same way:
+
+| version | npm dist-tag | docker tag | GH release | `npm i` / `docker pull` |
+|---|---|---|---|---|
+| `1.2.0` | `latest` | `1.2.0` + `latest` | normal | serves 1.2.0 |
+| `1.2.0-alpha.1` | `next` | `1.2.0-alpha.1` only | `--prerelease` | still serves the last release |
+
+A prerelease that landed on `latest` would be served to every plain install, and a prerelease that moved the image's `latest` would do the same to every `docker pull`; a prerelease published as a normal GH release becomes the repository's "Latest". `verify-release` checks the npm side (it reads the dist-tag it wrote) and the GH side (the release's `prerelease` flag must match the version), so a cut that lands in the wrong channel reds the ladder instead of drifting.
+
+To ship a prerelease to users: `npm i <pkg>@next`, or `docker pull <account>/<pkg>:<version>`. To promote it, cut the release version - that is the whole promotion step, and it needs no retagging.
+
 ### One tree, more than one package
 
 A tree that ships a server plus a dashboard has two packages and two versions, so a single tag cannot name both. `release.packages` declares them and the lane resolves the tag at run time:
