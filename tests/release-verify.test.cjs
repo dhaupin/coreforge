@@ -453,3 +453,68 @@ test('a flag is never a value, and a bin that cannot answer --version says so', 
   assert.match(skippedOut, /SKIP installed bin fake-cli --version \(--no-bin-probe/, skippedOut)
   fs.rmSync(work, { recursive: true, force: true })
 })
+test('the docker ladder compares the digest the registry serves to the one the cut pushed', async () => {
+  // Docker Hub has no OIDC and no tarball: the identity of an image is its
+  // manifest digest, and a tag is a mutable pointer. The ladder reads the
+  // digest the registry serves now (token, then manifest header) and refuses a
+  // value that is not the one the push minted - a repointed tag is a cut that
+  // shipped something else.
+  const http = require('node:http')
+  const DIGEST = `sha256:${'a'.repeat(64)}`
+  const server = http.createServer((req, res) => {
+    if (req.url.startsWith('/token')) {
+      res.statusCode = 200
+      res.setHeader('content-type', 'application/json')
+      return res.end(JSON.stringify({ token: 'test-token' }))
+    }
+    if (req.url === '/v2/owner/img/manifests/1.2.3') {
+      if (req.headers.authorization !== 'Bearer test-token') {
+        res.statusCode = 401
+        return res.end('no')
+      }
+      res.statusCode = 200
+      res.setHeader('docker-content-digest', DIGEST)
+      res.setHeader('content-type', 'application/vnd.oci.image.index.v1+json')
+      return res.end('{}')
+    }
+    res.statusCode = 404
+    res.end('no')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  // spawn, not spawnSync: the server answering the child lives in THIS process,
+  // and a synchronous wait would block the event loop that has to serve it.
+  const run = (args) =>
+    new Promise((resolve) => {
+      const child = require('node:child_process').spawn(process.execPath, [script, ...args], {
+        cwd: root,
+        env: {
+          ...process.env,
+          VERIFY_RELEASE_DOCKER: base,
+          VERIFY_RELEASE_DOCKER_AUTH: base,
+          VERIFY_RELEASE_ATTEMPTS: '1',
+          VERIFY_RELEASE_DELAY_MS: '0',
+        },
+      })
+      let stdout = ''
+      let stderr = ''
+      child.stdout.on('data', (d) => { stdout += d })
+      child.stderr.on('data', (d) => { stderr += d })
+      child.on('close', (status) => resolve({ status, stdout, stderr }))
+    })
+  try {
+    const ok = await run(['--docker', 'owner/img', '--version', '1.2.3', '--digest', DIGEST])
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr)
+    assert.match(ok.stdout, new RegExp(`is served as ${DIGEST} \\(the digest this cut pushed\\)`))
+
+    const repointed = await run(['--docker', 'owner/img', '--version', '1.2.3', '--digest', `sha256:${'b'.repeat(64)}`])
+    assert.equal(repointed.status, 1, repointed.stdout)
+    assert.match(repointed.stderr, /the tag was repointed, or the push did not land/)
+
+    const unserved = await run(['--docker', 'owner/img', '--version', '9.9.9', '--digest', DIGEST])
+    assert.notEqual(unserved.status, 0, unserved.stdout)
+    assert.match(unserved.stderr, /the tag is not served/)
+  } finally {
+    server.close()
+  }
+})

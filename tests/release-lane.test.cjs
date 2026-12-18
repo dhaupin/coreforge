@@ -228,3 +228,25 @@ test('a hand-written lane names the cause: no publishers declared', () => {
   assert.equal(res.status, 1, res.stdout)
   assert.match(res.stderr, /verify job has no GH-release ladder \(--gh\) - and site\.config\.js declares no publishers/)
 })
+test('a lane that reads a secret no connector declares is refused by name', () => {
+  // The shell publishes with OIDC. Docker Hub is the one exception and it
+  // declares DOCKERHUB_USERNAME/DOCKERHUB_TOKEN by name; anything else is a
+  // credential nobody rotates.
+  const body = lane().replace(
+    '      - run: |\n          npm publish --provenance',
+    "      - env: { NPM_TOKEN: '${{ secrets.MY_NPM_TOKEN }}' }\n        run: |\n          npm publish --provenance",
+  )
+  const res = runGate(both(body))
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /reads secrets\.MY_NPM_TOKEN, which no connector declares/)
+})
+
+test('a docker lane reading the declared credential passes', () => {
+  const body = lane().replace(
+    '      - run: |\n          npm publish --provenance',
+    "      - env: { T: '${{ secrets.DOCKERHUB_TOKEN }}' }\n        run: |\n          npm publish --provenance",
+  )
+  const res = runGate(both(body))
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /PASS/)
+})
