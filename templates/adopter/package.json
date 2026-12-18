@@ -1,5 +1,5 @@
 {
-  "name": "__NAME__",
+  "name": "__PACKAGE_NAME__",
   "private": true,
   "version": "__SITE_VERSION__",
   "type": "module",
