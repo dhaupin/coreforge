@@ -241,6 +241,37 @@ test('a package dir is declared once', () => {
   }
 })
 
+// The dir becomes the job's `working-directory`, which GitHub resolves against
+// the checkout. A path that escapes it either fails at the cut or publishes
+// something that is not in the repo, so the config reader refuses it - and it
+// used to accept `../outside` whenever a package.json happened to live there.
+test('a package dir that escapes the tree is refused, not rendered', () => {
+  const dir = tree()
+  try {
+    for (const escape of ['../outside', '../../etc', '/tmp/outside', 'web/../../outside']) {
+      assert.throws(
+        () => renderPublishLane({ flavor: 'adopter', publishers: ['npm'], packages: [{ dir: '.' }, { dir: escape }], root: dir }),
+        /escapes the tree/,
+        `${escape} was accepted`,
+      )
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a dir that normalizes back inside the tree is accepted and rendered clean', () => {
+  const dir = tree()
+  try {
+    const lane = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'], packages: [{ dir: '.' }, { dir: 'web/../web/dashboard', docker: false }], root: dir }))
+    const resolve = lane.jobs.publish.steps.find((s) => s.id === 'resolve')
+    assert.equal(resolve.env.PACKAGES, '. web/dashboard')
+    assert.doesNotMatch(resolve.run, /web\/\.\./)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // --- a la carte: the same declaration without a site ------------------------
 const { laneFor } = require('../lib/publish/render.cjs')
 

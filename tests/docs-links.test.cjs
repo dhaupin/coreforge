@@ -20,10 +20,10 @@ const path = require('node:path')
 
 const GATE = path.join(__dirname, '..', 'lib', 'gates', 'check-docs-links.cjs')
 
-function fixture(body) {
+function fixture(body, baseurl = '/demo') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-links-'))
   fs.mkdirSync(path.join(root, 'docs'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'docs', '_config.yml'), 'baseurl: /demo\n')
+  fs.writeFileSync(path.join(root, 'docs', '_config.yml'), `baseurl: ${baseurl}\n`)
   fs.writeFileSync(path.join(root, 'docs', 'index.md'),
     '---\npermalink: /\nlayout: default\ntitle: "Home"\n---\n\n# Home\n\n' + body + '\n')
   fs.writeFileSync(path.join(root, 'docs', 'guide.md'),
@@ -80,4 +80,30 @@ test('a link that omits the site prefix is refused by name', () => {
   const r = run(fixture('See [guide](/guide).'))
   assert.equal(r.code, 1, r.out)
   assert.match(r.out, /missing site prefix - use \/demo\/guide/)
+})
+
+// The baseurl is a YAML scalar and sync quotes it, so the gate has to read the
+// VALUE, not the token. Reading the token made a root-mounted stamped site
+// refuse every one of its own links ("use \"\"/why/") on its first `doctor`,
+// and made a quoted deploy path disable the missing-prefix check silently.
+test('a quoted empty baseurl is a root mount, not the string ""', () => {
+  const r = run(fixture('See [guide](/guide).', '""'))
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /DOCS LINKS: PASS/)
+})
+
+test('baseurl / is a root mount too', () => {
+  const r = run(fixture('See [guide](/guide).', '/'))
+  assert.equal(r.code, 0, r.out)
+})
+
+test('a quoted deploy path still refuses a link that omits it', () => {
+  const r = run(fixture('See [guide](/guide).', '"/demo"'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /missing site prefix - use \/demo\/guide/)
+})
+
+test('a quoted deploy path still accepts a link that carries it', () => {
+  const r = run(fixture('See [guide](/demo/guide).', '"/demo"'))
+  assert.equal(r.code, 0, r.out)
 })
