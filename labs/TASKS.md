@@ -1167,3 +1167,12 @@ Probed the publish lane against mycelium's real shape (`npm,pypi,pypi:native,cra
 - Fix: `__FAMILY_OWNER__` (filled `dhaupin`) for the family repo paths in `packs/README.md` and the two `web/scripts/*.mjs` provenance comments; the dead MANIFEST link is dropped from the template's related-docs line. Both are tokenizer transforms in `lib/template.mjs`, so the dogfood's prose stays natural.
 - Test: `tests/template.test.cjs` stamps a tree and refuses (a) a relative markdown link that does not resolve, (b) a link destination containing whitespace, (c) an unfilled token. The pre-fix tree failed (a) and (b) - verified against `/tmp/stamp-probe`.
 - Battery: 584 tests / 0 fail, 39 gates, doctor PASS.
+
+### The sixteenth pass: the create matrix
+
+- Stamped nine `create` configurations and graded each with `doctor`, `check --all`, and `publish declare --check`. Two classes of failure, both in the stamp itself:
+  - `--publishes npm,pypi` and `--publishes crates` produced a tree whose own `release-lane` gate refuses on the first check (declared publisher, no `pyproject.toml` / `Cargo.toml`), while `create` had already printed PASS. The gate's message is right; the stamp should never get there.
+  - `--publishes npm,pypi,pypi:native,crates` threw a raw Node stack from `render.cjs` after writing 97 files, because a qualified publisher must ship its own job fragment and a fresh tree has none.
+- Fix: `create` validates the publisher set before a file is written (the same phase that refuses an unresolvable theme/layout/profile), naming the file to create first; the `applyPublishers` call site is wrapped so a renderer error is a named FAIL, not a stack. `tests/create-publishers.test.cjs` now asserts the refusal leaves nothing behind and that the documented path (manifest present) stamps and renders.
+- Clean in the matrix: default, `npm`, `--theme ledger`, `--docs-only`, an apostrophe name, and `crates` with a `Cargo.toml` present. `--layout kit` still refuses by name (no kit layout ships), which is correct.
+- Battery: 585 tests / 0 fail, 39 gates, doctor PASS.

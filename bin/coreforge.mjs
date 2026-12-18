@@ -554,6 +554,31 @@ function create(root) {
       choiceErrors.push(e.message)
     }
   }
+  // A publisher's job reads a file at cut time (pypi -> pyproject.toml, crates
+  // -> Cargo.toml), and a qualified publisher ships its own job fragment. The
+  // template stamps none of them, so declaring one produced a tree that refused
+  // its own release-lane gate on the first check - or, for `pypi:native`, a raw
+  // stack halfway through the stamp, with 97 files already written. Refuse
+  // before a file is written, naming the file that has to exist first.
+  if (publishers) {
+    for (const [pubId, file] of [['pypi', 'pyproject.toml'], ['crates', 'Cargo.toml']]) {
+      if (publishers.some((entry) => String(entry).split(':')[0] === pubId) && !existsSync(join(root, file)) && !existsSync(join(TEMPLATE, file))) {
+        choiceErrors.push(
+          `${pubId} is declared, but nothing in this stamp writes a ${file} - the ${pubId} job reads it at cut time, so the tree would fail its own release-lane gate. Write the ${file} first, then run \`coreforge publish declare\` to render the lane from site.config.js`,
+        )
+      }
+    }
+    for (const entry of publishers) {
+      const [pubId, pubDist] = String(entry).split(':')
+      if (!pubDist) continue
+      const fragment = join('lib', 'publish', 'lane', 'jobs', `${pubId}.${String(pubDist).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.adopter.yml`)
+      if (!existsSync(join(root, fragment))) {
+        choiceErrors.push(
+          `${entry} builds its own artifacts, so it needs its own job fragment (${fragment}) - the shell cannot ship one. Write the fragment first, then run \`coreforge publish declare\``,
+        )
+      }
+    }
+  }
   if (choiceErrors.length) {
     console.error(`create: FAIL (the site choices do not resolve - ${choiceErrors.length} error(s)):`)
     for (const e of choiceErrors) console.error('  ' + e)
@@ -646,7 +671,16 @@ function create(root) {
     if (m) residue.push(`${rel}: unfilled placeholder ${m[0]}`)
   }
   if (publishers) {
-    if (!applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)) {
+    let applied
+    try {
+      applied = applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)
+    } catch (e) {
+      // The renderer names the missing fragment or lane step; a raw stack here
+      // used to land after every file was written.
+      console.error(`create: FAIL (the lane could not be rendered - ${e.message})`)
+      return 1
+    }
+    if (!applied) {
       console.error('create: FAIL (site.config.js has no release line to declare publishers in - the template moved)')
       return 1
     }

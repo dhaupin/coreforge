@@ -8,6 +8,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.8.4] - 2026-12-16
 
+### Fixed: create declared a registry whose artifact it never wrote (and crashed on a qualified one)
+
+- **`create --publishes pypi` (or `crates`) stamped a tree that refused its own `release-lane` gate on the first check**: the declaration named a publisher whose job reads `pyproject.toml` / `Cargo.toml` at cut time, and the template writes neither. The tree said `create: PASS` and then `doctor: FAIL`, with the failure only visible to whoever ran doctor.
+- **`create --publishes npm,pypi,pypi:native,crates` threw a raw stack halfway through the stamp** - `pypi:native` builds its own artifacts, so it ships its own job fragment, and a fresh tree has none. 97 files were already on disk when the renderer threw.
+- Both are now pre-write refusals naming the file that has to exist first (`pyproject.toml`, `Cargo.toml`, or `lib/publish/lane/jobs/<id>.<dist>.adopter.yml`), so a refused `create` still leaves nothing behind. The documented path works and is tested: a directory that already has the manifest stamps and grades clean (`doctor: 0 fail(s)`).
+- `applyPublishers` is wrapped at the create call site as well: a renderer error prints its own message instead of a stack trace.
+
 ### Fixed: a stamped tree's packs README linked to a file it does not have, and named a repo with a space in it
 
 - **`packs/README.md` linked `../MANIFEST.md`**, which is the shell's own per-file receipt - a stamped tree does not have one, so the link was dead in every adopter. The related-docs line keeps the two files a tree does carry.

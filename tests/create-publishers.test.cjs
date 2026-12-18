@@ -6,22 +6,43 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs')
+const { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
 const ROOT = resolve(__dirname, '..')
 
-function stamp(args) {
+function stamp(args, plant) {
   const dir = join(mkdtempSync(join(tmpdir(), 'coreforge-create-')), 'site')
+  if (plant) {
+    mkdirSync(dir, { recursive: true })
+    plant(dir)
+  }
   const res = spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'create', dir, ...args], {
     encoding: 'utf8',
   })
   return { dir, res }
 }
 
-test('create --publishes declares the set and renders the lane to match', () => {
+test('create --publishes refuses a registry whose artifact the stamp does not write, and writes nothing', () => {
   const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', 'pypi,crates'])
+  try {
+    assert.equal(res.status, 1, res.stdout + res.stderr)
+    assert.match(res.stderr, /pypi is declared, but nothing in this stamp writes a pyproject\.toml/)
+    assert.match(res.stderr, /crates is declared, but nothing in this stamp writes a Cargo\.toml/)
+    assert.equal(existsSync(dir), false, 'a refused create leaves nothing behind')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('create --publishes declares the set and renders the lane to match', () => {
+  // The pypi and crates jobs read pyproject.toml and Cargo.toml at cut time, so
+  // the tree that declares them is a tree that already has them.
+  const { dir, res } = stamp(['--name', 'demo', '--url', 'https://demo.example.com', '--repo', 'acme/demo', '--publishes', 'pypi,crates'], (d) => {
+    writeFileSync(join(d, 'pyproject.toml'), '[project]\nname = "demo"\nversion = "0.1.0"\n')
+    writeFileSync(join(d, 'Cargo.toml'), '[package]\nname = "demo"\nversion = "0.1.0"\n')
+  })
   try {
     assert.equal(res.status, 0, res.stdout + res.stderr)
     assert.doesNotMatch(res.stdout + res.stderr, /placeholder residue/)
@@ -130,7 +151,9 @@ test('create names the npm expansion instead of widening the set in silence', ()
   // `--publishes pypi` used to stamp npm publishing the caller never asked for,
   // with no line saying so - and a stamped package is `private`, so the lane it
   // wrote could not cut at all.
-  const { dir, res } = stamp(['--name', 'pysite', '--url', 'https://pysite.example.com', '--repo', 'acme/pysite', '--publishes', 'pypi'])
+  const { dir, res } = stamp(['--name', 'pysite', '--url', 'https://pysite.example.com', '--repo', 'acme/pysite', '--publishes', 'pypi'], (d) => {
+    writeFileSync(join(d, 'pyproject.toml'), '[project]\nname = "pysite"\nversion = "0.1.0"\n')
+  })
   try {
     assert.equal(res.status, 0, res.stdout + res.stderr)
     assert.match(res.stdout, /npm is declared first in every lane \(the tag gate lives in that job\); pypi rides behind it/)
