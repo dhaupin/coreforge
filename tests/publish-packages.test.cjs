@@ -182,6 +182,9 @@ test('the verify leg judges the package the tag named, and the release notes rea
     assert.match(verify.run, /--tag "\$\{\{ needs\.publish\.outputs\.tag \}\}"/)
     const notes = doc.jobs.release.steps.find((s) => s.name && /release notes/.test(s.name))
     assert.match(notes.run, /--root "\$\{\{ needs\.publish\.outputs\.dir \}\}"/)
+    // Two packages mean two releases from one repo: the title has to name which.
+    const cut = doc.jobs.release.steps.find((s) => s.name && /cut the GH release/.test(s.name))
+    assert.match(cut.run, /--title "\$\{\{ needs\.publish\.outputs\.name \}\} \$BLOCK_VERSION"/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
