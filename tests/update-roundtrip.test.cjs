@@ -13,7 +13,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs')
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
@@ -118,6 +118,45 @@ test('the first update leaves the stamp receipt alone', () => {
     const run = update(dir)
     assert.equal(run.status, 0, run.stdout + run.stderr)
     assert.equal(readFileSync(receipt, 'utf8'), before, 'update rewrote the receipt of an up-to-date tree')
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+// `--adopt` writes the baseline receipt for a tree that has none (a partial
+// create, or a site that predates the receipt). It recorded the template render
+// for every row, including the generated surfaces - whose content on a docs-only
+// tree is the site's own projection, not the render - so the very next update
+// rewrote the receipt of the tree that had just been adopted.
+test('update --adopt is a fixed point on a docs-only tree with no receipt', () => {
+  const { createHash } = require('node:crypto')
+  const { mkdirSync, writeFileSync } = require('node:fs')
+  const dir = join(mkdtempSync(join(tmpdir(), 'coreforge-adopt-')), 'site')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'README.md'), '# mine\n\nA README that create must not clobber.\n')
+  const res = spawnSync(
+    process.execPath,
+    [CLI, 'create', '--dir', dir, '--name', 'qasite', '--url', 'https://qasite.example.com', '--repo', 'qasite/qasite',
+      '--author', 'QA Bot', '--npm', 'qasite', '--tagline', 'A QA site',
+      '--description', 'A QA site stamped from the shell template to prove the whole ladder runs end to end.',
+      '--docsHost', 'https://docs.qasite.example.com', '--docsUrl', 'https://docs.qasite.example.com',
+      '--docsBaseurl', '', '--docs-only', '--publishes', 'npm'],
+    { encoding: 'utf8' },
+  )
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const receipt = join(dir, '.coreforge/stamp.json')
+    assert.equal(existsSync(receipt), false, 'a partial create wrote a receipt')
+    const adopt = update(dir, '--adopt')
+    assert.equal(adopt.status, 0, adopt.stdout + adopt.stderr)
+    const adopted = JSON.parse(readFileSync(receipt, 'utf8'))
+    // The generated row names the bytes in the tree, not the template's render.
+    const css = createHash('sha256').update(readFileSync(join(dir, 'docs/assets/content.css'))).digest('hex')
+    assert.equal(adopted.files['docs/assets/content.css'], css, 'adopt recorded a render that is not in the tree')
+    const before = readFileSync(receipt, 'utf8')
+    const run = update(dir)
+    assert.equal(run.status, 0, run.stdout + run.stderr)
+    assert.equal(readFileSync(receipt, 'utf8'), before, 'the update after an adopt rewrote the receipt')
   } finally {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }

@@ -177,7 +177,7 @@ A tree that wants the release lane and nothing else - a product repo with its ow
 - **Every publisher proves its own bytes in its own job, and the release attaches what the jobs left behind** - the npm tarball, the sdist + wheel, the crate, the native wheels. A publisher that finds its version already served skips its publish (and its own proof, which would assert a publish that did not happen); the release still attaches the bytes this build made, and `verify` judges the registry and the release object.
 ### The cut, in order (the exact sequence)
 
-Written down because the order is load-bearing: the receipt records the version it reads from `package.json`, and it hashes the template's bytes, so a bump after the adopt or a template regeneration after the adopt leaves a receipt that lies and `check-stamp-receipt` reds the battery.
+Written down because the order is load-bearing: the receipt records the version it reads from `package.json`, and it hashes the template's bytes (a generated surface - `docs/why.md`, `docs/assets/*.css`, the rendered lane - hashes what `sync`/`declare` wrote instead, since the render is only one valid content), so a bump after the adopt or a template regeneration after the adopt leaves a receipt that lies and `check-stamp-receipt` reds the battery.
 
 ```bash
 # 0. main == staging, battery green, the release's reason written under [Unreleased]
