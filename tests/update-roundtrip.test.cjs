@@ -161,3 +161,49 @@ test('update --adopt is a fixed point on a docs-only tree with no receipt', () =
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }
 })
+
+// `--adopt` records the shell's render, so a shell file whose bytes are
+// something else is recorded as the site's - the only safe reading, since adopt
+// cannot tell an old shell's copy from a hand edit. That decision used to be
+// silent: the file was frozen (a later shell change arrives as a staged
+// conflict, never an update) and nothing said so. It is named at the moment of
+// the decision now, and only there - a standing line on every update would list
+// the six files the dogfood itself owns and train people to skip reports.
+function adoptIn(dir) {
+  return spawnSync(process.execPath, [CLI, 'update', '--adopt', dir], { cwd: dir, encoding: 'utf8' })
+}
+
+test('update --adopt names the shell files it records as the site\'s', () => {
+  const { appendFileSync } = require('node:fs')
+  const { dir, res } = stamp('', 'https://docs.qasite.example.com')
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    appendFileSync(join(dir, 'web/src/components/Footer.jsx'), '\n// a site edit inside a shell-owned component\n')
+    rmSync(join(dir, '.coreforge/stamp.json'))
+    const adopt = adoptIn(dir)
+    const out = adopt.stdout + adopt.stderr
+    assert.equal(adopt.status, 0, out)
+    assert.match(out, /drifted: web\/src\/components\/Footer\.jsx/, out)
+    assert.match(out, /staged conflict, not an update/, out)
+    // Named once, at the decision - the update after it is quiet again.
+    const check = update(dir, '--check')
+    assert.equal(check.status, 0, check.stdout + check.stderr)
+    assert.doesNotMatch(check.stdout + check.stderr, /drifted:/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+test('a clean adopt reports no drift', () => {
+  const { dir, res } = stamp('', 'https://docs.qasite.example.com')
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    rmSync(join(dir, '.coreforge/stamp.json'))
+    const adopt = adoptIn(dir)
+    const out = adopt.stdout + adopt.stderr
+    assert.equal(adopt.status, 0, out)
+    assert.doesNotMatch(out, /drifted:/, out)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
