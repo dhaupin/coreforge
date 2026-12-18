@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-16
+
+_1.9.0 folds the staged, never-published 1.8.4 work, so the manifest fix ships with the connector._
+
 ### Added: a Docker Hub publisher, the one registry the shell allows a stored credential for
 
 - **`release: { publishers: ['npm', 'docker'] }` renders a second job that builds the image, pushes `<account>/<package>:<version>` and `:latest`, and records the manifest digest the registry minted.** The image name comes from the tree's own `package.json` (scope stripped) and the account the token belongs to, so no image coordinate is copied into a config that can drift from the package.
@@ -14,8 +18,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - `NEEDS_MANIFEST` gains `docker: 'Dockerfile'`, so a tree that declares the publisher without the file it builds is refused by name, and the lane gate now recognises `docker push` as a publish verb (a dry-run cannot push).
 - Docs: `docs/connectors.md` carries the connector, the image naming, the digest proof, and the amended law.
 
+### Fixed: the brand census refused an adopter's own art, by filename
 
-## [1.8.4] - 2026-12-16
+- **The filename leg walked `web/` and `docs/` in every tree and refused any path carrying the site's own name, so railyard's `web/public/railyard-logo.jpg` failed its own census.** That rule earns its keep in the SHELL's tree (the art master shipped as `flowforge-logo.jpg`, and `create` must never stamp the shell's art into a site), but an adopter naming its art after itself is the normal thing to do - and the literal list is derived from the CURRENT config, so the leg could never catch a previous brand in an adopter's tree anyway. It only ever refused a legitimate file.
+- The leg is scoped to the shell now (a tree with `MANIFEST.md`), and the PASS line says which half ran. Two legs: the shell still refuses the filename, an adopter's own art passes.
+
+### Fixed: a docs page's `version:` was the shell's, frozen at the release it was written in
+
+- **The token pass matches the shell's CURRENT version, so a docs page written at 1.8.0 shipped `version: 1.8.0` in every stamp cut after the shell moved on.** `templates/site/docs/theme.md` and `release-lanes.md` carried the literal 1.8.0, `connectors.md` carried 1.8.4 - a stamped site advertising a version it does not have, in a frontmatter field the site owns. Found by the 1.9.0 bump: the regenerated template stopped carrying `__SITE_VERSION__` and carried the old number instead, which is the whole signature of a value-matched token.
+- The field is structural now: any `version:` in a docs page's frontmatter is tokenized, whatever number it holds, and a template leg refuses a literal in that field (the same shape as the 1.6.0 prose and 1.7.0 dependency-pin collisions - a value match only holds until the value changes).
 
 ### Fixed: every light-default site shipped a near-black manifest, the dogfood included
 

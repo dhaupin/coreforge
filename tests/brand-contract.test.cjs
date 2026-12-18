@@ -143,10 +143,26 @@ test('brand census FAILS on a brand name in a FILENAME (invisible to a content s
   const dir = tempTree()
   // A brand name in a PATH is the literal a rebrand misses - the art master
   // shipped as flowforge-logo.jpg and had to be renamed by hand. Plant one.
+  // MANIFEST.md is what makes a tree the SHELL: only the shell ships art named
+  // after its own brand (create would stamp it, a rebrand would miss it).
+  fs.writeFileSync(path.join(dir, 'MANIFEST.md'), '# the shell receipt\n')
   fs.writeFileSync(path.join(dir, 'web', 'public', 'coreforge-logo.jpg'), 'not really a jpg')
   const r = run(tempGate(dir, 'check-brand-census.mjs'), [], dir)
   assert.equal(r.code, 1, 'a brand name in a filename must fail the census')
   assert.match(r.out, /web\/public\/coreforge-logo\.jpg.*path carries identity literal/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('brand census ALLOWS an adopter to name its own art after itself', () => {
+  // railyard ships web/public/railyard-logo.jpg, and that is the site's own
+  // art, not a shell literal. The literal list comes from the CURRENT config,
+  // so the filename rule could never catch a PREVIOUS brand in an adopter's
+  // tree anyway - it only ever refused a legitimate file.
+  const dir = tempTree()
+  fs.writeFileSync(path.join(dir, 'web', 'public', 'coreforge-logo.jpg'), 'not really a jpg')
+  const r = run(tempGate(dir, 'check-brand-census.mjs'), [], dir)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /filenames skipped/)
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
