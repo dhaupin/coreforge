@@ -1359,3 +1359,18 @@ Worked on `staging` (the integration branch), branch `core/t006-kew20-create-fri
 - **Proof:** both new tests were run against the reverted sources and both failed (`git stash` on the two source files, 2 fail / 18 pass), then passed with them. Battery: 674 tests / 0 fail, `check` 39 gates, `lint:docs`, `doctor` 0 fails.
 
 **Log gap worth naming:** T004 (#298 leg 1, merged as #301 with its test owed) and T005 (the create-test race, merged as #303) never got a TASKS row - their receipts live only in `tests/update.test.cjs:467` and `tests/create-from-tarball.test.cjs`. `task_ids.py next` proposed `T004` again for this session because it scans OPEN PRs only; a merged key is invisible to it, so the human rule ("merged keys are frozen") is what keeps the allocator honest. Their nonces were never written down, so they cannot be backfilled - the next session that merges without a row inherits the same hole.
+
+## T007-CORE-ARENY 2026-12-19 - #298 leg 2: a render never resets the site's vocabulary
+
+The last red leg of the upgrade matrix. Reproduced on a real 1.6.0 stamp (installed from npm, `create`, then this tree's tarball): `update` replaced the byte-untouched `site.config.js` with the current render, whose `nav` and `routes` are **literals**, so the tree gained `/why /what /how` in the config while `web/src/pages/routes.jsx` (site-owned, never re-rendered) had no such routes - `ROUTE TABLE: FAIL (missing from routes.jsx: /why /what /how)`.
+
+**The decision:** `nav` and `routes` are site data. The shell may change every other part of the config (new keys, comments, the `release` declaration) but it may not reset the vocabulary the site's own router implements. `footerExtras` and `apps` are the same class; they were not in the failure, so they are not in the fix - named here for the next session.
+
+**The shape:** `lib/config-span.mjs` finds a top-level key's value span in the JS source - a small lexer for comments, quoted/template strings, and bracket depth, because a regex cannot say where `nav: [` ends (the template's nav carries `...(npmUrl ? [...] : [])`). `update`'s untouched branch splices the tree's two blocks into the render, writes that, and records **the hash of the bytes it wrote** - recording the unspliced render would make the next update re-splice, and the run after that flip the vocabulary back. A key absent on either side is left as the render has it: preserve, never invent.
+
+**Proof:**
+- Unit: `tests/update-config-vocabulary.test.cjs` - a current stamp with the older vocabulary planted in the config *and* routes.jsx, receipt rewritten to those bytes. `--check` names the keep, `update` lands the `release` key without `/why`, `check-routes` passes, a second `update` reports no config change and the bytes are identical. Fails with `lib/update.mjs` reverted.
+- Real: the upgrade matrix (`labs/fixtures/upgrade-matrix.sh`) now green on every published past - 1.5.1, 1.6.0, 1.7.0, 1.8.1, 1.8.3, 1.9.0 all `update=0 / doctor=0 / check --all=0`. The 1.6.0 tree shows `ROUTE TABLE: PASS (4 route(s))` and `NAV: PASS (4 internal link(s))`, and its config keeps the four routes while gaining `release`.
+- Battery: 676 tests / 0 fail, `check` 39 gates, `lint:docs`, `doctor` 0 fails.
+
+**One thing the matrix still prints, and should:** `update --check` exits 1 on every upgrade - there IS pending work. It is not a failure signal.
