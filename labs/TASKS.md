@@ -1298,3 +1298,13 @@ New gate: `presets` (tier 2, `packs/` present) - every preset pack in a tree loa
 Proven against the real shape: a fixture with `testpaths = ["tests"]`, a sidecar suite under `integrations/sidecar/`, and a bare `pytest` in CI reds by name, exactly as mycelium's did; an orphan `*.test.mjs` outside the glob reds too; both clear with the header. The dogfood passes (90 test files, 2 runner targets). Tier 3, plus the CI `check` chain.
 
 One bug in the gate's own first draft is worth the receipt: `expandScript` wraps a nested npm script in parens for grouping, so the parsed target carried a trailing `)` and matched nothing - all 89 dogfood tests looked unreachable. The gate cried wolf on its first run, which is the only reason the paren strip exists.
+
+## T001-CORE-Y5PQC 2026-12-19 (night) - PM round 4: #284, the family task-key protocol
+
+`scripts/task_ids.py` + `tests/test_task_ids.py` transcribed from dhaupin/mycelium (grammar, nonce alphabet, refusal set unchanged; lanes and artifact dirs are ours). `npm run task:id` allocates, `npm run lint:tasks` checks, and `test.yml` runs the tests plus the check on every push - offline, because `--github` is the maintainer's release-time scan and not a push-time gate.
+
+Two things worth the receipt. The port crashed on its first `check`: a tree that has not logged a key yet has no ids, and the summary printed `max()` of an empty set - mycelium always had keys, so its copy never saw it. The fix matches the file's own idiom (`next` and `used` already pass `default=0`), and the regression test runs `main()` against an empty root. Second, the ported test file is the first `.py` test in this tree, so it is also the first real exercise of the `test-reach` gate added in the previous round: the CI step names it, so the gate counts it reached (92 test files, 4 runner targets).
+
+Third finding, and the one that will bite the next agent: the first local `pytest` run left `.pytest_cache/README.md` in the tree, and `check-prose` graded it - the gate had its own private skip list, missing every cache and virtualenv entry in `lib/skip-dirs.cjs`. It now reads the shared list (plus its own `.eyes`/`.coreforge`/`_site`), and `tests/check-prose.test.cjs` proves a `.pytest_cache`, a `.venv` and a `node_modules` README are not this tree's prose. `.pytest_cache/` is gitignored.
+
+This work's own key is `T001-CORE-Y5PQC`, allocated by `next --lane CORE --offline` before the branch.
