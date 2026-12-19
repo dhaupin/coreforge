@@ -1248,3 +1248,18 @@ Two bugs the rename exposed, both caught by looking at what the template actuall
 - **The token pass split the pack name.** `docs/theme.md` was regenerated with `packs/public__DOCS_BASEURL__-ledger` and `--theme __NAME__-ledger`, because `/coreforge` (the docs baseurl) and `coreforge` (the brand) are blind `split/join` replacements. `applyToken` now requires a whole identifier on both sides, the residue scan uses the same rule, and a regression test pins the pack name. This is the general fix - any future kebab-named family asset containing the brand was going to hit it.
 - **The layout-kit slot could not pass the pack lint.** `packs/public/layouts/<kit>/` is a nested directory under the pack root: `packstruct lint` refuses it with `VIOLATION layouts [manifest-missing]`, verified. Kits now resolve at `packs/public/<name>/layout.jsx` (flat, no fallback - no kit ever shipped nested), and `create --layout` names the exact path it looked at when it refuses.
 - 657/657 tests, battery + doctor green.
+
+## 2026-12-19 - QA matrix: every profile x publisher x theme, plus the à-la-carte cells
+
+`labs/qa-matrix.sh` stamps a throwaway tree per cell and runs `doctor` on it. Sixteen cells plus the off-by-config shapes:
+
+- `landing`, `content`, `static` x `{no publisher, npm}` x `{default, coreforge-ledger}` -> **all PASS**.
+- `docs --profile docs` and `docs + npm` -> PASS. `docs + coreforge-ledger` -> PASS.
+- `docs.enabled: false` with the `docs/` half removed -> sync PASS, doctor PASS (the docs-off switch is a real switch, not a type).
+- `--publishes docker` with no Dockerfile -> refuses, and the message names the fix ("Write the Dockerfile first, then run `coreforge publish declare`").
+- `update` on a stamped tree -> `1.9.0 -> 1.9.0`, up to date.
+- Two "failures" in the first run were the matrix's own fault, and both are the gate working: a short `--description` (54 chars, the meta gate wants 70-165) and a `docsUrl` that was not `docsHost + docsBaseurl`.
+
+One real bug found: `coreforge create --help` still advertised `app` as a profile ("app has no stamp yet") after #281 retired it. Fixed.
+
+Still unproven: the `web` build of a stamped tree (needs `npm install --prefix web`, out of scope for a matrix cell), and the mycelium/railyard probes.
