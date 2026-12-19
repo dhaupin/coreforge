@@ -77,7 +77,7 @@ test('create --theme with a name that resolves to nothing refuses before writing
 test('create --layout with a kit that resolves to nothing refuses', () => {
   const r = create(['--layout', 'ledger'])
   assert.equal(r.code, 1, r.out)
-  assert.match(r.out, /layout "ledger" does not resolve under packs\/public\/layouts\//)
+  assert.match(r.out, /layout "ledger" does not resolve: packs\/public\/ledger\/layout\.jsx is not there/)
 })
 
 test('create --profile refuses an unknown profile, naming the registry once', () => {
