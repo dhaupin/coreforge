@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "coreforge-preset-landing",
+  "version": "1.0.0",
+  "description": "The landing recipe: the three routes a landing site must carry, the docs half on, and a client bundle. What --profile landing means, said as a frame object a pack can own.",
+  "entry": "preset.mjs",
+  "implements": "packstruct@1"
+}

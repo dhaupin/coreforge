@@ -93,7 +93,7 @@ The rig stamps a shell: React/Vite landing plus the Jekyll docs lane. A site who
 
 ## The /packs ecosystem (the family contract)
 
-`packs/` is where optional extension packs live: `packs/public/<name>/` (tracked, shipped) and `packs/local/<name>/` (gitignored, private). A pack is a `pack.json` manifest plus its entry module. The manifest grammar is SPEC 1 - [packs/README.md](./packs/README.md) links the spec, the two profile reference implementations (crashtest: `scenario`, poststruct: `check`), and the lint tool (packstruct). Empty in the shell on purpose.
+`packs/` is where optional extension packs live: `packs/public/<name>/` (tracked, shipped) and `packs/local/<name>/` (gitignored, private). A pack is a `pack.json` manifest plus its entry module. The manifest grammar is SPEC 1 - [packs/README.md](./packs/README.md) links the spec, the two profile reference implementations (crashtest: `scenario`, poststruct: `check`), and the lint tool (packstruct). The shell ships only what it runs itself: the `coreforge-ledger` theme and the three `coreforge-preset-*` recipes (the `preset` profile - a pack narrows `lib/presets.mjs`'s frame and can never widen it).
 
 ## Common commands
 

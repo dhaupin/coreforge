@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the preset frame, and a pack that names a recipe (`create --preset`)
+
+- **A site recipe is data, and a pack can own it.** `lib/presets.mjs` is the frame - `routes`, `docsOnly`, `hydrate`, `theme`, `layout` - and `create --preset <name>` reads `packs/public/<name>/preset.mjs` (or a private `packs/local/`) and applies the recipe it names over the same switches the flags set. The shell ships `coreforge-preset-landing`, `coreforge-preset-docs`, and `coreforge-preset-static`: one pack per preset, so a site carries its own recipe without touching the shell's, and the flags still win where a caller is explicit (`--preset coreforge-preset-static --theme coreforge-ledger` is a static site with the ledger palette).
+- **A pack narrows the frame and never widens it.** The pack's entry calls the frame's own validator (`import { preset } from 'coreforge/presets'`), so an invented switch refuses by name, in the pack, before a file is written - a capability the frame lacks is a coreforge change, not a pack. The new `presets` gate proves every pack in a tree loads and normalizes, and the manifest's `entry` agrees with the recipe, so a broken pack fails `coreforge check` instead of the first `create` that uses it.
+- **`coreforge` gained a subpath export** (`./presets`) so a pack can call the frame by package name from the shell and from a stamped tree alike. `verify-release` learned the difference: a subpath-only `exports` map is not a loadable root, so the consumer probe is skipped rather than failing the ladder on a package that never claimed one.
+
 ### Fixed: a gate the documented command could not reach
 
 - **`check-fiction-signatures` was registered behind `has('docs/fiction')`**, a path nothing in the shell creates, documents, or ships - so `coreforge check --all` skipped it in every tree, this one included, and the only way to run it was to call the file by hand. mycelium found it the hard way: `check --all` said `38 gate(s) ran, 2 skipped` and exited 0 while the direct run failed with six real hits. The docs half is the condition now (`() => docs`), which is the same rule its neighbours in the docs family use, and `tests/fiction-allow.test.cjs` proves reach through the command rather than through the file (#236).

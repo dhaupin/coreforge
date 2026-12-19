@@ -56,6 +56,12 @@ npx coreforge sync
 npx coreforge doctor
 ```
 
+### A recipe instead of a pile of flags
+
+`--preset <name>` reads a preset pack - `packs/public/<name>/preset.mjs`, or a private one under `packs/local/` - and applies the recipe it names over the same frame the flags set: `routes`, `docsOnly`, `hydrate`, `theme`, `layout`. The shell ships `coreforge-preset-landing`, `coreforge-preset-docs`, and `coreforge-preset-static`, and one pack per preset means a site can carry its own without touching the shell's.
+
+Explicit flags win over a recipe, so `--preset coreforge-preset-static --theme coreforge-ledger` is a static site with the ledger palette. A pack cannot invent a switch: the frame validates the pack's object before a file is written, and an unknown key refuses by name and lists what the frame carries.
+
 A required answer that is missing is refused by name. A token that survives the fill is refused too, because a half-filled site is worse than no site.
 
 `create` never clobbers a file that already exists. Re-running it over a stamped tree skips what is there and reports what it skipped, so you can pull a newer template in without losing your edits.
