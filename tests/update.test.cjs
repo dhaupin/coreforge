@@ -437,6 +437,33 @@ test('a receipt that is not JSON is a named failure, not a stack', () => {
 // Every comparison in the update assumes the tree came from this shell or an
 // older one. An older shell over a newer tree reads the newer files as site
 // edits (staged conflicts) or rewrites them with older content.
+test('update removes a generated lane the config no longer declares (issue #298)', () => {
+  // 1.6 stamped publish.yml unconditionally. A tree whose config now declares
+  // no publishers carried a lane the release-lane gate refuses, and the walk
+  // could not reconcile it: generated surfaces are sync's and declare's, so the
+  // loop skips them and the lane outlived every update.
+  const dir = tmp('coreforge-lane-')
+  try {
+    stamp(dir, 'lane-site')
+    const lane = join(dir, '.github', 'workflows', 'publish.yml')
+    assert.ok(existsSync(lane), 'the stamp declared npm, so the lane exists')
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace(/publishers:\s*\[[^\]]*\]/, 'publishers: []'))
+
+    const check = cli(['update', dir, '--check'])
+    assert.equal(check.status, 1, check.stdout + check.stderr)
+    assert.match(check.stdout, /publish\.yml/, 'a check names the lane it would remove')
+    assert.ok(existsSync(lane), '--check never writes')
+
+    const up = cli(['update', dir])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.ok(!existsSync(lane), 'the undeclared lane is gone')
+    assert.match(up.stdout, /removed: .*publish\.yml/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('update refuses a tree stamped by a newer coreforge', () => {
   const dir = tmp('coreforge-downgrade-')
   try {
