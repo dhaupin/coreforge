@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "coreforge-preset-docs",
+  "version": "1.0.0",
+  "description": "The docs-only recipe: one route, the web half off, the docs half on. What --profile docs means, said as a frame object a pack can own.",
+  "entry": "preset.mjs",
+  "implements": "packstruct@1"
+}

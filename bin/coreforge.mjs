@@ -27,11 +27,12 @@ import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readd
 import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
+import { normalizePreset, applyPreset, resolvePreset } from '../lib/presets.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { ownership } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
@@ -85,6 +86,8 @@ create answers (flags or <dir>/site.json):
 create also selects the site-owned layers, and vendors a pack the site keeps:
   --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
   --layout <pack>    a layout kit, a pack at packs/public/<name>/ with layout.jsx
+  --preset <name>    a preset pack (packs/public/<name>/preset.mjs) - a recipe over the
+                     same frame the flags set: routes, docsOnly, hydrate, theme, layout
   --profile <name>   landing | content | docs | static (checked against the stamped routes;
                      docs implies --docs-only)
                      static ships the prerendered HTML with no client bundle (#151)
@@ -234,6 +237,7 @@ const CREATE_FLAGS = {
   '--theme': 'theme',
   '--layout': 'layout',
   '--profile': 'profile',
+  '--preset': 'preset',
   '--docs-only': 'docsOnly',
   '--dir': 'dir',
 }
@@ -334,6 +338,10 @@ function checkTree(root, opts = {}) {
     ['gates/check-tooltip.mjs', 'tooltip', 2, () => web],
     ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css')],
     // reads the shipped output, so it wakes once there is a build to read.
+    // The shell ships three preset packs and an adopter may ship their own; a
+    // recipe that does not normalize should fail here, not in the `create` that
+    // tries to use it (coreforge#287).
+    ['gates/check-presets.cjs', 'presets', 2, () => has('packs')],
     ['gates/check-static-profile.cjs', 'static profile', 2, () => has('web/dist')],
     ['gates/check-theme-boot.mjs', 'theme boot', 2, () => has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
@@ -441,7 +449,7 @@ function readAnswers(root) {
   return normalize({ file: answersFile, ...parsed, ...flags })
 }
 
-function create(root) {
+async function create(root) {
   if (!existsSync(TEMPLATE)) {
     console.error(`coreforge create: the site template is missing (${TEMPLATE}) - a broken install`)
     return 1
@@ -498,6 +506,37 @@ function create(root) {
     console.error(`coreforge create: FAIL (${e.message})`)
     return 1
   }
+  // A preset is a pack that names a recipe over the frame (coreforge#287). It is
+  // expanded BEFORE the identity is built, so a pack that names a switch the
+  // frame does not carry refuses before a file is written, and an explicit flag
+  // still wins over the recipe it would otherwise fill.
+  let presetFrame = null
+  let presetApplied = []
+  if (answers.preset) {
+    const roots = [PKG_ROOT, TEMPLATE]
+    const hit = resolvePreset(answers.preset, roots)
+    if (!hit.file) {
+      const moved = renamedTo(PKG_ROOT, answers.preset) || renamedTo(TEMPLATE, answers.preset)
+      console.error(`coreforge create: FAIL (preset "${answers.preset}" does not resolve)`)
+      console.error(`  looked in:\n${hit.looked.map((p) => `    ${p}`).join('\n')}`)
+      for (const dir of hit.bare) console.error(`    ${dir} exists but has no preset.mjs (a preset pack names its recipe there)`)
+      if (moved) console.error(`  it was renamed "${moved}" - pass --preset ${moved}`)
+      return 1
+    }
+    try {
+      const mod = await import(pathToFileURL(hit.file).href)
+      presetFrame = normalizePreset(mod.default, `preset pack "${answers.preset}" (${hit.file})`)
+    } catch (e) {
+      if (e && e.code === 'coreforge_preset') {
+        console.error(`coreforge create: FAIL (${e.message})`)
+      } else {
+        console.error(`coreforge create: FAIL (preset pack "${answers.preset}" did not load: ${e.message})`)
+      }
+      return 1
+    }
+    presetApplied = applyPreset(presetFrame, answers)
+  }
+
   const missing = ['name', 'url', 'repo'].filter((k) => !answers[k])
   if (missing.length) {
     console.error(`coreforge create: missing ${missing.join(', ')} - pass --name/--url/--repo (or a site.json in the target)`)
@@ -569,6 +608,15 @@ function create(root) {
   const profileName = answers.profile || 'landing'
   const templateCfg = readFileSync(join(TEMPLATE, 'site.config.js'), 'utf8')
   const templateRoutes = [...templateCfg.matchAll(/path:\s*'([^']+)'/g)].map((m) => ({ path: m[1] }))
+  if (presetFrame && presetFrame.routes) {
+    const shipped = new Set(templateRoutes.map((r) => r.path))
+    const absent = presetFrame.routes.filter((r) => !shipped.has(r))
+    if (absent.length) {
+      choiceErrors.push(
+        `preset "${answers.preset}" requires route${absent.length > 1 ? 's' : ''} ${absent.join(', ')} - the stamped template ships ${[...shipped].join(', ')}`,
+      )
+    }
+  }
   const profileCheck = checkProfile({ profile: profileName, routes: templateRoutes, docsOnly: Boolean(site.docsOnly) })
   if (!profileCheck.ok) {
     // checkProfile's own message already names the known profiles.
@@ -812,6 +860,7 @@ function create(root) {
   } else {
     console.log('create: existing files were skipped, so no stamp receipt was written - run `coreforge update --adopt` to baseline')
   }
+  if (presetApplied.length) console.log(`preset: ${answers.preset} - ${presetApplied.join(', ')}`)
   console.log('create: next - npm install, then `coreforge doctor`; later, `coreforge update --check`')
   return 0
 }
@@ -908,7 +957,7 @@ if (cmd === 'check') code = checkTree(dir, { all: rest.includes('--all') }) ? 1 
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
-else if (cmd === 'create') code = create(dir)
+else if (cmd === 'create') code = await create(dir)
 else if (cmd === 'doctor') code = doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())

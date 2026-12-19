@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "name": "coreforge-preset-static",
+  "version": "1.0.0",
+  "description": "The static recipe: the landing routes with no client bundle - the prerendered HTML is the site. What --profile static means, said as a frame object a pack can own.",
+  "entry": "preset.mjs",
+  "implements": "packstruct@1"
+}

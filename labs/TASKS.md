@@ -1282,3 +1282,11 @@ Known, deliberate, left alone: the dogfood's own `docs-deploy.yml` (`lib/sync.mj
 ## 2026-12-19 (night) - PM round 1: #236, the gate nobody could reach
 
 `check-fiction-signatures` sat behind `has('docs/fiction')` - a marker no shell surface creates. `check --all` therefore skipped it everywhere (mycelium reported `38 gate(s) ran, 2 skipped` while the direct call failed with six hits). The condition is the docs half now, and the test proves reach through `check --all` on a stamped tree rather than through the gate file. `check` on the dogfood went 32 -> 33 gates ran; `--all` 40 ran, 1 skipped.
+
+## 2026-12-19 (night) - PM round 2: #287 slice 1, the preset frame
+
+Three layers, one validator: `lib/presets.mjs` holds the frame (`routes`, `docsOnly`, `hydrate`, `theme`, `layout`), a pack names a recipe over it (`packs/public/<ns>-preset-<name>/preset.mjs`, calling `preset()` from the new `coreforge/presets` subpath), and `site.config.js` is where the recipe lands. Shipped: `coreforge-preset-landing`, `coreforge-preset-docs`, `coreforge-preset-static`. Explicit flags win over a recipe; an invented switch refuses by name.
+
+Two things fell out of the build. A pack's entry imports the tool by package name, and the template's token pass would have rewritten `coreforge/presets` to `<site>/presets` - an import that resolves to nothing - so `lib/template.mjs` now maps that subpath to `__COREFORGE_CLI__` like the CLI's other spellings. And the new `exports` map made `verify-release`'s consumer probe try `require('coreforge')`: a subpath-only map is not a loadable root, so the probe now checks for a `"."` entry and skips by name, which is what it was already doing before the map existed.
+
+New gate: `presets` (tier 2, `packs/` present) - every preset pack in a tree loads, normalizes, and matches its manifest's `entry`. Slice 2 (the carrier: custom fields and tree-relative hooks) is still open on #287.
