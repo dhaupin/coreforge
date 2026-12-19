@@ -30,7 +30,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
-import { resolveThemePack, packSearchPaths, PACK_ALIASES } from '../lib/theme-pack.mjs'
+import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { ownership } from '../lib/ownership.mjs'
@@ -533,14 +533,7 @@ function create(root) {
   // The three site-owned choices are validated BEFORE a file is written, the
   // way the identity is: a pack name that resolves to nothing would otherwise
   // produce a site whose battery refuses on the first `npm run check`.
-  // A renamed pack keeps its old flag working but stamps the new name: a tree
-  // that carried `theme.pack: 'ledger'` must not get a vendored directory called
-  // `coreforge-ledger` under a config that names `ledger`.
-  const requestedTheme = answers.theme || 'default'
-  const themeName = PACK_ALIASES[requestedTheme] || requestedTheme
-  if (themeName !== requestedTheme) {
-    console.log(`create: theme "${requestedTheme}" was renamed "${themeName}" - stamping the new name`)
-  }
+  const themeName = answers.theme || 'default'
   // The site-owned theme lives in the template the stamp copies, not at the
   // package root: `check:pack` keeps `web/` out of the tarball, so a resolver
   // rooted only at PKG_ROOT finds the theme in a checkout and never from npm.
@@ -551,7 +544,12 @@ function create(root) {
   const choiceErrors = []
   if (!pack) {
     const looked = [...packSearchPaths(PKG_ROOT, themeName), ...packSearchPaths(TEMPLATE, themeName)]
-    choiceErrors.push(`theme "${themeName}" does not resolve. Looked in:\n${looked.map((p) => `    ${p}`).join('\n')}`)
+    // A rename is a break, not an alias: the old name fails and says where the
+    // pack went (packstruct#150). Resolving it silently would leave the old
+    // name in the tree, written by the next `create`.
+    const moved = renamedTo(PKG_ROOT, themeName) || renamedTo(TEMPLATE, themeName)
+    const hint = moved ? `\n  it was renamed "${moved}" - pass --theme ${moved}` : ''
+    choiceErrors.push(`theme "${themeName}" does not resolve. Looked in:\n${looked.map((p) => `    ${p}`).join('\n')}${hint}`)
   } else if (pack.problems.length) {
     choiceErrors.push(...pack.problems.map((p) => `theme "${themeName}": ${p}`))
   } else if (pack.kind === 'npm') {

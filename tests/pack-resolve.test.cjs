@@ -138,6 +138,20 @@ test('check-pack refuses a named layout kit, but default is the shell built-in',
   assert.match(r.out, /layout\.kit "ledger" does not resolve/)
 })
 
+// A rename is a break with a signpost, not an alias: the gate refuses the old
+// name and reads `renamedFrom` so the message says where the pack went.
+test('check-pack refuses a renamed pack by name and names the new one', () => {
+  const d = tree({ pack: 'ledger' })
+  write(d, 'packs/public/coreforge-ledger/pack.json', JSON.stringify({
+    schemaVersion: 1, name: 'coreforge-ledger', version: '1.0.0', entry: 'theme.css', renamedFrom: ['ledger'],
+  }))
+  write(d, 'packs/public/coreforge-ledger/theme.css', CSS)
+  const r = runGate(d)
+  assert.equal(r.code, 1)
+  assert.match(r.out, /theme\.pack "ledger" does not resolve/)
+  assert.match(r.out, /it was renamed "coreforge-ledger" - update theme\.pack/)
+})
+
 test('the live tree passes the gate', () => {
   const out = execFileSync(process.execPath, [path.join(REPO, 'lib', 'gates', 'check-pack.mjs')], { cwd: REPO, encoding: 'utf8' })
   assert.match(out, /PACK: PASS \(theme\.pack "default" resolves to web[\\/]src[\\/]themes[\\/]default\.css/)
