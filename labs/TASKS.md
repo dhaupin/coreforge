@@ -1263,3 +1263,18 @@ Two bugs the rename exposed, both caught by looking at what the template actuall
 One real bug found: `coreforge create --help` still advertised `app` as a profile ("app has no stamp yet") after #281 retired it. Fixed.
 
 Still unproven: the `web` build of a stamped tree (needs `npm install --prefix web`, out of scope for a matrix cell), and the mycelium/railyard probes.
+
+## 2026-12-19 - 1.9.0 is cut: v1.9.0 on npm, the release object, and the ladder green
+
+Shipped: `release/1.9.0` -> staging (#290) -> main (#291) -> tag `v1.9.0` on `5a19362e`. The publish lane ran green end to end (npm, release, verify) and the hand-run ladder agrees with it:
+
+- `verify-release --npm --allow auto`: served set == this tree's `npm pack` (193 files), identity `coreforge@1.9.0`, installed bin `--version` -> 1.9.0.
+- `verify-release --gh --tag v1.9.0 --asset coreforge-1.9.0.tgz`: release exists and is not a prerelease, GH source tarball == `git archive 5a19362e` (498 files, zero drift), asset sha512 == registry integrity.
+
+The final pass before the tag found one thing worth naming: **the release post's index row is the last claim, not the first** - it read "staged, this cut" until `npm view coreforge version` answered 1.9.0, then flipped to the date in a docs-only commit.
+
+The QA evidence for this cut lives in `labs/qa-matrix.sh`: 16 cells (landing/content/static x no publisher/npm x default/coreforge-ledger) plus docs-only, docs-off-in-config, the four-registry lane, and the docker refusal. Beyond the matrix, three trees were installed and built rather than only doctored: a local-linked stamp (7/7 pages prerendered, `coreforge build` audited by poststruct), and a tree stamped by the *published* tarball (install -> create -> tree `npm install` -> doctor PASS -> build 7/7).
+
+Family probes, for the record: **mycelium** pins `coreforge@1.8.3` and its shapes survive 1.9.0 (`profile: landing`, `kit`/`pack` default, `packs/public/mycelium-content` already namespaced); its four-publisher lane (`npm, pypi, pypi:native, crates`) renders the identical job set, checked by feeding its own `pypi.native.adopter.yml` through `publish declare` in a fresh stamp. **vant** and **pipestruct** carry no coreforge dependency (vant's mentions are docs links and a copied staging lane; pipestruct is on packstruct, and the namespace asks are packstruct#150-#152).
+
+Known, deliberate, left alone: the dogfood's own `docs-deploy.yml` (`lib/sync.mjs` in `paths:`), `docs/shell-cli.md` (`redirect_from: cli/`), and `packs/README.md` (the MANIFEST link) differ from the template render by design, so `update --adopt` records them as the site's and says so. Next after this: the preset frame (one pack per preset, the carrier layer) - coreforge#287.
