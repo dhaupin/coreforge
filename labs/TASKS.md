@@ -1278,3 +1278,7 @@ The QA evidence for this cut lives in `labs/qa-matrix.sh`: 16 cells (landing/con
 Family probes, for the record: **mycelium** pins `coreforge@1.8.3` and its shapes survive 1.9.0 (`profile: landing`, `kit`/`pack` default, `packs/public/mycelium-content` already namespaced); its four-publisher lane (`npm, pypi, pypi:native, crates`) renders the identical job set, checked by feeding its own `pypi.native.adopter.yml` through `publish declare` in a fresh stamp. **vant** and **pipestruct** carry no coreforge dependency (vant's mentions are docs links and a copied staging lane; pipestruct is on packstruct, and the namespace asks are packstruct#150-#152).
 
 Known, deliberate, left alone: the dogfood's own `docs-deploy.yml` (`lib/sync.mjs` in `paths:`), `docs/shell-cli.md` (`redirect_from: cli/`), and `packs/README.md` (the MANIFEST link) differ from the template render by design, so `update --adopt` records them as the site's and says so. Next after this: the preset frame (one pack per preset, the carrier layer) - coreforge#287.
+
+## 2026-12-19 (night) - PM round 1: #236, the gate nobody could reach
+
+`check-fiction-signatures` sat behind `has('docs/fiction')` - a marker no shell surface creates. `check --all` therefore skipped it everywhere (mycelium reported `38 gate(s) ran, 2 skipped` while the direct call failed with six hits). The condition is the docs half now, and the test proves reach through `check --all` on a stamped tree rather than through the gate file. `check` on the dogfood went 32 -> 33 gates ran; `--all` 40 ran, 1 skipped.
