@@ -6,11 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-19
+
+Three additions and two bugs they exposed. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache.
+
+
 ### Added: the family task-key protocol (`scripts/task_ids.py`, #284)
-- **Fixed while adopting it:** the prose gate kept a private skip list, so the first local `pytest` run left `.pytest_cache/README.md` in the tree and `check-prose` graded a third party's prose (and would have graded a virtualenv's thousand READMEs - the exact failure `lib/skip-dirs.cjs` exists to prevent). It reads the shared list now, `.pytest_cache/` is gitignored, and the gate's test proves a cache, a `.venv` and a `node_modules` README are not this tree's prose.
 
 - **New work carries a key.** `T<number>-<LANE>-<nonce>` - three or more digits, an uppercase lane (`CORE` here), five Crockford Base32 characters with `I`/`L`/`O`/`U` excluded. `npm run task:id` allocates one (`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs; `--offline` is the local escape hatch), and `npm run lint:tasks` checks the tree. CI runs the check on every push, and fails on a duplicate key, a duplicate base with different nonces, a post-`T255` key without a nonce, a post-`T249` key without a lane, or an artifact no `TASKS.md` row mentions.
 - **Transcribed, not invented.** `scripts/task_ids.py` and `tests/test_task_ids.py` come from dhaupin/mycelium's reference implementation with the grammar, nonce alphabet and refusal set unchanged; the lane aliases and artifact dirs are coreforge's. The one fix over the reference: `check` on a tree that has not logged a key yet printed `max()` of an empty set and crashed - the first thing a fresh port does. The protocol's launch-prompt rule is in AGENTS.md: the main thread allocates, the worker never guesses.
+- **Fixed while adopting it:** the prose gate kept a private skip list, so the first local `pytest` run left `.pytest_cache/README.md` in the tree and `check-prose` graded a third party's prose (and would have graded a virtualenv's thousand READMEs - the exact failure `lib/skip-dirs.cjs` exists to prevent). It reads the shared list now, `.pytest_cache/` is gitignored, and the gate's test proves a cache, a `.venv` and a `node_modules` README are not this tree's prose.
 
 ### Added: a gate for the test file no runner reaches (`check-test-reach`, #261)
 

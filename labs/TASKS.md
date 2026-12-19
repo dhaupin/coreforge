@@ -1308,3 +1308,11 @@ Two things worth the receipt. The port crashed on its first `check`: a tree that
 Third finding, and the one that will bite the next agent: the first local `pytest` run left `.pytest_cache/README.md` in the tree, and `check-prose` graded it - the gate had its own private skip list, missing every cache and virtualenv entry in `lib/skip-dirs.cjs`. It now reads the shared list (plus its own `.eyes`/`.coreforge`/`_site`), and `tests/check-prose.test.cjs` proves a `.pytest_cache`, a `.venv` and a `node_modules` README are not this tree's prose. `.pytest_cache/` is gitignored.
 
 This work's own key is `T001-CORE-Y5PQC`, allocated by `next --lane CORE --offline` before the branch.
+
+## T002-CORE-NBYJ5 2026-12-19 (night) - release prep: 1.10.0
+
+Cut on paper, not tagged. `CHANGELOG.md` folds the night's five entries under `[1.10.0] - 2026-12-19` (an empty `[Unreleased]` stays on top - `tests/release-verify.test.cjs` asserts the working file carries one, and the first cut attempt broke exactly that), both `package.json` and `web/package.json` are 1.10.0, the README Status line moved with them, the dogfood's receipt was refreshed (`npm run template`, then `update --adopt`), and `docs/discussions/announcing-v1.10.0.md` is written with its index row.
+
+Two gates caught the cut in the act, which is the point of having them: `docs-post-permalinks` refused a slashless dotted permalink (`discussions/announcing-v1.10.0` - extensionless on disk, invisible to the sitemap), and the release-notes test refused a CHANGELOG with no `[Unreleased]` heading. Both were one-line fixes, both would have shipped silently otherwise.
+
+Battery on the branch: 670 tests / 0 fail, `check` 34 gates, `check --all` 42 ran / 1 skipped, `lint:docs`, `doctor` 0 fails. The tag (`v1.10.0`) and the publish are the maintainer's call - the release lane publishes on tag push via OIDC, and this receipt is the state it starts from.
