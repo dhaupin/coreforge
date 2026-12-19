@@ -1231,3 +1231,12 @@ The user's direction after the `app` retirement: profiles are seeds, not types, 
 - **Found on the way**: `doctor`'s LANE receipt threw "could not render" on a deliberate no-publisher tree; new `declaresPublishers()` reads the raw declaration (an empty set is refused by `declaredRelease` on purpose).
 - Tests: 655/655 (`npm test`), battery + doctor green. Three tests that assumed every stamp carries a lane were updated to declare one (the round-trip test now asserts the absence).
 - Also landed: **tresridge** `profile: 'site'` -> `'landing'` (dhaupin/tresridge#86, merged to `staging`; the gate failed on their pinned 1.7.0 too - it just never ran, tier 3 there). And **packstruct**: issue dhaupin/packstruct#148 (a registry page for adopting projects) + PR dhaupin/packstruct#149 (a "Projects using packstruct" section - 16 repos verified by walking `packs/`).
+
+## 2026-12-19 - packs get a namespace (and the family gets a spec ask)
+
+The user's call: `packs/public/presets` is too generic, so a pack name carries its project (`coreforge-presets`, `crashtest-<pack>`), flat, enforced by the linter.
+
+- **Filed packstruct#150** (feature): require a dash in every pack name (flat over subdirs - one regex, no nested walk, cannot be half-namespaced), plus a rename/alias contract (`renamedFrom` in the manifest, a lint that fails an old name still in the tree, a host resolution order, optional `deprecatedSince`). Explicitly recommended AGAINST a central alias registry and prefix/wildcard aliasing - the squatting surface.
+- **Renamed coreforge's own pack**: `packs/public/ledger` -> `packs/public/coreforge-ledger`, manifest name updated, `renamedFrom: ["ledger"]` recorded. Host-side alias (`PACK_ALIASES`) keeps `--theme ledger` working and stamps the new name; `docs/theme.md` states the rule.
+- Tests: 656/656 (new: the alias stamps the new name and writes no old directory), battery + doctor green.
+- Still open in the family: every other repo's packs are unprefixed (crashtest 9, poststruct 12, govstruct 14, vant 24, eyestruct 6) - blocked on packstruct#150's alias contract, since a mass rename without one strands whoever vendors those packs.

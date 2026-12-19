@@ -135,10 +135,10 @@ test('theme.js imports the generated map and scheme list instead of carrying the
   assert.deepEqual(generated, ['petrol', ...schemesOf(readThemePack(REPO))])
 })
 
-test('the ledger pack derives its own warm paper, so a swap moves the boot too', async () => {
+test('the coreforge-ledger pack derives its own warm paper, so a swap moves the boot too', async () => {
   const { paperMap } = await paper()
   const { readThemePack } = await import(path.join(REPO, 'lib', 'theme-pack.mjs'))
-  const ledger = paperMap(readThemePack(REPO, 'ledger'))
+  const ledger = paperMap(readThemePack(REPO, 'coreforge-ledger'))
   assert.deepEqual(ledger.petrol, { dark: '#141310', light: '#f8f5ef' })
 })
 
@@ -150,16 +150,16 @@ test('check-theme-boot refuses a drifted boot file', () => {
     fs.copyFileSync(path.join(REPO, rel), path.join(dir, rel))
   }
   fs.mkdirSync(path.join(dir, 'packs/public'), { recursive: true })
-  fs.cpSync(path.join(REPO, 'packs/public/ledger'), path.join(dir, 'packs/public/ledger'), { recursive: true })
+  fs.cpSync(path.join(REPO, 'packs/public/coreforge-ledger'), path.join(dir, 'packs/public/coreforge-ledger'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'site.config.js'),
-    read('site.config.js').replace(/pack: 'default'/, "pack: 'ledger'"))
+    read('site.config.js').replace(/pack: 'default'/, "pack: 'coreforge-ledger'"))
   const run = () => {
     try { return { code: 0, out: execFileSync(process.execPath, [path.join(REPO, 'lib/gates/check-theme-boot.mjs'), '--root', dir], { encoding: 'utf8' }) } }
     catch (e) { return { code: e.status ?? 1, out: (e.stdout || '') + (e.stderr || '') } }
   }
   const drifted = run()
   assert.equal(drifted.code, 1)
-  assert.match(drifted.out, /web\/src\/theme-paper\.js has DRIFTED from theme\.pack "ledger"/)
+  assert.match(drifted.out, /web\/src\/theme-paper\.js has DRIFTED from theme\.pack "coreforge-ledger"/)
   fs.writeFileSync(path.join(dir, 'web/index.html'), read('web/index.html') + '\n<meta name="theme-color" content="#000" />\n')
   assert.match(run().out, /carries a static theme-color meta/)
 })
@@ -187,9 +187,9 @@ test('check-theme-boot refuses a manifest painted with the wrong half of the pac
     fs.copyFileSync(path.join(REPO, rel), path.join(dir, rel))
   }
   fs.mkdirSync(path.join(dir, 'packs/public'), { recursive: true })
-  fs.cpSync(path.join(REPO, 'packs/public/ledger'), path.join(dir, 'packs/public/ledger'), { recursive: true })
+  fs.cpSync(path.join(REPO, 'packs/public/coreforge-ledger'), path.join(dir, 'packs/public/coreforge-ledger'), { recursive: true })
   fs.writeFileSync(path.join(dir, 'site.config.js'),
-    read('site.config.js').replace(/pack: 'default'/, "pack: 'ledger'"))
+    read('site.config.js').replace(/pack: 'default'/, "pack: 'coreforge-ledger'"))
   const run = () => {
     try { return { code: 0, out: execFileSync(process.execPath, [path.join(REPO, 'lib/gates/check-theme-boot.mjs'), '--root', dir], { encoding: 'utf8' }) } }
     catch (e) { return { code: e.status ?? 1, out: (e.stdout || '') + (e.stderr || '') } }

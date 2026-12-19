@@ -30,7 +30,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
-import { resolveThemePack, packSearchPaths } from '../lib/theme-pack.mjs'
+import { resolveThemePack, packSearchPaths, PACK_ALIASES } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { ownership } from '../lib/ownership.mjs'
@@ -533,7 +533,14 @@ function create(root) {
   // The three site-owned choices are validated BEFORE a file is written, the
   // way the identity is: a pack name that resolves to nothing would otherwise
   // produce a site whose battery refuses on the first `npm run check`.
-  const themeName = answers.theme || 'default'
+  // A renamed pack keeps its old flag working but stamps the new name: a tree
+  // that carried `theme.pack: 'ledger'` must not get a vendored directory called
+  // `coreforge-ledger` under a config that names `ledger`.
+  const requestedTheme = answers.theme || 'default'
+  const themeName = PACK_ALIASES[requestedTheme] || requestedTheme
+  if (themeName !== requestedTheme) {
+    console.log(`create: theme "${requestedTheme}" was renamed "${themeName}" - stamping the new name`)
+  }
   // The site-owned theme lives in the template the stamp copies, not at the
   // package root: `check:pack` keeps `web/` out of the tarball, so a resolver
   // rooted only at PKG_ROOT finds the theme in a checkout and never from npm.
@@ -600,7 +607,7 @@ function create(root) {
   // set it was made with - `[]` when the caller asked for no lane at all. It is
   // a copy: `site.publishers` is the raw answer, and the "npm is declared first"
   // line reads it to tell a caller's ordering from the renderer's.
-  const stampSite = { ...site, publishers: publishers || [] }
+  const stampSite = { ...site, publishers: publishers || [], themePack: themeName }
   // A publisher's job reads a file at cut time (pypi -> pyproject.toml, crates
   // -> Cargo.toml), and a qualified publisher ships its own job fragment. The
   // template stamps none of them, so declaring one produced a tree that refused
