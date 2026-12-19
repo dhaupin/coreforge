@@ -29,10 +29,30 @@ test.after(() => {
 
 const ANSWERS = ['--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme']
 
+/**
+ * Pack a snapshot, not the live tree. `npm pack` reads every file it ships, and
+ * node:test runs test FILES in parallel - a sibling test planting a fixture
+ * inside templates/site/ makes the pack read a half-written file and fail with
+ * EOF (the same shape that killed CI on icon-512.png, house rule 10).
+ */
+function snapshotRepo() {
+  const snap = tmp()
+  fs.cpSync(REPO, snap, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(REPO, src)
+      if (!rel) return true
+      return !['node_modules', '.git'].includes(rel.split(path.sep)[0])
+    },
+  })
+  return snap
+}
+
 /** Unpack the package the way npm would, minus the dependency install. */
 function unpackedPackage() {
   const packDir = tmp()
-  execFileSync('npm', ['pack', '--pack-destination', packDir, '--silent'], { cwd: REPO, stdio: 'pipe' })
+  const snap = snapshotRepo()
+  execFileSync('npm', ['pack', '--pack-destination', packDir, '--silent'], { cwd: snap, stdio: 'pipe' })
   const tgz = fs.readdirSync(packDir).find((f) => f.endsWith('.tgz'))
   assert.ok(tgz, 'npm pack must mint a tarball')
   const pkg = path.join(tmp(), 'pkg')
