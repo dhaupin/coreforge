@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the family task-key protocol (`scripts/task_ids.py`, #284)
+
+- **New work carries a key.** `T<number>-<LANE>-<nonce>` - three or more digits, an uppercase lane (`CORE` here), five Crockford Base32 characters with `I`/`L`/`O`/`U` excluded. `npm run task:id` allocates one (`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs; `--offline` is the local escape hatch), and `npm run lint:tasks` checks the tree. CI runs the check on every push, and fails on a duplicate key, a duplicate base with different nonces, a post-`T255` key without a nonce, a post-`T249` key without a lane, or an artifact no `TASKS.md` row mentions.
+- **Transcribed, not invented.** `scripts/task_ids.py` and `tests/test_task_ids.py` come from dhaupin/mycelium's reference implementation with the grammar, nonce alphabet and refusal set unchanged; the lane aliases and artifact dirs are coreforge's. The one fix over the reference: `check` on a tree that has not logged a key yet printed `max()` of an empty set and crashed - the first thing a fresh port does. The protocol's launch-prompt rule is in AGENTS.md: the main thread allocates, the worker never guesses.
+
 ### Added: a gate for the test file no runner reaches (`check-test-reach`, #261)
 
 - **A suite that collects zero times now fails the battery.** The gate reads `.github/workflows/*.yml` `run:` blocks and `package.json` scripts (expanded through `npm run`, depth-capped), resolves what `pytest`, `python -m unittest discover` and `node --test` actually reach - including pytest's own `testpaths` - and names every test file none of them can reach, with the runners it considered. mycelium's 1,271-line sidecar suite sat behind `testpaths = ["tests"]` and a bare `pytest` for as long as the file existed; 29 tests, zero collected, and no gate could see it because `check` grades content and `check-shipped` grades output, and neither knows what the workflows execute.

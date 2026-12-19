@@ -76,6 +76,15 @@ jobs:
       # serde, determinism note). Same ritual as the README.
       - name: Shell gates
         run: npm run check && npm run lint:docs
+      # Task keys (coreforge#284): the family protocol's reference allocator,
+      # ported from dhaupin/mycelium with the grammar unchanged. Its own tests
+      # and the local check - `--github` is the maintainer's release-time scan,
+      # not a push-time gate, so CI stays offline.
+      - name: Task keys
+        run: |
+          python3 -m pip install --quiet pytest
+          python3 -m pytest -q tests/test_task_ids.py
+          python3 scripts/task_ids.py check
 
       # The landing shell builds through the engine's own gates: prestruct
       # build (whose audit ends "0 failures"), and the engine's own 404 head

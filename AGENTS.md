@@ -87,6 +87,19 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 
 11. **A page on both halves lives once.** `web/src/shared/<name>.md` is the only copy of a page that appears on the landing and in the docs lane. The landing renders it through `web/src/components/Markdown.jsx` (a dependency-free subset: headings, paragraphs, lists, fences, quotes, inline code/bold/italic/links - anything richer could not survive the projection); `sync` writes `docs/<name>.md` from the same body, adding the frontmatter the docs lane owns (permalink, layout) and prefixing `site.baseurl` on root-relative links. The split follows the ownership contract: `web/src/shared/` is site-owned (the words are the site's, and `update` never rewrites them), `docs/<name>.md` is GENERATED (a hand edit is drift, and `sync --check` refuses it). A tree stamped before a page existed reports it under `needs:` and `--write-needs` seeds it. Never write the same argument twice - one half will drift, and nothing will notice.
 
+## Task keys (the family protocol)
+
+New work carries a key: `T<number>-<LANE>-<nonce>` - three or more digits, an uppercase lane, five Crockford Base32 characters (`I`, `L`, `O`, `U` excluded). Coreforge's lane is `CORE`. The reference implementation is `scripts/task_ids.py`, transcribed from dhaupin/mycelium with the grammar unchanged:
+
+```bash
+npm run task:id                 # python3 scripts/task_ids.py next --lane CORE
+npm run lint:tasks              # python3 scripts/task_ids.py check
+```
+
+`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs, so it needs GitHub auth; `--offline` is the explicit local-only escape hatch. `check` runs on every push in `test.yml` and fails on duplicate full keys, duplicate bases with different nonces, a key from `T255` without a nonce, a key from `T249` without a lane, or an artifact with no `TASKS.md` mention.
+
+**The main thread allocates; the worker never guesses.** A subagent's launch prompt carries the full key, and the branch slug, commit subject, PR title, receipt filename and task-log row all use it (`core/t001-y5pqc-task-keys`, `... (T001-CORE-Y5PQC)`). Merged keys are frozen - never rewrite history to add a nonce.
+
 ## What the rig does not do (and where the seam is)
 
 The rig stamps a shell: React/Vite landing plus the Jekyll docs lane. A site whose output an external generator owns (Python, Rust, Go) does not get a profile, a bridge, or a scaffold - it gets the two output-only audits, which read any dir: `check-head` and `check-shipped` with `--root . --dist <dir>`. Edge functions are not stamped either; the routing rules that bite (`_routes.json`, no SPA fallback, the CSP's `connect-src 'self'`) live in DEPLOY.md. Choose the shell when you want the shell; choose the audits when you only want the grades.

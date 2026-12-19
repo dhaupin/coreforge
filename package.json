@@ -39,7 +39,9 @@
     "theme:check": "node lib/gates/check-pack.mjs && node lib/gates/check-theme-pack.cjs && node lib/gates/check-contrast.cjs && node lib/gates/check-tokens.cjs && node lib/gates/check-theme-boot.mjs",
     "perf:check": "node lib/gates/check-performance.cjs",
     "verify": "npm test && npm run check && npm run lint:docs",
-    "lint:prose": "node lib/gates/check-prose.cjs"
+    "lint:prose": "node lib/gates/check-prose.cjs",
+    "task:id": "python3 scripts/task_ids.py next --lane CORE",
+    "lint:tasks": "python3 scripts/task_ids.py check"
   },
   "keywords": [
     "boilerplate",
