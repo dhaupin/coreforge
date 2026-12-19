@@ -85,8 +85,8 @@ create answers (flags or <dir>/site.json):
 create also selects the site-owned layers, and vendors a pack the site keeps:
   --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
   --layout <pack>    a layout kit, a pack at packs/public/<name>/ with layout.jsx
-  --profile <name>   landing | content | docs | static | app (checked against the stamped routes;
-                     docs implies --docs-only, app has no stamp yet)
+  --profile <name>   landing | content | docs | static (checked against the stamped routes;
+                     docs implies --docs-only)
                      static ships the prerendered HTML with no client bundle (#151)
 `
 
