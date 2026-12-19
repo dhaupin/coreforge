@@ -464,6 +464,36 @@ test('update removes a generated lane the config no longer declares (issue #298)
   }
 })
 
+test('update rewrites inbound links to a page it moved (issue #298)', () => {
+  // A shell page that moved URL has to carry the site-owned pages that linked
+  // to it, or the tree eats a docs-links failure for a change it never made.
+  const dir = tmp('coreforge-links-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'links-site')
+    // The pre-rename shape: the page is docs/cli.md, byte-identical to what the
+    // shell wrote, so the receipt still calls it ours and the move fires.
+    writeFileSync(join(dir, 'docs', 'cli.md'), readFileSync(join(dir, 'docs', 'shell-cli.md')))
+    rmSync(join(dir, 'docs', 'shell-cli.md'))
+    const stampFile = join(dir, '.coreforge', 'stamp.json')
+    const st = JSON.parse(readFileSync(stampFile, 'utf8'))
+    st.files['docs/cli.md'] = st.files['docs/shell-cli.md']
+    delete st.files['docs/shell-cli.md']
+    writeFileSync(stampFile, JSON.stringify(st, null, 2) + '\n')
+    // discussions/ is site-owned; a link there is the site's own prose.
+    const page = join(dir, 'docs', 'discussions', 'index.md')
+    mkdirSync(dirname(page), { recursive: true })
+    appendFileSync(page, '\nSee the [CLI](/links-site/cli/).\n')
+
+    const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.match(up.stdout, /links rewritten \/cli\/ -> \/shell-cli\//)
+    assert.match(readFileSync(page, 'utf8'), /\/links-site\/shell-cli\//)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('update refuses a tree stamped by a newer coreforge', () => {
   const dir = tmp('coreforge-downgrade-')
   try {
