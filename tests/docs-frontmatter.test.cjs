@@ -41,6 +41,20 @@ test('a whole fixture page passes', () => {
   assert.match(r.out, /FRONTMATTER: PASS/)
 })
 
+test('a missing field names the four-field contract and one example', () => {
+  const r = run(fixture('permalink: /\nlayout: default\ntitle: "Home"'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /missing frontmatter field "description"/)
+  // The gate knows the contract; the refusal states it rather than making the
+  // reader reverse-engineer it from a page that passes (#302).
+  assert.match(r.out, /the contract - every docs page carries these four fields/)
+  assert.match(r.out, /^ {2}permalink {4}baseurl-relative path/m)
+  assert.match(r.out, /^ {2}layout {7}the Jekyll layout/m)
+  assert.match(r.out, /^ {2}title {8}the page title/m)
+  assert.match(r.out, /^ {2}description {2}one sentence for search results/m)
+  assert.match(r.out, /^ {2}permalink: about$/m, 'one correct example')
+})
+
 test('an unquoted colon-space in a REQUIRED field is refused by name', () => {
   const r = run(fixture('permalink: /\nlayout: default\ntitle: "Home"\ndescription: slots: generated'))
   assert.equal(r.code, 1, r.out)

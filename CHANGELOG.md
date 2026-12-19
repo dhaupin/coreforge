@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `create` names the receipt it cannot write, and the docs gate states its contract (#302)
+
+- **A partial stamp is told what it left behind.** A real repo already has files, so `create` skips them (never clobbers) and writes no `.coreforge/stamp.json` - and the next `update` then refused a tree stamped minutes ago with "this site predates the update model". The skip was one line in the middle of the log. It is a named block at the end now: the files it skipped, why a partial stamp has no single base, and the one command that baselines (`coreforge update --adopt`). A re-create over an already-stamped tree says the receipt is already in place instead, so `--adopt` is never advised against a receipt that is correct. The test walks the whole recovery - create over an existing `package.json` + `README.md`, adopt, update, `update --check` says up to date - so the hint cannot drift from the truth. (The first update after adopt merges the shell keys the skipped `package.json` never got, which is why `--check` is red until it runs.)
+- **The frontmatter refusal states the contract.** The gate knew the four required fields and the permalink rule all along; a failure only counted them, so the contract had to be learned by imitating a page that passes. It now prints the four fields with their one-line rules and a correct example.
+
 ### Fixed: a moved shell page carries its inbound links (#298, leg 1)
 
 - `docs/cli.md` became `docs/shell-cli.md`, and the site-owned pages that linked to `/cli/` kept pointing at it - so an upgraded 1.5/1.6 tree failed `docs links` for a URL it never wrote. `update` now rewrites the exact old permalink of a page it moved, in site-owned docs prose only, and names every rewrite (`docs/index.md: links rewritten /cli/ -> /shell-cli/ (the page moved)`). Verified end-to-end on a real 1.6.0 stamp: `DOCS LINKS: PASS` where it was `FAIL (1 broken)`.

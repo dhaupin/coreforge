@@ -832,7 +832,6 @@ async function create(root) {
     )
   }
   console.log(`create: wrote ${created.length} file(s) into ${root}/`)
-  if (skipped.length) console.log(`create: skipped ${skipped.length} existing file(s) (never clobber): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ', ...' : ''}`)
   if (residue.length) {
     console.error('create: FAIL (placeholder residue - the answer set is incomplete)')
     for (const r of residue) console.error('  ' + r)
@@ -862,8 +861,23 @@ async function create(root) {
       else delete stampFiles[rel]
     }
     writeStamp(root, { coreforge: pkg.version, files: stampFiles })
+  } else if (existsSync(join(root, '.coreforge', 'stamp.json'))) {
+    // A re-create over a stamped tree: the receipt this run does not write is
+    // already on disk, and `--adopt` would re-record it - so the block below
+    // (which exists for a FIRST stamp into an existing repo) would be bad advice.
+    console.log(`create: skipped ${skipped.length} existing file(s) (never clobber); the receipt is already in place - \`coreforge update --check\` is the next step`)
   } else {
-    console.log('create: existing files were skipped, so no stamp receipt was written - run `coreforge update --adopt` to baseline')
+    // A real repo already has files, so `create` skips them and writes no
+    // receipt - and the next `update` then refuses a tree stamped minutes ago
+    // (#302). The skip used to be one line mid-log; the base it leaves missing
+    // is named here, where it bites, with the command that restores it.
+    const named = skipped.slice(0, 8)
+    const rest = skipped.length - named.length
+    console.log(`create: NO RECEIPT (${skipped.length} existing file(s) were skipped - create never clobbers)`)
+    console.log(`  skipped: ${named.join(', ')}${rest ? `, ... (${rest} more)` : ''}`)
+    console.log('  the receipt records the bytes this shell wrote; with files skipped there is no single base, so none was written')
+    console.log("  `update` needs that base to tell the shell's files from yours - record the tree as it stands now:")
+    console.log('    coreforge update --adopt')
   }
   if (presetApplied.length) console.log(`preset: ${answers.preset} - ${presetApplied.join(', ')}`)
   console.log('create: next - npm install, then `coreforge doctor`; later, `coreforge update --check`')
