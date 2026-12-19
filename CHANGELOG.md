@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: an upgrade reconciles the release lane with its declaration (#298, leg 3)
+
+- A tree stamped by 1.5-1.7 carries a `publish.yml` the old shell wrote unconditionally, and the current render writes `release: { publishers: [] }` - so the release-lane gate failed a tree the site never touched, right after a clean `update`. Generated surfaces are `sync`'s and `publish declare`'s, so the update walk skips them and nothing reconciled the two. `update` now removes the shell's lane when the config declares no publishers, names it in the report, and drops its receipt row; `--check` names it without writing, and a tree that declares publishers keeps its lane.
+- Found by the upgrade matrix: stamp a site with each published version, upgrade with the current tarball, run the battery. 1.8.1/1.8.3/1.9.0 upgrade clean; 1.5.1/1.6.0/1.7.0 (1,510 downloads a week) land red on three gates. Legs 1 (a moved docs page leaves an inbound link broken in a site-owned page) and 2 (the config re-render invents `routes` from nav that the tree's `routes.jsx` never had) stay open in #298.
+
 ## [1.10.0] - 2026-12-19
 
 Three additions and two bugs they exposed. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache.

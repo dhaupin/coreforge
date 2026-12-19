@@ -1316,3 +1316,11 @@ Cut on paper, not tagged. `CHANGELOG.md` folds the night's five entries under `[
 Two gates caught the cut in the act, which is the point of having them: `docs-post-permalinks` refused a slashless dotted permalink (`discussions/announcing-v1.10.0` - extensionless on disk, invisible to the sitemap), and the release-notes test refused a CHANGELOG with no `[Unreleased]` heading. Both were one-line fixes, both would have shipped silently otherwise.
 
 Battery on the branch: 670 tests / 0 fail, `check` 34 gates, `check --all` 42 ran / 1 skipped, `lint:docs`, `doctor` 0 fails. The tag (`v1.10.0`) and the publish are the maintainer's call - the release lane publishes on tag push via OIDC, and this receipt is the state it starts from.
+
+## T003-CORE-7XX9S 2026-12-19 (night) - hardening round 5: the upgrade matrix finds the real bug
+
+npm says 3,895 downloads a week spread across 1.4-1.9 (1.7.0 645, 1.5.1 526, 1.8.1 387, 1.5.0 370, 1.6.0 339). That spread is the finding: the plurality use case is not `create`, it is `update` from an old stamp. So the matrix stamps a site with each published version (global install of that version, `create` into an empty dir) and upgrades it with the current tarball.
+
+Result: 1.8.1/1.8.3/1.9.0 upgrade clean; 1.5.1/1.6.0/1.7.0 land red on three gates, none of which they failed before the update. Filed as #298 with reproductions and three legs. Leg 3 fixed here (a generated `publish.yml` outliving `release: { publishers: [] }` - the update walk skips generated surfaces, so nothing reconciled it); legs 1 and 2 stay open, and leg 2 wants the render to stop re-deriving site data, which is a decision, not a patch.
+
+Two methodology notes for whoever repeats this. `npm init -y` before `create` is NOT the same tree: create skips the existing package.json and writes no receipt, so every later `update` says "predates the update model" - the first run of this matrix measured that instead of the upgrade. Install the old CLI globally into a prefix and `create` into an empty dir. And check the tree with the OLD version's own gates before upgrading: the pre-upgrade 1.6/1.7 trees fail only OWNERSHIP, which is how we know the other three failures are the upgrade's doing and not the stamp's.
