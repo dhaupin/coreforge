@@ -323,7 +323,10 @@ function checkTree(root, opts = {}) {
     // they drift, and only a clean install notices (issue #203).
     ['gates/check-lock.cjs', 'lock', 2, () => has('web/package-lock.json') || has('package-lock.json')],
     ['gates/check-language.cjs', 'language', 2, () => true],
-    ['gates/check-fiction-signatures.cjs', 'fiction signatures', 2, () => has('docs/fiction')],
+    // The docs half is the condition, not a marker file: `docs/fiction` was
+    // never created by anything the shell ships, so the gate was unreachable
+    // through `check --all` in every tree including this one (#236).
+    ['gates/check-fiction-signatures.cjs', 'fiction signatures', 2, () => docs],
     ['gates/check-forms.cjs', 'forms', 2, () => web],
     ['gates/check-media.cjs', 'media', 2, () => web],
     ['gates/check-overlays.cjs', 'overlays', 2, () => web],

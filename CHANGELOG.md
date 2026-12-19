@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a gate the documented command could not reach
+
+- **`check-fiction-signatures` was registered behind `has('docs/fiction')`**, a path nothing in the shell creates, documents, or ships - so `coreforge check --all` skipped it in every tree, this one included, and the only way to run it was to call the file by hand. mycelium found it the hard way: `check --all` said `38 gate(s) ran, 2 skipped` and exited 0 while the direct run failed with six real hits. The docs half is the condition now (`() => docs`), which is the same rule its neighbours in the docs family use, and `tests/fiction-allow.test.cjs` proves reach through the command rather than through the file (#236).
+
 ## [1.9.0] - 2026-12-19
 
 ### Fixed: the token pass split the pack namespace, and the layout slot could not pass the lint

@@ -98,3 +98,28 @@ test('the same claim in the site own docs still refuses', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// #236: the gate was registered behind `has('docs/fiction')`, a path nothing
+// ships or documents, so `check --all` skipped it in every tree - the gate was
+// reachable only by calling the file by hand. A docs tree is the condition now.
+test('check --all runs the fiction gate on a stamped tree', () => {
+  const { mkdtempSync, rmSync } = require('node:fs')
+  const { tmpdir } = require('node:os')
+  const { spawnSync } = require('node:child_process')
+  const CLI = path.join(REPO, 'bin', 'coreforge.mjs')
+  const dir = mkdtempSync(path.join(tmpdir(), 'coreforge-fiction-reach-'))
+  try {
+    const created = spawnSync(process.execPath, [CLI, 'create', '--dir', dir, '--name', 'reachprobe', '--url', 'https://reachprobe.example.com', '--repo', 'dhaupin/reachprobe'], { encoding: 'utf8' })
+    assert.equal(created.status, 0, created.stdout + created.stderr)
+    // assembled from parts so this test's own line is not a hit
+    const planted = ['This product is 100%', 'secure', 'and', 'unha' + 'ckable.'].join(' ')
+    fs.writeFileSync(path.join(dir, 'CLAIMS.md'), planted + '\n')
+    const r = spawnSync(process.execPath, [CLI, 'check', dir, '--all'], { encoding: 'utf8' })
+    const out = (r.stdout || '') + (r.stderr || '')
+    assert.notEqual(r.status, 0, out)
+    assert.match(out, /FICTION SIGNATURES/, out)
+    assert.match(out, /CLAIMS\.md:1/, out)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
