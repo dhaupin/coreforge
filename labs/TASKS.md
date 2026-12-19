@@ -1290,3 +1290,11 @@ Three layers, one validator: `lib/presets.mjs` holds the frame (`routes`, `docsO
 Two things fell out of the build. A pack's entry imports the tool by package name, and the template's token pass would have rewritten `coreforge/presets` to `<site>/presets` - an import that resolves to nothing - so `lib/template.mjs` now maps that subpath to `__COREFORGE_CLI__` like the CLI's other spellings. And the new `exports` map made `verify-release`'s consumer probe try `require('coreforge')`: a subpath-only map is not a loadable root, so the probe now checks for a `"."` entry and skips by name, which is what it was already doing before the map existed.
 
 New gate: `presets` (tier 2, `packs/` present) - every preset pack in a tree loads, normalizes, and matches its manifest's `entry`. Slice 2 (the carrier: custom fields and tree-relative hooks) is still open on #287.
+
+## 2026-12-19 (night) - PM round 3: #261, a test file no runner reaches
+
+`lib/gates/check-test-reach.cjs`: workflows + `package.json` scripts in, reach out. `pytest` resolves through `testpaths` (pyproject/pytest.ini/setup.cfg), `unittest discover -s`, `node --test <targets|globs>`, and `npm test`/`npm run x` expand transitively to depth 4. A target it cannot parse adds nothing - the gate may miss, never invent - and a deliberate exception is a `test-reach: allow` line in the file's header.
+
+Proven against the real shape: a fixture with `testpaths = ["tests"]`, a sidecar suite under `integrations/sidecar/`, and a bare `pytest` in CI reds by name, exactly as mycelium's did; an orphan `*.test.mjs` outside the glob reds too; both clear with the header. The dogfood passes (90 test files, 2 runner targets). Tier 3, plus the CI `check` chain.
+
+One bug in the gate's own first draft is worth the receipt: `expandScript` wraps a nested npm script in parens for grouping, so the parsed target carried a trailing `)` and matched nothing - all 89 dogfood tests looked unreachable. The gate cried wolf on its first run, which is the only reason the paren strip exists.

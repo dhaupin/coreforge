@@ -342,6 +342,11 @@ function checkTree(root, opts = {}) {
     // recipe that does not normalize should fail here, not in the `create` that
     // tries to use it (coreforge#287).
     ['gates/check-presets.cjs', 'presets', 2, () => has('packs')],
+    // Tier 3: it reads workflow YAML and package.json scripts, which is most
+    // trees but not all of them - a tree that runs its tests from a Makefile
+    // would see false reds, so it stays behind --all until a runner it cannot
+    // parse shows up twice (coreforge#261).
+    ['gates/check-test-reach.cjs', 'test reach', 3, () => true],
     ['gates/check-static-profile.cjs', 'static profile', 2, () => has('web/dist')],
     ['gates/check-theme-boot.mjs', 'theme boot', 2, () => has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
