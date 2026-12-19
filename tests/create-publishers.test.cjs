@@ -82,14 +82,61 @@ test('create --publishes declares the set and renders the lane to match', () => 
   }
 })
 
-test('create without --publishes stays npm-only', () => {
+// A stamp with no publishers makes no promise to cut, and the CLI's own refusal
+// already said so ("drop --publishes to stamp without a lane") while the template
+// shipped one anyway. The declaration and the lane now agree on "none".
+test('create without --publishes stamps no lane and declares no publisher', () => {
   const { dir, res } = stamp(['--name', 'demo2', '--url', 'https://demo2.example.com', '--repo', 'acme/demo2'])
   try {
     assert.equal(res.status, 0, res.stdout + res.stderr)
     const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+    assert.match(cfg, /release: \{ publishers: \[\], refuseZero: false \}/)
+    assert.equal(existsSync(join(dir, '.github/workflows/publish.yml')), false, 'no lane without a publisher')
+    assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).private, true, 'a website stays private')
+    assert.match(res.stdout, /no release lane \(no publishers declared\)/)
+    // the lane is the one thing that does not land; the rest of the CI does
+    for (const lane of ['test.yml', 'docs-deploy.yml', 'staging-ff-sync.yml']) {
+      assert.equal(existsSync(join(dir, '.github/workflows', lane)), true, `${lane} still ships`)
+    }
+    const doctor = spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'doctor', dir], { encoding: 'utf8' })
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
+    assert.match(doctor.stdout, /LANE: none \(no publishers declared\)/)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+// The lane is addable later: that is the whole point of declaring rather than
+// stamping, and `publish declare` has to render a lane the renderer agrees with.
+test('publish declare renders the lane a lane-less stamp opted out of', () => {
+  const { dir, res } = stamp(['--name', 'demo4', '--url', 'https://demo4.example.com', '--repo', 'acme/demo4'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const declared = spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'publish', 'declare', '--publishes', 'npm', dir], { encoding: 'utf8' })
+    assert.equal(declared.status, 0, declared.stdout + declared.stderr)
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
     assert.match(cfg, /release: \{ publishers: \['npm'\], refuseZero: false \}/)
-    const lane = readFileSync(join(dir, '.github/workflows/publish.yml'), 'utf8')
-    assert.doesNotMatch(lane, /publish-pypi/)
+    assert.equal(existsSync(join(dir, '.github/workflows/publish.yml')), true)
+    const check = spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'publish', 'declare', '--check', dir], { encoding: 'utf8' })
+    assert.equal(check.status, 0, check.stdout + check.stderr)
+    // and the tree is green once the derived surfaces follow the new declaration
+    spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'sync', dir], { encoding: 'utf8' })
+    const doctor = spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'doctor', dir], { encoding: 'utf8' })
+    assert.equal(doctor.status, 0, doctor.stdout + doctor.stderr)
+  } finally {
+    rmSync(join(dir, '..'), { recursive: true, force: true })
+  }
+})
+
+// `update` must not hand the lane back: the lane is a generated file, so it is
+// not part of the shell walk, and a tree that opted out stays opted out.
+test('update does not write a lane back into a lane-less tree', () => {
+  const { dir, res } = stamp(['--name', 'demo5', '--url', 'https://demo5.example.com', '--repo', 'acme/demo5'])
+  try {
+    assert.equal(res.status, 0, res.stdout + res.stderr)
+    const upd = spawnSync(process.execPath, [join(ROOT, 'bin/coreforge.mjs'), 'update', dir], { encoding: 'utf8' })
+    assert.equal(upd.status, 0, upd.stdout + upd.stderr)
+    assert.equal(existsSync(join(dir, '.github/workflows/publish.yml')), false, 'update resurrected the lane')
   } finally {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }

@@ -43,9 +43,11 @@ test('create + sync + doctor is a clean round trip', () => {
     const created = cli(['create', dir]);
     assert.equal(created.status, 0, created.stderr);
     assert.match(created.stdout, /create: wrote/);
-    // The two tool-coupled lanes the site template excludes are stamped here.
+    // The tool-coupled test lane is stamped here; the publish lane is not, because
+    // this stamp declared no publisher (`publish declare` adds it later).
     assert.ok(existsSync(join(dir, '.github', 'workflows', 'test.yml')));
-    assert.ok(existsSync(join(dir, '.github', 'workflows', 'publish.yml')));
+    assert.ok(!existsSync(join(dir, '.github', 'workflows', 'publish.yml')));
+    assert.match(created.stdout, /no release lane \(no publishers declared\)/);
     // The identity is filled (no surviving token) and the wordmark is the adopter's.
     const cfg = require('node:fs').readFileSync(join(dir, 'site.config.js'), 'utf8');
     assert.doesNotMatch(cfg, /__[A-Z][A-Z_]*__/);
