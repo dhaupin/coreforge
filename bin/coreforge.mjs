@@ -21,7 +21,7 @@
 // site half travels by `create` (templates/site + templates/adopter). The
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
-import { applyPublishers, normalizePublishers, missingManifests, missingManifestError } from '../lib/publish/render.cjs'
+import { applyPublishers, normalizePublishers, missingManifests, missingManifestError, declaresPublishers } from '../lib/publish/render.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
@@ -596,6 +596,11 @@ function create(root) {
     // no lane is not what the caller asked for, it is what a typo looks like.
     choiceErrors.push('no publishers - pass at least one (npm, pypi, crates, docker), or drop --publishes to stamp without a lane')
   }
+  // The declaration is what the lane is rendered from, so the stamp carries the
+  // set it was made with - `[]` when the caller asked for no lane at all. It is
+  // a copy: `site.publishers` is the raw answer, and the "npm is declared first"
+  // line reads it to tell a caller's ordering from the renderer's.
+  const stampSite = { ...site, publishers: publishers || [] }
   // A publisher's job reads a file at cut time (pypi -> pyproject.toml, crates
   // -> Cargo.toml), and a qualified publisher ships its own job fragment. The
   // template stamps none of them, so declaring one produced a tree that refused
@@ -647,7 +652,12 @@ function create(root) {
   // ship.
   // A docs-only site has no web build, but the shared pages are content, not a
   // build surface: the docs half projects them, so they must land with the tree.
-  const rels = templateFiles(TEMPLATE, ADOPTER).filter((rel) => shipsWeb(rel, site.docsOnly))
+  // A release lane is a promise to cut; a tree with no publishers makes none, and
+  // `publish declare` adds the lane when it does (the lane is a generated file,
+  // so `update` never writes one back into a tree that opted out).
+  const rels = templateFiles(TEMPLATE, ADOPTER)
+    .filter((rel) => shipsWeb(rel, site.docsOnly))
+    .filter((rel) => publishers || rel !== '.github/workflows/publish.yml')
   const created = []
   const skipped = []
   const stampFiles = {}
@@ -657,7 +667,7 @@ function create(root) {
     if (existsSync(dest)) { skipped.push(rel); continue }
     mkdirSync(dirname(dest), { recursive: true })
     const raw = readFileSync(src)
-    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), site, rel))
+    const out = isBinary(rel) ? raw : Buffer.from(fill(raw.toString('utf8'), stampSite, rel))
     writeFileSync(dest, out)
     stampFiles[rel] = sha256(out)
     created.push(rel)
@@ -677,10 +687,6 @@ function create(root) {
     if (publishes && pkg.private === true) {
       pkg.private = false
       writeFileSync(rootPkg, JSON.stringify(pkg, null, 2) + '\n')
-    } else if (!publishes && pkg.private === true && existsSync(join(root, '.github', 'workflows', 'publish.yml'))) {
-      console.log(
-        'create: package.json is "private": true - the stamped lane refuses a private package at the cut (EPRIVATE); remove it before your first release (DEPLOY.md)',
-      )
     }
   }
 
@@ -741,7 +747,7 @@ function create(root) {
   if (publishers) {
     let applied
     try {
-      applied = applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, site), site.cratesPackage || null)
+      applied = applyPublishers(root, publishers, site.refuseZero === true, (t) => fill(t, stampSite), site.cratesPackage || null)
     } catch (e) {
       // The renderer names the missing fragment or lane step; a raw stack here
       // used to land after every file was written.
@@ -755,6 +761,11 @@ function create(root) {
     console.log(`create: publishing to ${publishers.join(', ')} (site.config.js + the lane)`)
   }
 
+  if (!publishers) {
+    console.log(
+      'create: no release lane (no publishers declared) - `coreforge publish declare npm,pypi,crates,docker` renders one when you want to cut',
+    )
+  }
   console.log(`create: wrote ${created.length} file(s) into ${root}/`)
   if (skipped.length) console.log(`create: skipped ${skipped.length} existing file(s) (never clobber): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ', ...' : ''}`)
   if (residue.length) {
@@ -832,17 +843,29 @@ function doctor(root) {
   // moved the pin leaves a lane the new renderer would not produce, and nothing
   // else in the battery compares the two. Say it here, where UPDATE is already
   // the line the reader is looking at.
+  // A tree that declares no publishers ships no lane on purpose, and that is a
+  // decision to report, not a render failure.
+  let wantsLane = true
   try {
-    const want = renderPublish.laneFor(root)
-    if (want) {
-      const laneFile = join(root, '.github', 'workflows', 'publish.yml')
-      const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
-      if (have !== want) {
-        console.log('LANE: the publish lane is not the lane this coreforge renders - run `coreforge publish declare` (then `coreforge sync`)')
+    wantsLane = declaresPublishers(root)
+  } catch {
+    // An unreadable declaration is the gates' finding to report, not this line's.
+  }
+  if (!wantsLane) {
+    console.log('LANE: none (no publishers declared) - `coreforge publish declare npm` renders one')
+  } else {
+    try {
+      const want = renderPublish.laneFor(root)
+      if (want) {
+        const laneFile = join(root, '.github', 'workflows', 'publish.yml')
+        const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
+        if (have !== want) {
+          console.log('LANE: the publish lane is not the lane this coreforge renders - run `coreforge publish declare` (then `coreforge sync`)')
+        }
       }
+    } catch (e) {
+      console.log(`LANE: could not render this tree's lane (${e.message})`)
     }
-  } catch (e) {
-    console.log(`LANE: could not render this tree's lane (${e.message})`)
   }
   const updatesDir = join(root, '.coreforge', 'updates')
   if (existsSync(updatesDir)) {
