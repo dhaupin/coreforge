@@ -1237,7 +1237,7 @@ The user's direction after the `app` retirement: profiles are seeds, not types, 
 The user's call: `packs/public/presets` is too generic, so a pack name carries its project (`coreforge-presets`, `crashtest-<pack>`), flat, enforced by the linter.
 
 - **Filed packstruct#150** (feature): require a dash in every pack name (flat over subdirs - one regex, no nested walk, cannot be half-namespaced), plus a rename/alias contract (`renamedFrom` in the manifest, a lint that fails an old name still in the tree, a host resolution order, optional `deprecatedSince`). Explicitly recommended AGAINST a central alias registry and prefix/wildcard aliasing - the squatting surface.
-- **Renamed coreforge's own pack**: `packs/public/ledger` -> `packs/public/coreforge-ledger`, manifest name updated, `renamedFrom: ["ledger"]` recorded. Host-side alias (`PACK_ALIASES`) keeps `--theme ledger` working and stamps the new name; `docs/theme.md` states the rule.
+- **Renamed coreforge's own pack**: `packs/public/ledger` -> `packs/public/coreforge-ledger`, manifest name updated, `renamedFrom: ["ledger"]` recorded. First cut had a `PACK_ALIASES` map; the maintainer's call killed it - **no aliases anywhere, break and alert instead** - so `renamedTo()` only feeds the refusal message (`it was renamed "coreforge-ledger" - pass --theme coreforge-ledger`), in both `create` and `check-pack`. Nothing resolves an old name.
 - Tests: 656/656 (new: the alias stamps the new name and writes no old directory), battery + doctor green.
 - Still open in the family: every other repo's packs are unprefixed (crashtest 9, poststruct 12, govstruct 14, vant 24, eyestruct 6) - blocked on packstruct#150's alias contract, since a mass rename without one strands whoever vendors those packs.
 

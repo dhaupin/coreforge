@@ -44,16 +44,15 @@ test('create --theme coreforge-ledger vendors the pack and the site is born cons
   assert.match(gate, /PACK: PASS \(theme\.pack "coreforge-ledger" resolves to packs[\\/]public[\\/]coreforge-ledger \(pack\)/)
 })
 
-// The rename has to be survivable: an old name keeps working and stamps the new
-// one, so a tree never gets a vendored directory its own config does not name
-// (packstruct#150 asks the spec for the general contract).
-test('create --theme ledger (the pre-rename name) stamps coreforge-ledger', () => {
+// A rename is a break, not an alias: the old name refuses and names the new
+// one, so nobody keeps writing the old name into a fresh tree (packstruct#150).
+test('create --theme ledger (the pre-rename name) refuses, naming coreforge-ledger', () => {
   const r = create(['--theme', 'ledger'])
-  assert.equal(r.code, 0, r.out)
-  assert.match(r.out, /theme "ledger" was renamed "coreforge-ledger"/)
-  assert.ok(fs.existsSync(path.join(r.dir, 'packs/public/coreforge-ledger/pack.json')))
-  assert.ok(!fs.existsSync(path.join(r.dir, 'packs/public/ledger')), 'the old name is not written')
-  assert.match(cfg(r.dir), /pack: 'coreforge-ledger'/)
+  assert.equal(r.code, 1)
+  assert.match(r.out, /theme "ledger" does not resolve/)
+  assert.match(r.out, /it was renamed "coreforge-ledger" - pass --theme coreforge-ledger/)
+  assert.ok(!fs.existsSync(path.join(r.dir, 'packs/public/ledger')), 'nothing is stamped under the old name')
+  assert.ok(!fs.existsSync(path.join(r.dir, 'packs/public/coreforge-ledger')), 'and the new name is not stamped either')
 })
 
 test('create with no flags stays on the default pack and vendors nothing', () => {
