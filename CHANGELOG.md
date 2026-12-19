@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: a gate for the test file no runner reaches (`check-test-reach`, #261)
+
+- **A suite that collects zero times now fails the battery.** The gate reads `.github/workflows/*.yml` `run:` blocks and `package.json` scripts (expanded through `npm run`, depth-capped), resolves what `pytest`, `python -m unittest discover` and `node --test` actually reach - including pytest's own `testpaths` - and names every test file none of them can reach, with the runners it considered. mycelium's 1,271-line sidecar suite sat behind `testpaths = ["tests"]` and a bare `pytest` for as long as the file existed; 29 tests, zero collected, and no gate could see it because `check` grades content and `check-shipped` grades output, and neither knows what the workflows execute.
+- **Conservative in one direction.** A runner it cannot parse (a Makefile, a tox env, a bespoke script) contributes no reach, so the gate may miss and never invents: a deliberately unrun fixture declares itself with a `test-reach: allow` line in its own header rather than a config file. Tier 3 (`--all`) to start, and wired into this repo's `check` chain.
+
 ### Added: the preset frame, and a pack that names a recipe (`create --preset`)
 
 - **A site recipe is data, and a pack can own it.** `lib/presets.mjs` is the frame - `routes`, `docsOnly`, `hydrate`, `theme`, `layout` - and `create --preset <name>` reads `packs/public/<name>/preset.mjs` (or a private `packs/local/`) and applies the recipe it names over the same switches the flags set. The shell ships `coreforge-preset-landing`, `coreforge-preset-docs`, and `coreforge-preset-static`: one pack per preset, so a site carries its own recipe without touching the shell's, and the flags still win where a caller is explicit (`--preset coreforge-preset-static --theme coreforge-ledger` is a static site with the ledger palette).
