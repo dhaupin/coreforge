@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-19
+
 ### Fixed: the token pass split the pack namespace, and the layout slot could not pass the lint
 
 - **`create` shipped `packs/public__DOCS_BASEURL__-ledger`.** The template's token pass replaced the docs baseurl (`/coreforge`) and the brand (`coreforge`) blindly, so the pack's own name - which contains the shell's name - was cut in half in every stamped docs page: a directory that exists nowhere, described in the page that says where the pack lives. A token now matches only as a whole identifier (`[A-Za-z0-9_-]` on both sides), the residue scan uses the same rule, and `tests/template.test.cjs` pins the pack name surviving verbatim.
@@ -22,7 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 - **The release line is a token in the template, not the dogfood's value.** `lib/template.mjs` tokenizes `release.publishers` into `__PUBLISHERS__`, so a stamp carries the set it was made with (or `[]`) instead of inheriting `['npm']` from the shell's own config. `siteFromConfig` reads the declaration back, so a re-render round-trips it.
 - **`doctor` says "none" instead of failing to render.** A tree that declares no publishers printed `LANE: could not render this tree's lane (no publishers ...)` - a render error for a deliberate state. It now prints `LANE: none (no publishers declared)` and the new `declaresPublishers(root)` reads the raw declaration, since `declaredRelease` refuses an empty set by design.
 
-## [1.9.0] - 2026-12-16
+### Fixed: the help advertised a profile that no longer exists
+
+- **`coreforge create --help` still listed `app`** ("app has no stamp yet") after #281 retired it - a version after the flag stopped existing. The help is the first thing a new site reads; it now names the four profiles that stamp.
+
 
 ### Added: one tree, more than one package (one tag names one package)
 
