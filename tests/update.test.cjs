@@ -23,8 +23,10 @@ const tmp = (prefix) => mkdtempSync(join(tmpdir(), prefix))
 const cli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' })
 
 function stamp(dir, name) {
+  // A lane-declaring tree: `update`'s lane interactions (generated, never a
+  // conflict, never rewritten) only exist for a tree that asked for one.
   writeFileSync(join(dir, 'site.json'), JSON.stringify({
-    name, url: `https://${name}.example`, repo: `https://github.com/example/${name}`,
+    name, url: `https://${name}.example`, repo: `https://github.com/example/${name}`, publishes: 'npm',
   }))
   const r = cli(['create', dir])
   assert.equal(r.status, 0, r.stdout + r.stderr)

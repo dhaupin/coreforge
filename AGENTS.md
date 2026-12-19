@@ -44,8 +44,9 @@ templates/site/         the copy source `coreforge create` stamps (GENERATED - n
                         web/ + docs/ + site.config.js + .gitignore + packs/ + the standalone CI
                         (docs lane, its caller, the staging fast-forward); the tool-coupled
                         publish.yml + test.yml are excluded until `create` stamps an adopter's own
-templates/adopter/      the two CI lanes `create` stamps INTO an adopter (test.yml + publish.yml),
-                        wired to the installed `coreforge` package (not the dogfood's lib/)
+templates/adopter/      the CI lanes `create` stamps INTO an adopter (test.yml, plus publish.yml
+                        only when the stamp declares a publisher), wired to the installed
+                        `coreforge` package (not the dogfood's lib/)
 web/                    the prestruct landing shell (React/Vite, prerendered) - the dogfood
   src/styles.css        the layout + primitives CSS; it CONSUMES the pack's tokens and declares none
                         (the tokens live in web/src/themes/<pack>.css, copied from packs/public/<name>/)

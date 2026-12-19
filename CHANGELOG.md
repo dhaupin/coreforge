@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: the release lane is a switch, not a default
+
+- **A stamp with no `--publishes` ships no `publish.yml`.** The CLI's own refusal already said "drop `--publishes` to stamp without a lane", and the template shipped one anyway: an npm lane, to a `"private": true` package, in every three-page site. The declaration and the workflow now agree on "none" - `release: { publishers: [] }`, no lane, `create: no release lane (no publishers declared)` on stdout, and `coreforge publish declare npm` renders the lane later when the tree decides to cut. The other lanes (test, docs-deploy, staging fast-forward) still stamp.
+- **The release line is a token in the template, not the dogfood's value.** `lib/template.mjs` tokenizes `release.publishers` into `__PUBLISHERS__`, so a stamp carries the set it was made with (or `[]`) instead of inheriting `['npm']` from the shell's own config. `siteFromConfig` reads the declaration back, so a re-render round-trips it.
+- **`doctor` says "none" instead of failing to render.** A tree that declares no publishers printed `LANE: could not render this tree's lane (no publishers ...)` - a render error for a deliberate state. It now prints `LANE: none (no publishers declared)` and the new `declaresPublishers(root)` reads the raw declaration, since `declaredRelease` refuses an empty set by design.
+
 ## [1.9.0] - 2026-12-16
 
 ### Added: one tree, more than one package (one tag names one package)

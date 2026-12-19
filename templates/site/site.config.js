@@ -46,7 +46,7 @@ export default {
   // publish lane is rendered from the set.
   // refuseZero: the 0.x publish refusal, opt-in. Off, because most projects
   // start at 0.x and the refusal was a family policy, not a safety property.
-  release: { publishers: ['npm'], refuseZero: false },
+  release: { publishers: [__PUBLISHERS__], refuseZero: false },
   repo: '__REPO_URL__',
   npm: npmUrl,
   author: '__AUTHOR__',
