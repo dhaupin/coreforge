@@ -1305,4 +1305,6 @@ One bug in the gate's own first draft is worth the receipt: `expandScript` wraps
 
 Two things worth the receipt. The port crashed on its first `check`: a tree that has not logged a key yet has no ids, and the summary printed `max()` of an empty set - mycelium always had keys, so its copy never saw it. The fix matches the file's own idiom (`next` and `used` already pass `default=0`), and the regression test runs `main()` against an empty root. Second, the ported test file is the first `.py` test in this tree, so it is also the first real exercise of the `test-reach` gate added in the previous round: the CI step names it, so the gate counts it reached (92 test files, 4 runner targets).
 
+Third finding, and the one that will bite the next agent: the first local `pytest` run left `.pytest_cache/README.md` in the tree, and `check-prose` graded it - the gate had its own private skip list, missing every cache and virtualenv entry in `lib/skip-dirs.cjs`. It now reads the shared list (plus its own `.eyes`/`.coreforge`/`_site`), and `tests/check-prose.test.cjs` proves a `.pytest_cache`, a `.venv` and a `node_modules` README are not this tree's prose. `.pytest_cache/` is gitignored.
+
 This work's own key is `T001-CORE-Y5PQC`, allocated by `next --lane CORE --offline` before the branch.

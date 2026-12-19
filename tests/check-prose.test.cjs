@@ -45,6 +45,25 @@ test('a hard-wrapped living file fails at cause', () => {
   }
 })
 
+test('a cache directory is not this tree\'s prose', () => {
+  // A local `pytest` run leaves `.pytest_cache/README.md`, and a virtualenv
+  // leaves a thousand third-party READMEs. The gate kept its own skip list, so
+  // the first graded the cache and the second would have graded faiss.
+  const dir = tree({
+    'README.md': FLOWING,
+    '.pytest_cache/README.md': WRAPPED,
+    '.venv/lib/site-packages/faiss/README.md': WRAPPED,
+    'node_modules/pkg/README.md': WRAPPED,
+  })
+  try {
+    const r = gate(dir)
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /PROSE: PASS \(2 living file\(s\) flow/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('flowing prose passes', () => {
   const dir = tree({ 'README.md': FLOWING, 'docs/page.md': FLOWING })
   try {

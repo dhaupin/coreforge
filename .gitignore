@@ -30,3 +30,4 @@ docs/Gemfile.lock
 
 # eyestruct candidates are transient; the canon is labs/.eyes/
 labs/.eyes-candidates/
+.pytest_cache/
