@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: packs carry the project that owns them
+
+- **The shell's one pack is `coreforge-ledger`, and the old name still resolves.** `packs/public/ledger/` became `packs/public/coreforge-ledger/` with `name: "coreforge-ledger"` in the manifest and `renamedFrom: ["ledger"]` as the record. `PACK_ALIASES` in `lib/theme-pack.mjs` resolves the pre-rename name, and `create --theme ledger` prints `theme "ledger" was renamed "coreforge-ledger"` and stamps the new name - a tree never gets a vendored directory its own config does not name. `docs/theme.md` states the rule (`<project>-<pack>`) and why.
+- This is the host half of [packstruct#150](https://github.com/dhaupin/packstruct/issues/150): the spec should require a namespaced (flat, dash-separated) pack name, and define `renamedFrom` plus a lint that fails an old name still in the tree. coreforge is the first adopter of the shape it asks for.
+
 ### Changed: the release lane is a switch, not a default
 
 - **A stamp with no `--publishes` ships no `publish.yml`.** The CLI's own refusal already said "drop `--publishes` to stamp without a lane", and the template shipped one anyway: an npm lane, to a `"private": true` package, in every three-page site. The declaration and the workflow now agree on "none" - `release: { publishers: [] }`, no lane, `create: no release lane (no publishers declared)` on stdout, and `coreforge publish declare npm` renders the lane later when the tree decides to cut. The other lanes (test, docs-deploy, staging fast-forward) still stamp.

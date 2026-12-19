@@ -30,18 +30,30 @@ function create(extra = []) {
 }
 const cfg = (dir) => fs.readFileSync(path.join(dir, 'site.config.js'), 'utf8')
 
-test('create --theme ledger vendors the pack and the site is born consistent', () => {
-  const r = create(['--theme', 'ledger'])
+test('create --theme coreforge-ledger vendors the pack and the site is born consistent', () => {
+  const r = create(['--theme', 'coreforge-ledger'])
   assert.equal(r.code, 0, r.out)
-  assert.match(r.out, /create: vendored packs\/public\/ledger\/ \(2 file\(s\)\)/)
-  assert.ok(fs.existsSync(path.join(r.dir, 'packs/public/ledger/pack.json')), 'the pack is the site\'s own copy')
-  assert.match(cfg(r.dir), /pack: 'ledger'/)
+  assert.match(r.out, /create: vendored packs\/public\/coreforge-ledger\/ \(2 file\(s\)\)/)
+  assert.ok(fs.existsSync(path.join(r.dir, 'packs/public/coreforge-ledger/pack.json')), 'the pack is the site\'s own copy')
+  assert.match(cfg(r.dir), /pack: 'coreforge-ledger'/)
   const active = fs.readFileSync(path.join(r.dir, 'web/src/themes/active.css'), 'utf8')
   assert.match(active, /#141310/, 'the generated active.css must carry the chosen pack')
   const docsTheme = fs.readFileSync(path.join(r.dir, 'docs/assets/docs-theme.css'), 'utf8')
   assert.match(docsTheme, /#141310/, 'the docs lane must follow the pack too')
   const gate = execFileSync(process.execPath, [path.join(REPO, 'lib', 'gates', 'check-pack.mjs'), '--root', r.dir], { encoding: 'utf8' })
-  assert.match(gate, /PACK: PASS \(theme\.pack "ledger" resolves to packs[\\/]public[\\/]ledger \(pack\)/)
+  assert.match(gate, /PACK: PASS \(theme\.pack "coreforge-ledger" resolves to packs[\\/]public[\\/]coreforge-ledger \(pack\)/)
+})
+
+// The rename has to be survivable: an old name keeps working and stamps the new
+// one, so a tree never gets a vendored directory its own config does not name
+// (packstruct#150 asks the spec for the general contract).
+test('create --theme ledger (the pre-rename name) stamps coreforge-ledger', () => {
+  const r = create(['--theme', 'ledger'])
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /theme "ledger" was renamed "coreforge-ledger"/)
+  assert.ok(fs.existsSync(path.join(r.dir, 'packs/public/coreforge-ledger/pack.json')))
+  assert.ok(!fs.existsSync(path.join(r.dir, 'packs/public/ledger')), 'the old name is not written')
+  assert.match(cfg(r.dir), /pack: 'coreforge-ledger'/)
 })
 
 test('create with no flags stays on the default pack and vendors nothing', () => {
