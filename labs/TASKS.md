@@ -1240,3 +1240,11 @@ The user's call: `packs/public/presets` is too generic, so a pack name carries i
 - **Renamed coreforge's own pack**: `packs/public/ledger` -> `packs/public/coreforge-ledger`, manifest name updated, `renamedFrom: ["ledger"]` recorded. Host-side alias (`PACK_ALIASES`) keeps `--theme ledger` working and stamps the new name; `docs/theme.md` states the rule.
 - Tests: 656/656 (new: the alias stamps the new name and writes no old directory), battery + doctor green.
 - Still open in the family: every other repo's packs are unprefixed (crashtest 9, poststruct 12, govstruct 14, vant 24, eyestruct 6) - blocked on packstruct#150's alias contract, since a mass rename without one strands whoever vendors those packs.
+
+## 2026-12-19 - the pack namespace survives the token pass; the layout slot goes flat
+
+Two bugs the rename exposed, both caught by looking at what the template actually shipped.
+
+- **The token pass split the pack name.** `docs/theme.md` was regenerated with `packs/public__DOCS_BASEURL__-ledger` and `--theme __NAME__-ledger`, because `/coreforge` (the docs baseurl) and `coreforge` (the brand) are blind `split/join` replacements. `applyToken` now requires a whole identifier on both sides, the residue scan uses the same rule, and a regression test pins the pack name. This is the general fix - any future kebab-named family asset containing the brand was going to hit it.
+- **The layout-kit slot could not pass the pack lint.** `packs/public/layouts/<kit>/` is a nested directory under the pack root: `packstruct lint` refuses it with `VIOLATION layouts [manifest-missing]`, verified. Kits now resolve at `packs/public/<name>/layout.jsx` (flat, no fallback - no kit ever shipped nested), and `create --layout` names the exact path it looked at when it refuses.
+- 657/657 tests, battery + doctor green.

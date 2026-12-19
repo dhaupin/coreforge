@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the token pass split the pack namespace, and the layout slot could not pass the lint
+
+- **`create` shipped `packs/public__DOCS_BASEURL__-ledger`.** The template's token pass replaced the docs baseurl (`/coreforge`) and the brand (`coreforge`) blindly, so the pack's own name - which contains the shell's name - was cut in half in every stamped docs page: a directory that exists nowhere, described in the page that says where the pack lives. A token now matches only as a whole identifier (`[A-Za-z0-9_-]` on both sides), the residue scan uses the same rule, and `tests/template.test.cjs` pins the pack name surviving verbatim.
+- **A layout kit is a pack, resolved flat.** `layout.kit` and `create --layout` read `packs/public/layouts/<kit>/`, and a nested directory under the pack root is a hard `lint:packs` refusal (`VIOLATION layouts [manifest-missing]`), so a kit could never pass the battery from there. Kits resolve at `packs/public/<name>/layout.jsx` now, the way every other pack does, and `create` refuses a name with no `layout.jsx` by naming the path it looked at. No fallback: no kit ever shipped from the nested path.
+
 ### Changed: packs carry the project that owns them
 
 - **The shell's one pack is `coreforge-ledger`, and the old name still resolves.** `packs/public/ledger/` became `packs/public/coreforge-ledger/` with `name: "coreforge-ledger"` in the manifest and `renamedFrom: ["ledger"]` as the record. `PACK_ALIASES` in `lib/theme-pack.mjs` resolves the pre-rename name, and `create --theme ledger` prints `theme "ledger" was renamed "coreforge-ledger"` and stamps the new name - a tree never gets a vendored directory its own config does not name. `docs/theme.md` states the rule (`<project>-<pack>`) and why.

@@ -300,11 +300,30 @@ test('the template carries no identity literal of the dogfood brand (only tokens
       const scan = text
         .replace(/  apps: \[[\s\S]*?\n  \],/, '')
         .replace(/^apps:\n(?:  - .*\n|    .*\n)*/m, '')
-      for (const lit of literals) if (lit && scan.includes(lit)) hits.push(`${path.relative(OUT, p)}: "${lit}"`)
+      // The generator never splits an identifier (a token has to be a whole
+      // word or path), so the scan must not either: `coreforge-ledger` is the
+      // shell's pack name, not a leaked brand.
+      for (const lit of literals) {
+        if (!lit) continue
+        const re = new RegExp(`(?<![A-Za-z0-9_-])${lit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_-])`)
+        if (re.test(scan)) hits.push(`${path.relative(OUT, p)}: "${lit}"`)
+      }
     }
   }
   walk(OUT)
   assert.deepEqual(hits, [], `template carries dogfood identity:\n${hits.join('\n')}`)
+})
+
+// The pack namespace carries the shell's name, so the token pass must not split
+// it: the first version shipped `packs/public__DOCS_BASEURL__-ledger` and
+// `--theme __NAME__-ledger` into every stamped docs page - a path that exists
+// nowhere, in the page that says where the pack lives.
+test('the token pass never splits an identifier (the pack namespace survives)', () => {
+  const theme = fs.readFileSync(path.join(OUT, 'docs', 'theme.md'), 'utf8')
+  assert.match(theme, /packs\/public\/coreforge-ledger\//, 'the pack directory must survive verbatim')
+  assert.match(theme, /--theme coreforge-ledger/, 'the pack name must survive verbatim')
+  assert.doesNotMatch(theme, /__DOCS_BASEURL__-ledger/, 'the baseurl token split the pack directory')
+  assert.doesNotMatch(theme, /__NAME__-ledger/, 'the name token split the pack name')
 })
 
 test('the template carries the token vocabulary (so `create` has something to stamp)', () => {

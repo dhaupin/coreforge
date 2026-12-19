@@ -84,7 +84,7 @@ create answers (flags or <dir>/site.json):
 
 create also selects the site-owned layers, and vendors a pack the site keeps:
   --theme <pack>     a pack that resolves (packs/public/<name>/ is copied in)
-  --layout <kit>     a layout kit under packs/public/layouts/<name>/
+  --layout <pack>    a layout kit, a pack at packs/public/<name>/ with layout.jsx
   --profile <name>   landing | content | docs | static | app (checked against the stamped routes;
                      docs implies --docs-only, app has no stamp yet)
                      static ships the prerendered HTML with no client bundle (#151)
@@ -547,7 +547,7 @@ function create(root) {
   // Package root first (a checkout), then the template (the tarball).
   const pack = resolveThemePack(PKG_ROOT, themeName) || resolveThemePack(TEMPLATE, themeName)
   const layoutKit = answers.layout || 'default'
-  const kitDir = layoutKit === 'default' ? null : join(PKG_ROOT, 'packs', 'public', 'layouts', layoutKit)
+  const kitDir = layoutKit === 'default' ? null : join(PKG_ROOT, 'packs', 'public', layoutKit)
   const choiceErrors = []
   if (!pack) {
     const looked = [...packSearchPaths(PKG_ROOT, themeName), ...packSearchPaths(TEMPLATE, themeName)]
@@ -557,7 +557,9 @@ function create(root) {
   } else if (pack.kind === 'npm') {
     choiceErrors.push(`theme "${themeName}" resolves from node_modules; create vendors a pack the site owns - copy it into packs/public/themes/ first`)
   }
-  if (kitDir && !existsSync(kitDir)) choiceErrors.push(`layout "${layoutKit}" does not resolve under packs/public/layouts/`)
+  if (kitDir && !existsSync(join(kitDir, 'layout.jsx'))) {
+    choiceErrors.push(`layout "${layoutKit}" does not resolve: packs/public/${layoutKit}/layout.jsx is not there (a layout kit is a pack)`)
+  }
 
   // The profile is a contract over routes and docs, so it is checked against
   // the route set the template actually ships. A profile whose contract the
@@ -736,10 +738,12 @@ function create(root) {
     const files = copyTree(pack.dir, into)
     vendored.push(`packs/public/${themeName}/ (${files.length} file(s))`)
   }
-  if (kitDir) {
-    const into = join(root, 'packs', 'public', 'layouts', layoutKit)
+  // A pack may be both the theme and the layout kit; copying it twice into the
+  // same directory would write every file again for no gain.
+  if (kitDir && kitDir !== pack.dir) {
+    const into = join(root, 'packs', 'public', layoutKit)
     const files = copyTree(kitDir, into)
-    vendored.push(`packs/public/layouts/${layoutKit}/ (${files.length} file(s))`)
+    vendored.push(`packs/public/${layoutKit}/ (${files.length} file(s))`)
   }
   for (const v of vendored) console.log(`create: vendored ${v}`)
 
