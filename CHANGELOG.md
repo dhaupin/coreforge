@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a moved shell page carries its inbound links (#298, leg 1)
+
+- `docs/cli.md` became `docs/shell-cli.md`, and the site-owned pages that linked to `/cli/` kept pointing at it - so an upgraded 1.5/1.6 tree failed `docs links` for a URL it never wrote. `update` now rewrites the exact old permalink of a page it moved, in site-owned docs prose only, and names every rewrite (`docs/index.md: links rewritten /cli/ -> /shell-cli/ (the page moved)`). Verified end-to-end on a real 1.6.0 stamp: `DOCS LINKS: PASS` where it was `FAIL (1 broken)`.
+
 ### Fixed: an upgrade reconciles the release lane with its declaration (#298, leg 3)
 
 - A tree stamped by 1.5-1.7 carries a `publish.yml` the old shell wrote unconditionally, and the current render writes `release: { publishers: [] }` - so the release-lane gate failed a tree the site never touched, right after a clean `update`. Generated surfaces are `sync`'s and `publish declare`'s, so the update walk skips them and nothing reconciled the two. `update` now removes the shell's lane when the config declares no publishers, names it in the report, and drops its receipt row; `--check` names it without writing, and a tree that declares publishers keeps its lane.
