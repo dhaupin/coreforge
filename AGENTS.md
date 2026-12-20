@@ -118,6 +118,7 @@ npm ci && npm test                                       # hermetic install + th
 npm run check && npm run lint:docs                       # the five gates + the birth-gate lane + the pack lint
 npm run lint:packs                                       # packstruct over packs/ alone (check runs it too; exit 2 names the fix)
 node bin/coreforge.mjs doctor .                          # the truth battery (config + residue + sync + gates)
+node bin/coreforge.mjs doctor . --resolve                # ...and probe docs.url over the network (#322)
 npm install --prefix web && npm run build --prefix web   # "N/N pages rendered" is healthy
 cd docs && bundle exec jekyll build                      # optional locally; CI proves it (see DEPLOY.md #22)
 ```

@@ -1573,3 +1573,21 @@ The issue asked for three thin caller workflows (eyestruct, packstruct, poststru
 - **`.this` is refused, in writing.** The issue's own test was "does a wrong `.this` fail the battery with file:line? If yes add it; if no, it is one more file that drifts." A code search over `dhaupin` for `filename:.this` returns 0, and no gate in any tree reads one - so a repo-name file would be a surface with no failure mode. The decision is recorded in `AGENTS.md` ("What the rig does not do"), next to the audits seam, so the next agent does not re-litigate it.
 
 Receipts: `gh run view 50669918580` step conclusions above; `npm run check` green (packstruct via `lint:packs`, poststruct via `check-shipped`); `check-prose` and `check-brand-census` green after the AGENTS.md line.
+
+## T278-CORE-7XM4P 2026-12-19 - #323: the prose pack is armed once, and a test says so (#323)
+
+Backstruct was green locally and red on every push: its own `poststruct.config.json` names `node_modules/poststruct/packs/public/prose` (the documented way to demote a rule), and `check-shipped` prepended the same directory, so poststruct <= 1.6.0 refused the pair as `pack name "prose" collides: path:X and path:X`. Both halves were already fixed on `staging` - the composition is `new Set([packDir, ...site.packs])` and the pin is 1.6.1 - but nothing pinned the composition, so a future edit could restore the duplicate and only an adopter would notice.
+
+- **Proof the composition collapses.** `require.resolve('poststruct/package.json')` and `path.resolve(ROOT, 'node_modules/poststruct/packs/public/prose')` are the same string, so the Set hands poststruct one entry.
+- **A test now holds it.** `tests/shipped.test.cjs` builds a fixture whose own config names the pack the gate arms and asserts the arming line is printed and the collision is not - a content-trip in the fixture is fine, the absence of the refusal is the claim.
+
+Receipts: `node --test tests/shipped.test.cjs` 5 pass / 0 fail.
+
+## T279-CORE-B6NTW 2026-12-19 - #322: `doctor --resolve` asks whether `docs.url` serves anything (#322)
+
+Backstruct declared a docs host that answers 404 on every path and shipped it in the footer, the CTAs and the README, with `DOCS URL`, `DOCS LINKS`, `SHIPPED` and the docs build all green. `check-docs-url` is deliberately a consistency check ("just make sure it resolves" is a note, not a gate), so the fix the issue asks for is a probe, and the issue names `doctor` as its home.
+
+- **Opt-in, and named when off.** `coreforge doctor --resolve` sends a `HEAD` (15s timeout, redirects followed) and prints `DOCS RESOLVE: PASS (200 <url>)`; a 4xx/5xx is a `FAIL` finding naming the URL and the status, an unresolvable host names the cause code, and a tree with no `docs.url` prints a named skip. Without the flag the line does not appear at all - no silent pass, no network in a battery by default.
+- **The test serves its own host.** `tests/doctor-resolve.test.cjs` stamps a docs-only site against a local `node:http` server (200 and 404 cases) and spawns the CLI asynchronously - `spawnSync` would block the event loop that accepts the connection and the probe would time out against its own test.
+
+Receipts: `node --test tests/doctor-resolve.test.cjs` 3 pass / 0 fail.

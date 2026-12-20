@@ -8,8 +8,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-19
 
-Three additions and two bugs they exposed, then four more fixes that every one of them earned. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache.
+Three additions and two bugs they exposed, then four more fixes that every one of them earned. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache. Two sibling-tree findings joined them the same day: `doctor --resolve` asks whether `docs.url` serves anything (#322), and `check-shipped` arms the prose pack once when a site names it too (#323).
 
+
+### Added: `doctor --resolve` probes `docs.url` (#322)
+
+Every gate reads `docs.url` for consistency - is it an origin, does it agree with `docs.host`, do the links carry the mount - and none of them ask whether the host serves anything. Backstruct declared `https://docs.backstruct.pages.dev`, every gate went green, and that host answers GitHub Pages' 404 on every path; the site's footer and README pointed at it. The probe is opt-in (`--resolve`) because the family keeps the network out of a battery by default, and it is a `doctor` line because doctor is the verb that answers "is this tree actually OK": a 4xx/5xx is a finding that names the URL and the status, an unresolvable host names the cause code, and a tree with no `docs.url` says so instead of passing silently.
+
+### Fixed: the prose pack is armed once when a site names it too (#323)
+
+`check-shipped` prepends the family prose pack to whatever the tree's own `poststruct.config.json` declares. A tree that names the pack itself - the documented way to demote a rule, and what the adopter template's CI step used to write - handed poststruct the same directory twice, and `poststruct` <= 1.6.0 refused the pair by name. The composition is a set of resolved paths now, so the same directory is one entry while two directories with one name still refuse, and a test pins it by the absence of the collision whatever else the fixture's content trips. (poststruct 1.6.1 dedupes the same way; both halves of the fix are in.)
 
 ### Fixed: a rehearsal failed where the real publish would have passed (#313)
 

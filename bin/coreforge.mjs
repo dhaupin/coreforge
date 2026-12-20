@@ -62,6 +62,8 @@ Usage:
                              them, drafting pages/routes.jsx from site.config.js
   coreforge check [dir]      the gates over the tree (this is the verb CI calls)
   coreforge doctor [dir]     the truth battery: config, placeholder residue,
+                             derived surfaces, every gate, the lane, the receipt.
+                             --resolve also probes docs.url over the network
                              derived freshness, then check. Exit 0 is PASS only
                              when nothing failed.
   coreforge verify-release   the post-publish trust ladder (--npm / --gh --tag)
@@ -955,7 +957,7 @@ async function create(root) {
 }
 
 // --- doctor ----------------------------------------------------------------
-async function doctor(root) {
+async function doctor(root, opts = {}) {
   const findings = []
   if (!existsSync(join(root, 'site.config.js'))) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
@@ -986,6 +988,30 @@ async function doctor(root) {
     stampError = e.message
     findings.push(`the stamp receipt is unreadable (${e.message})`)
   }
+  // `docs.url` is a claim about where the docs are served, and every gate
+  // reads it for consistency only - a host that answers nothing passes all of
+  // them (backstruct#322: a stamped site shipped a 404 docs link with the
+  // whole battery green). The probe is opt-in, because this family keeps the
+  // network out of a battery by default, and it lives in doctor because doctor
+  // is the verb that answers "is this tree actually OK".
+  if (opts.resolve) {
+    let probeUrl = ''
+    try {
+      const site = await loadSiteConfig(root)
+      probeUrl = site && site.docs && site.docs.enabled !== false ? String(site.docs.url || '') : ''
+      if (!probeUrl) {
+        console.log('DOCS RESOLVE: skipped (the identity declares no docs.url)')
+      } else {
+        const res = await fetch(probeUrl, { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(15000) })
+        if (res.status >= 400) findings.push(`docs.url ${probeUrl} answered ${res.status} - the docs lane must serve this path`)
+        else console.log(`DOCS RESOLVE: PASS (${res.status} ${probeUrl})`)
+      }
+    } catch (e) {
+      const why = (e && e.cause && e.cause.code) || (e && e.message) || 'unknown'
+      findings.push(`docs.url ${probeUrl || '(unreadable)'} did not resolve (${why})`)
+    }
+  }
+
   for (const msg of findings) console.log(`FAIL ${msg}`)
   if (!stamp && !stampError) console.log('UPDATE: no .coreforge/stamp.json - run `coreforge update --adopt` once')
   else if (stamp && stamp.coreforge !== pkg.version) console.log(`UPDATE: coreforge ${pkg.version} is installed, the site was stamped with ${stamp.coreforge} - run \`coreforge update\``)
@@ -1047,7 +1073,7 @@ else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
-else if (cmd === 'doctor') code = await doctor(dir)
+else if (cmd === 'doctor') code = await doctor(dir, { resolve: rest.includes('--resolve') })
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
