@@ -425,8 +425,13 @@ test('a tree with no .git names the drift and claims no HEAD', () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-nogit-'))
   const tree = path.join(work, 'tree')
   fs.mkdirSync(tree)
-  const archive = execFileSync('git', ['archive', 'HEAD'], { cwd: root, maxBuffer: 64 * 1024 * 1024 })
-  execFileSync('tar', ['-x', '-C', tree], { input: archive })
+  // The fixture cannot use `git archive`: this test has to run in the tree the
+  // lane stages, which has no .git. Copy the source tree minus the two dirs a
+  // zip never carries.
+  fs.cpSync(root, tree, {
+    recursive: true,
+    filter: (src) => !/[\\/](node_modules|\.git)$/.test(src),
+  })
   const tgz = execFileSync('npm', ['pack', '--pack-destination', work, '--silent'], { cwd: tree, encoding: 'utf8' }).trim()
   const doctored = path.join(work, 'doctored.tgz')
   const extra = path.join(work, 'extra')
