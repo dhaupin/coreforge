@@ -118,12 +118,11 @@ jobs:
       # filename in prose dies here instead of in a scraper. The budget is
       # zero: the voice rules report as warns by default, and this lane is
       # where they become errors.
-      - name: poststruct audit web/dist (the shipped tree)
-        if: ${{ hashFiles('web/package.json') != '' }}
-        run: |
-          printf '{"packs":["node_modules/poststruct/packs/public/prose"]}\n' > poststruct.config.json
-          node node_modules/poststruct/bin/cli.mjs audit web/dist --max-warnings 0
-
+      # The shipped-tree audit is the `coreforge check` SHIPPED gate below:
+      # it arms the prose pack from a throwaway cwd and never writes a config
+      # into the repo. Running poststruct here as well used to leave a
+      # poststruct.config.json behind, and the gate then read it and saw the
+      # same pack twice (poststruct refuses a duplicate path).
       # The tree gate over YOUR source: routes/sitemap agreement, the head
       # contract, token and theme-pack ownership, a11y and contrast, icons,
       # forms, media, overlays, docs frontmatter/links/style, language. It

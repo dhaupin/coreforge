@@ -47,6 +47,11 @@ test('create + sync + doctor is a clean round trip', () => {
     // this stamp declared no publisher (`publish declare` adds it later).
     assert.ok(existsSync(join(dir, '.github', 'workflows', 'test.yml')));
     assert.ok(!existsSync(join(dir, '.github', 'workflows', 'publish.yml')));
+    // The stamped lane must not write poststruct.config.json: the SHIPPED gate
+    // arms the prose pack itself, and a config left in the tree made the gate
+    // hand poststruct the same pack twice (T009-CORE-XBV7G).
+    const lane = require('node:fs').readFileSync(join(dir, '.github', 'workflows', 'test.yml'), 'utf8');
+    assert.doesNotMatch(lane, /> poststruct\.config\.json/);
     assert.match(created.stdout, /no release lane \(no publishers declared\)/);
     // The identity is filled (no surviving token) and the wordmark is the adopter's.
     const cfg = require('node:fs').readFileSync(join(dir, 'site.config.js'), 'utf8');
