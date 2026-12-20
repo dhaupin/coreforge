@@ -1,0 +1,122 @@
+{
+  "spec": 1,
+  "project": "coreforge",
+  "untilScheme": "semver",
+  "scan": [
+    {
+      "glob": "bin/**/*.mjs",
+      "comment": "//"
+    },
+    {
+      "glob": "lib/**/*.mjs",
+      "comment": "//"
+    },
+    {
+      "glob": "scripts/**/*.py",
+      "comment": "#"
+    }
+  ],
+  "entries": [
+    {
+      "id": "ledger-rename",
+      "kind": "rename",
+      "what": "packs/public/ledger",
+      "replace": "packs/public/coreforge-ledger",
+      "since": "1.9.0",
+      "until": "2.0.0",
+      "why": "the family namespaced pack rule: flat names are <project>-<pack>, renamedFrom records the move and the old name fails",
+      "proof": "tests/pack-resolve.test.cjs#check-pack refuses a renamed pack by name and names the new one",
+      "code": [
+        "lib/theme-pack.mjs"
+      ],
+      "owner": "@dhaupin"
+    },
+    {
+      "id": "cli-page-move",
+      "kind": "rename",
+      "what": "docs/cli.md",
+      "replace": "docs/shell-cli.md",
+      "since": "1.8.0",
+      "until": "1.12.0",
+      "why": "the page outgrew one verb table and was renamed; inbound links in site-owned pages are the loose end (coreforge#298 leg 1)",
+      "proof": "labs/fixtures/upgrade-matrix.sh#1.6.0 check-all: docs links",
+      "code": [
+        "lib/scaffold.mjs"
+      ],
+      "owner": "@dhaupin"
+    },
+    {
+      "id": "lane-default",
+      "kind": "key",
+      "what": "an unconditional .github/workflows/publish.yml",
+      "replace": "release.publishers",
+      "since": "1.9.0",
+      "until": "1.12.0",
+      "why": "a stamp that declares no publishers ships no lane; update removes the one an old stamp left (coreforge#299)",
+      "proof": "tests/update.test.cjs#update removes a generated lane the config no longer declares",
+      "code": [
+        "lib/update.mjs"
+      ],
+      "owner": "@dhaupin"
+    },
+    {
+      "id": "routes-derive",
+      "kind": "key",
+      "what": "routes derived from nav on every render",
+      "replace": "the tree's own route list",
+      "since": "1.10.0",
+      "until": "1.12.0",
+      "why": "re-deriving site data on update invents routes an old tree never had (coreforge#298 leg 2)",
+      "proof": "labs/fixtures/upgrade-matrix.sh#1.6.0 check-all: route table",
+      "code": [
+        "lib/update.mjs"
+      ],
+      "owner": "@dhaupin"
+    },
+    {
+      "id": "tree-1-5-1-7",
+      "kind": "data",
+      "what": "1.5.1 / 1.6.0 / 1.7.0",
+      "replace": "migrate-to-1.10",
+      "since": "1.10.0",
+      "until": "1.12.0",
+      "why": "trees stamped by these versions must upgrade clean; today three gates say they do not (coreforge#298)",
+      "proof": "labs/fixtures/upgrade-matrix.sh",
+      "code": [
+        "lib/update.mjs"
+      ],
+      "owner": "@dhaupin",
+      "from": "1.5.1",
+      "to": "1.10.0"
+    },
+    {
+      "id": "content-alias",
+      "kind": "alias",
+      "what": "a preset named content",
+      "replace": "a preset pack",
+      "since": "1.10.0",
+      "until": "2.0.0",
+      "why": "content is data, not a type; a preset is a pack",
+      "proof": "tests/presets.test.cjs#a preset is a pack",
+      "code": [
+        "bin/coreforge.mjs"
+      ],
+      "owner": "@dhaupin",
+      "resolves": false
+    },
+    {
+      "id": "matrix-fixtures",
+      "kind": "artifact",
+      "what": "the 1.4-1.9 upgrade matrix",
+      "replace": null,
+      "since": "1.10.0",
+      "until": "2.0.0",
+      "why": "the proof set for every compatibility claim in this file; built by hand on 2026-12-19 and meant to become a script",
+      "proof": "labs/fixtures/upgrade-matrix.sh",
+      "code": [
+        "labs/fixtures/"
+      ],
+      "owner": "@dhaupin"
+    }
+  ]
+}

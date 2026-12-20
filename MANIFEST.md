@@ -132,6 +132,15 @@ The phone publish lane is the one family tool that travels by COPY rather than `
 | `ship-from-download.cjs`    | the generic phone publish lane (Termux recipe, scripted) - stages a zip-extracted npm tree into $HOME, refuses shared-storage roots / $HOME / non-empty roots by name, npm ci-or-install, token from ENV only (never a file, argv, or log), exit 0/1/2. Family-reusable, product-agnostic; originally transcribed from dhaupin/eyestruct `scripts/ship-from-download.cjs` @ 9744c768. Refreshed 2026-11-04 to the family canon: the staged `.npmrc` now carries the `_authToken` line ONLY - the deprecated `always-auth` line is dropped (npm >=9 warns "Unknown project config", and that warning reaches the child npm processes and can corrupt `npm pack --dry-run --json` on some builds); byte-identical with the family copies. Moved `lib/` -> `scripts/` 2026-11-09 to match the family convention (every sibling vendors it at `scripts/`). |
 | `task_ids.py`               | transcribed from dhaupin/mycelium @ main (2026-12-19, coreforge#284): the family task-key allocator - `T<number>-<LANE>-<nonce>`, five Crockford Base32 characters, `next`/`check`/`used`. Grammar, nonce alphabet and refusal set unchanged; the lane set is coreforge's (`CORE` for shell work) and the artifact dirs default to `labs/reports/` + `labs/data/`. One fix over the reference: `check` on a tree that has not logged a key yet printed `max()` of an empty set and crashed - a fresh port hits it immediately and mycelium never did. |
 
+## bin/backstruct.mjs (the legacy inventory, vendored)
+
+The tool that holds the compatibility this tree carries, and the registry it reads. Vendored as one file with no dependencies, per `dhaupin/coreforge#310` - a `github:` install would put a network fetch inside `npm ci` and a floating ref inside the battery.
+
+| file                        | receipt                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| `bin/backstruct.mjs`        | verbatim from **dhaupin/backstruct @ 1c1c39c** (2026-12-20, SPEC 1). Byte-exact copy, no local edits: a fix belongs upstream so every tree that vendors it gets the same tool. Six gates, six verbs, `node:fs` only. |
+| `back.json`                 | the registry, from `backstruct/examples/coreforge.back.json` @ 1c1c39c, corrected against this tree in #310: `profile-flag` dropped (the CLI documents `--profile` as first-class and warns nothing - an intention is not a legacy record), `tree-1.5-1.7` renamed `tree-1-5-1-7` (a dot is not in the id grammar, so it could not be annotated), `content-alias` marked `resolves: false` (it does not resolve), and three `proof`/`code` claims pointed at the files that actually carry them. |
+
 ## .github/workflows/
 
 | file                        | receipt                                                                                      |

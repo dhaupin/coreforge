@@ -522,6 +522,8 @@ async function create(root) {
     const hit = resolvePreset(answers.preset, roots)
     if (!hit.file) {
       const moved = renamedTo(PKG_ROOT, answers.preset) || renamedTo(TEMPLATE, answers.preset)
+      // BACKSTRUCT: content-alias - `--preset content` is not a type any more: it
+      // fails here, and the lines below name the pack it looked for or where it went.
       console.error(`coreforge create: FAIL (preset "${answers.preset}" does not resolve)`)
       console.error(`  looked in:\n${hit.looked.map((p) => `    ${p}`).join('\n')}`)
       for (const dir of hit.bare) console.error(`    ${dir} exists but has no preset.mjs (a preset pack names its recipe there)`)

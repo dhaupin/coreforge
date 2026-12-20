@@ -11,6 +11,8 @@
 # in the repo is mutated; every tree lives under /tmp and is disposable.
 #
 #!/usr/bin/env bash
+# BACKSTRUCT: matrix-fixtures - the frozen 1.4-1.9 upgrade matrix: the proof set
+# behind every compatibility claim in back.json, run by hand until it is a lane.
 set -u
 TARGET=${TARBALL:?set TARBALL to the packed coreforge tgz}
 OUT=/tmp/bench/out2
