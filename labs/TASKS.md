@@ -1438,3 +1438,16 @@ The dogfood is what found it: a new tree's first push runs the stamped lane end 
 - **1.10.0 documents.** `CHANGELOG.md` folded `Unreleased` into `## [1.10.0] - 2026-12-19` (8 Fixed sections, all receipted) and `docs/discussions/announcing-v1.10.0.md` gained the two fields the shipped posts carry (`version`, `nav_order`) plus the four adopter-facing fixes.
 - **`tests/template.test.cjs` space check masks Liquid.** A `relative_url` destination has spaces by design; the display-author check now masks the filter before asking.
 - Receipts: `npm test` 705 pass / 0 fail; `npm run check` and `coreforge check --all` green (41 gates ran, 4 skipped).
+
+## T266-CORE-FV3ZD 2026-12-20 - an adversarial pass over the CLI surface (three refusals)
+
+Probed every verb against a tree that cannot answer, then the answer space `create` accepts. What held, and what did not:
+
+- **Held: `create` never stamps a tree that fails its own battery.** Sixteen answer sets through the matrix - names with a space/uppercase/dot (all normalized to a valid npm slug), `docsBaseurl` with no slash / a trailing slash / empty, `url` with a trailing slash or a path, a 17-char and a 200-char description, an empty and a spaced author, a scheme-less `docsHost`, a prerelease version. Every invalid set refused before writing; every accepted set ran `check --all` green (38 gates), including `--docs-only` and `--profile static`.
+- **Held: sync is idempotent** (two runs, byte-identical), `release-notes` refuses a version with no section and defaults to the packaged one, corrupt `site.json` refuses with the parse position and an array refuses by shape, `lint-packs` names a missing packstruct with the exact install.
+- **Fixed: `check`/`doctor` reported a symptom of an invalid identity, not the cause.** `site.config.js = { name: 'x' }` printed `DOCS URL: FAIL (docs.enabled is not false, but docs.url is empty)`; the 13 errors `sync` prints never appeared, so the reader would fix them one run at a time. `checkTree` is async now: load the identity, run `validateIdentity` + `validateRenderable`, print the list, stop.
+- **Fixed: a config that throws while loading dumped a Node stack.** Same class as the syntax-error leg `root.cjs` already wrapped - it re-threw everything else. `coreforge_site_config_threw` names the site's own `file:line` and drops the loader internals. Found with a corrupt `package.json`, which makes the identity throw on import: all four verbs now print one line.
+- **Fixed: `coreforge prose <dir>`** was an `EISDIR` stack from `node:fs`. Exit 2, names the glob to use.
+- **Fixed: `lint:tasks` read zero rows and passed.** `scripts/task_ids.py` carried mycelium's table-row grammar; this log writes headings, so `check` printed `0 rows` and every row-level rule was inert. It reads both shapes now, and a `(cont.)` heading is the same task resumed - which woke the gate on `T010-CORE-W9JHP`, logged twice. `tests/test_task_ids.py` +4, `18 passed`; the log parses 12 rows.
+- Renumbered this pass to `T266-CORE-FV3ZD`: `T265-CORE-FBJ7A` is the backstruct dependency PR (dhaupin/backstruct#7), and one base belongs to one task.
+- Receipts: `tests/cli.test.cjs` +3 (each refusal), `tests/test_task_ids.py` +4, `npm test` 708 pass / 0 fail, `npm run check` and `npm run lint:docs` green, `lint:tasks` 12 rows.
