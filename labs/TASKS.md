@@ -1690,3 +1690,14 @@ Receipts: `tests/publish-channels.test.cjs` (scoped/unscoped access executed, na
 
 Receipt: `tests/adopter-ci.test.cjs` asserts both arms exist, run the right script, and arm-gate on the packages. Branch `core/t288-pr-receipt`.
 
+### T289-CORE-E7TCF 2026-12-20 - the CLI says the right thing (#350, #352, #353, #354)
+
+Four from the same class: the tool is asked something it cannot answer, and the answer is a stack trace or a wrong command.
+
+- **#350, two paths to a raw stack.** `check`/`sync`/`build`/`doctor` now resolve the target once, up front: not a directory (or absent) is `FAIL (no such directory: <path>)`, exit 2, before any gate runs. `create` is exempt by design. `sync` gained a pre-pass for the other shape: a *directory* where a derived surface belongs (`mkdir docs/what.md`) is refused before anything is written, naming every offending path - the writer used to read it to compare and throw EISDIR. Refusing before the write matters: a half-written tree is worse than a refused run.
+- **#354, `-h` in the verb position.** The `--help` guard from #316 read `rest`, so `coreforge -h` fell through to the unknown-verb branch. Both positions now answer with the table. The rest of #354 (a verb *running* on `--help`) was already fixed by #316; the receipt now covers `-h` and `--help` in both positions.
+- **#352, the printed fix command.** `create` and DEPLOY.md told a tree with no lane to run `coreforge publish declare npm`, which is not the syntax (`publish declare --publishes <list> [dir]`) - following it failed with a message about a directory. The real form is printed everywhere now, including the CHANGELOG entry that carried the old one.
+- **#353, the doctor's residue leg: already there.** The leg exists (`bin/coreforge.mjs`, over `SURFACES`) with a regex that also catches FORGE-TODO / YOUR-NAME and skips the PHP magic constants; verified by planting `__NAME__` in a surface and reading the finding back. So the help text was telling the truth. Scope to state in the issue: it scans the 21 shipped surfaces, not every tracked file - a stray `notes.txt` is not a shipped surface, and `templates/site/` carries the tokens by design (it is the stamp source), which is why a tree-wide scan is not the shape.
+
+Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no stack; `create` still scaffolds; a directory surface refuses `sync`; `-h`/`--help` in both positions). Branch `core/t289-cli-refusals`.
+

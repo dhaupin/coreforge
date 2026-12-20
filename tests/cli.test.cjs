@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync } = require('node:fs');
+const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync, mkdirSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, dirname, resolve } = require('node:path');
 
@@ -28,7 +28,7 @@ test('every verb answers --help with help instead of work (issue #316)', () => {
   // flag was understood". The guard sits before the dispatch, so this covers the
   // verbs that are heavy enough to be worth asking about - and `publish`, which
   // is dispatched before the help block.
-  for (const args of [['check', '--help'], ['sync', '--help'], ['build', '--help'], ['doctor', '--help'], ['publish', '--help'], ['check', '-h']]) {
+  for (const args of [['check', '--help'], ['sync', '--help'], ['build', '--help'], ['doctor', '--help'], ['publish', '--help'], ['check', '-h'], ['-h'], ['--help']]) {
     const res = cli(args);
     assert.equal(res.status, 0, `${args.join(' ')}: ${res.stderr}`);
     assert.match(res.stdout, /^coreforge - the struct-family site shell/, args.join(' '));
@@ -397,4 +397,42 @@ test('a config that throws while loading is a refusal, not a Node stack', () => 
     assert.match(checked.stderr, /coreforge_site_config_threw/);
     assert.doesNotMatch(checked.stderr, /node:internal/);
   } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('a tree verb refuses a path that is not a directory, by name (issue #350)', () => {
+  // `check /nope` ran the gate battery into an ENOENT stack from inside a gate,
+  // and `doctor /nope` reported "no site.config.js" as if the tree were merely
+  // unstamped. Both are usage errors: name the path, exit 2.
+  for (const verb of ['check', 'sync', 'doctor', 'build']) {
+    const res = cli([verb, '/nope-not-a-tree']);
+    assert.equal(res.status, 2, `${verb}: ${res.stderr}`);
+    assert.match(res.stderr, /no such directory: \/nope-not-a-tree/, verb);
+    assert.doesNotMatch(res.stderr, /at Object\.|node:fs:/, `${verb} leaked a stack trace`);
+  }
+  // create is exempt: a directory that does not exist yet is what it makes.
+  const dir = tmp();
+  try {
+    const res = cli(['create', join(dir, 'fresh'), '--name', 'Fresh', '--url', 'https://fresh.example', '--repo', 'acme/fresh']);
+    assert.notEqual(res.status, 2, `create must still scaffold into a new directory: ${res.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sync refuses a directory where a derived surface belongs (issue #350)', () => {
+  const dir = tmp();
+  try {
+    // A minimal site: the config, one shared page, and a DIRECTORY where the
+    // projection of that page belongs (the shape a bad merge leaves behind).
+    writeFileSync(join(dir, 'site.config.js'), readFileSync(join(REPO_ROOT, 'site.config.js'), 'utf8'));
+    mkdirSync(join(dir, 'web', 'src', 'shared'), { recursive: true });
+    writeFileSync(join(dir, 'web', 'src', 'shared', 'why.md'), readFileSync(join(REPO_ROOT, 'web', 'src', 'shared', 'why.md'), 'utf8'));
+    mkdirSync(join(dir, 'docs', 'why.md'), { recursive: true });
+    const res = cli(['sync', dir]);
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+    assert.match(res.stderr, /a derived surface is a directory, not a file[\s\S]*docs\/why\.md/);
+    assert.doesNotMatch(res.stderr, /node:fs:/, 'sync leaked a stack trace');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

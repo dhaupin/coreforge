@@ -102,7 +102,7 @@ const [cmd, ...rest] = process.argv.slice(2)
 // work: `check --help` ran the whole battery over the tree and exited 0, which
 // reads as "the flag was understood" (issue #316). Answer it before any verb -
 // including `publish` - can see it.
-if (rest.includes('--help') || rest.includes('-h')) { console.log(Help); process.exit(0) }
+if (rest.includes('--help') || rest.includes('-h') || cmd === '--help' || cmd === '-h') { console.log(Help); process.exit(0) }
 if (cmd === 'publish') {
   const sub = rest[0]
   if (sub !== 'declare') {
@@ -269,6 +269,26 @@ const flagValue = (name) => {
   return i !== -1 ? rest[i + 1] : undefined
 }
 const dir = resolve(flagValue('--root') || positional[0] || flagValue('--dir') || '.')
+// A path the tool cannot read is a usage error, not a finding: `check /nope`
+// ran the gate battery into an ENOENT stack from inside a gate, and `doctor
+// /nope` reported "no site.config.js" as if the tree were merely unstamped.
+// Name the path and exit 2 before any verb touches it. `create` is exempt - a
+// directory that does not exist yet is exactly what it is asked to make.
+{
+  const readsTree = ['check', 'sync', 'build', 'doctor'].includes(cmd)
+  let shape = null
+  if (readsTree) {
+    try { shape = statSync(dir) } catch { shape = null }
+  }
+  if (readsTree && !shape) {
+    console.error(`coreforge ${cmd}: FAIL (no such directory: ${dir})`)
+    process.exit(2)
+  }
+  if (readsTree && !shape.isDirectory()) {
+    console.error(`coreforge ${cmd}: FAIL (not a directory: ${dir})`)
+    process.exit(2)
+  }
+}
 const gate = (rel) => join(PKG_ROOT, 'lib', rel)
 // A passthrough verb forwards the raw args to a lib script, run from <cwd>
 // (the adopter's root) so the script's own cwd-relative resolution is right.
@@ -884,7 +904,7 @@ async function create(root) {
 
   if (!publishers) {
     console.log(
-      'create: no release lane (no publishers declared) - `coreforge publish declare npm,pypi,crates,docker` renders one when you want to cut',
+      'create: no release lane (no publishers declared) - `coreforge publish declare --publishes npm,pypi,crates,docker` renders one when you want to cut',
     )
   }
   console.log(`create: wrote ${created.length} file(s) into ${root}/`)
@@ -1030,7 +1050,7 @@ async function doctor(root, opts = {}) {
     // An unreadable declaration is the gates' finding to report, not this line's.
   }
   if (!wantsLane) {
-    console.log('LANE: none (no publishers declared) - `coreforge publish declare npm` renders one')
+    console.log('LANE: none (no publishers declared) - `coreforge publish declare --publishes npm` renders one')
   } else {
     try {
       const want = renderPublish.laneFor(root)
