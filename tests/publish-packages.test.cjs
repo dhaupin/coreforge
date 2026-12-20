@@ -328,3 +328,24 @@ test('a site config wins over release.config.json - one tree, one declaration', 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// The dir travels into the lane as a space-separated word list in `PACKAGES`
+// and into a `case` match. A space makes one package look like two (so the
+// resolve step can never match it), a quote breaks the YAML scalar, and a `$`
+// or `;` is shell text. All are typos; the config read refuses them by name
+// instead of rendering a lane that cannot publish.
+test('a package dir must be a plain relative path', () => {
+  const dir = tree()
+  try {
+    for (const bad of ['a b', "it's", 'a$(id)', 'a;b', 'a`b`']) {
+      bare(dir, { publishers: ['npm'], packages: [{ dir: bad }] })
+      assert.throws(() => laneFor(dir), /is not a plain relative path/, `refused: ${bad}`)
+    }
+    bare(dir, { publishers: ['npm'], packages: [{ dir: 'packages/@scope/x' }] })
+    mkdirSync(join(dir, 'packages', '@scope', 'x'), { recursive: true })
+    writeFileSync(join(dir, 'packages', '@scope', 'x', 'package.json'), '{ "name": "@scope/x" }\n')
+    assert.match(laneFor(dir), /PACKAGES: 'packages\/@scope\/x'/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

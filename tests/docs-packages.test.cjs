@@ -162,3 +162,60 @@ test('a package page with no description fails at the source, not on the generat
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a projection whose source is gone is removed, not left to serve stale content', () => {
+  const dir = tmp('coreforge-pkgs-orphan-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, "    packages: [\n      { dir: 'packages/alpha' },\n      { dir: 'packages/beta', mount: 'beta-docs' },\n    ],\n")
+    page(dir, 'packages/alpha/docs/index.md', '---\ntitle: Alpha\ndescription: Alpha at a glance.\n---\n\nAlpha.\n')
+    page(dir, 'packages/alpha/docs/gone.md', '---\ntitle: Gone\ndescription: Will be deleted.\n---\n\nGone soon.\n')
+    page(dir, 'packages/beta/docs/index.md', '---\ntitle: Beta\ndescription: Beta at a glance.\n---\n\nBeta.\n')
+    assert.equal(cli(['sync', dir]).status, 0)
+    assert.ok(existsSync(join(dir, 'docs', 'alpha', 'gone.md')))
+
+    // The package drops a page: the projection is stale by construction.
+    rmSync(join(dir, 'packages', 'alpha', 'docs', 'gone.md'))
+    const check = cli(['sync', dir, '--check'])
+    assert.equal(check.status, 1, check.stdout + check.stderr)
+    assert.match(check.stderr, /docs\/alpha\/gone\.md is ORPHANED \(generated from packages\/alpha\/docs\/gone\.md/)
+
+    assert.equal(cli(['sync', dir]).status, 0)
+    assert.equal(existsSync(join(dir, 'docs', 'alpha', 'gone.md')), false, 'the stale projection is gone')
+    assert.ok(existsSync(join(dir, 'docs', 'alpha', 'index.md')), 'the live one stays')
+
+    // A renamed mount moves the section: the old path is pruned, not duplicated.
+    const cfgPath = join(dir, 'site.config.js')
+    writeFileSync(cfgPath, readFileSync(cfgPath, 'utf8').replace("mount: 'beta-docs'", "mount: 'beta'"))
+    assert.equal(cli(['sync', dir]).status, 0)
+    assert.equal(existsSync(join(dir, 'docs', 'beta-docs')), false, 'the old mount is pruned (and its empty dir with it)')
+    assert.ok(existsSync(join(dir, 'docs', 'beta', 'index.md')))
+    const nav = readFileSync(join(dir, 'docs', '_data', 'nav_packages.yml'), 'utf8')
+    assert.match(nav, /url: \/beta\//)
+    assert.doesNotMatch(nav, /beta-docs/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// `{ dir: '.' }` is the documented shape of the root package in
+// `release.packages`, and `docs.packages` defaults to that list. Deriving a
+// mount from "." produced `mount: "."`, which the mount rule refused - so a
+// tree that declared its root package could not run sync, create or check at
+// all. The root package's docs ARE `docs/`; there is no section to mount.
+test('the root package contributes no docs section, and does not refuse the tree', () => {
+  const dir = tmp('coreforge-pkgs-root-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, "    packages: [\n      { dir: '.' },\n      { dir: 'packages/alpha' },\n    ],\n")
+    page(dir, 'packages/alpha/docs/index.md', '---\ntitle: Alpha\ndescription: Alpha at a glance.\n---\n\nAlpha.\n')
+    const r = cli(['sync', dir])
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    const nav = readFileSync(join(dir, 'docs', '_data', 'nav_packages.yml'), 'utf8')
+    assert.match(nav, /\/alpha\//)
+    assert.doesNotMatch(nav, /title: \./, 'the root package has no section of its own')
+    assert.equal(existsSync(join(dir, 'docs', 'packages', 'alpha', 'index.md')), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
