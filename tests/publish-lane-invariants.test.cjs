@@ -108,7 +108,22 @@ for (const publishers of SETS) {
             assert.ok(gate, `${id} publishes and has no environment gate`)
             assert.match(String(gate), /dry-run/, `${id}'s gate must ride the unprotected dry-run environment`)
           } else {
-            assert.ok(!jobs[id].environment, `${id} must not hold an environment gate when the knob is off`)
+            // The knob decides for a connector that declares no environment.
+            // One that DOES declare its trusted-publisher environment renders
+            // the gate either way: the token exchange sends the job's
+            // environment, and a job with none fails against a registration
+            // that has one (crates.io registers `crates-io`).
+            const declared = new Set(
+              require('../lib/publish/index.cjs')
+                .all()
+                .map((d) => d.trustedPublisher && d.trustedPublisher.environment)
+                .filter(Boolean),
+            )
+            if (jobs[id].environment) {
+              const named = String(gate).match(/'([^']+)' \}\}$/)
+              assert.ok(named && declared.has(named[1]), `${id} holds a gate the knob did not ask for: ${gate}`)
+              assert.match(String(gate), /dry-run/, `${id}'s gate must ride the unprotected dry-run environment`)
+            }
           }
         }
 

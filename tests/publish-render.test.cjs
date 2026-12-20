@@ -397,7 +397,9 @@ test('environments binds every publisher job to its gate, dry-run included', () 
     ['publish', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}", undefined],
     ['publish-pypi', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}", undefined],
     ['publish-pypi-native', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}", undefined],
-    ['publish-crates', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'crates' }}", undefined],
+    // crates.io registers the environment as `crates-io`, which is what the
+    // connector declares and what the exchange sends.
+    ['publish-crates', "${{ inputs.mode == 'dry-run' && 'dry-run' || 'crates-io' }}", undefined],
   ])
   // the release and verify jobs publish nothing, so no environment gates them
   assert.equal(doc.jobs.release.environment, undefined)
@@ -460,8 +462,14 @@ test('the mode gate lands at the fragment\'s own indent', () => {
       const doc = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'pypi:native'], environments, root: dir }))
       const job = doc.jobs['publish-pypi-native']
       assert.equal(job.needs, 'publish')
-      if (environments) assert.equal(job.environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
-      else assert.equal(job.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+      // pypi DECLARES `pypi` as its trusted-publisher environment, so the block
+      // renders either way: the token exchange sends the job's environment, and
+      // a job with none fails against a registration that has one.
+      assert.equal(job.environment.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'pypi' }}")
+      // npm declares none, so the switch still decides for it.
+      assert.equal(doc.jobs.publish.environment, environments ? doc.jobs.publish.environment : undefined)
+      if (environments) assert.ok(doc.jobs.publish.environment)
+      else assert.equal(doc.jobs.publish.name, "${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}")
     }
     assert.match(readFileSync(join(dir, 'lib/publish/lane/jobs/pypi.native.adopter.yml'), 'utf8'), /\{\{mode_name\}\}/)
   } finally {
