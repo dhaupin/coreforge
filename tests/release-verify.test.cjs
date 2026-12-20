@@ -409,6 +409,41 @@ test('a refused registry read fails at once, not after the poll (crates.io 403)'
   }
 })
 
+test('a 404 for the package is an answer, not an outage', async () => {
+  // The registry served a response and said the name does not exist. Calling
+  // that "unreachable" sends the reader to the network, which is the one cause
+  // a re-run cannot fix - and it hides the real finding: nothing was ever
+  // published under this name.
+  const http = require('node:http')
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawn } = require('node:child_process')
+  const dir = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'coreforge-verify-404-'))
+  fsx.writeFileSync(pathx.join(dir, 'package.json'), JSON.stringify({ name: 'no-such-pkg', version: '0.9.0', files: ['x'] }))
+  const server = http.createServer((req, res) => {
+    res.statusCode = 404
+    res.end('{"error":"Not found"}')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    const child = spawn(process.execPath, [script, '--npm', '--version', '0.9.0', '--allow', 'auto'], {
+      cwd: dir,
+      env: { ...process.env, VERIFY_RELEASE_REGISTRY: `http://127.0.0.1:${server.address().port}`, VERIFY_RELEASE_ATTEMPTS: '1', VERIFY_RELEASE_DELAY_MS: '10' },
+    })
+    let out = ''
+    child.stdout.on('data', (c) => { out += c })
+    child.stderr.on('data', (c) => { out += c })
+    const code = await new Promise((resolve) => child.on('close', resolve))
+    assert.equal(code, 1, out)
+    assert.match(out, /does not serve no-such-pkg at all \(HTTP 404\)/, 'the 404 must name the package')
+    assert.doesNotMatch(out, /unreachable/, 'a 404 is an answer, not an outage')
+  } finally {
+    server.close()
+    fsx.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a served set that drifts from the tree names the tree it packed', () => {
   // The lane runs at the tag, so the pack IS the release commit. A hand-run on
   // a tree that has moved (or a tree whose packaging rules changed since the

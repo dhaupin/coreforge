@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `verify-release` names the right cause
+
+A relative `--pack` path failed the consumer install: the path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (#356).
+
+A `404` for the package was reported as `registry unreachable`, which sends the reader to the network - the one cause a re-run cannot fix - and hides the finding: nothing was ever published under that name. The two are now different sentences, and the verdict repeats the reason it skipped (`... does not serve <name> at all (HTTP 404) - nothing was published under this name; no --pack target given, nothing verified`). The propagation retry also names its knobs (`VERIFY_RELEASE_ATTEMPTS` / `VERIFY_RELEASE_DELAY_MS`), so a cut that never landed does not cost six minutes to find out (#356).
+
 ### Fixed: the CLI refuses a path it cannot read, and `-h` is help
 
 `check /nope` ran the gate battery into an `ENOENT` stack thrown from inside a gate, and `doctor /nope` reported "no site.config.js" as if the tree were merely unstamped. Both are usage errors: `check`, `sync`, `build`, and `doctor` now name the path and exit 2 before any gate runs (`coreforge check: FAIL (no such directory: /nope)`). `create` stays exempt - a directory that does not exist yet is exactly what it is asked to make (#350).

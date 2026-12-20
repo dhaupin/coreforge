@@ -1701,3 +1701,10 @@ Four from the same class: the tool is asked something it cannot answer, and the 
 
 Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no stack; `create` still scaffolds; a directory surface refuses `sync`; `-h`/`--help` in both positions). Branch `core/t289-cli-refusals`.
 
+### T290-CORE-FT3VG 2026-12-20 - verify-release names the right cause (#356)
+
+- **Part 1, the relative `--pack` path.** Handed to a consumer install that runs in a temp dir, so `--pack out.tgz` failed with npm's own ENOENT for a file the tool had just staged. Resolved once, where the flag is read. The receipt packs a package-shaped fixture (a `main`), which is why the shell's own tarball could never have caught it - it declares no entry point and takes the named skip.
+- **Part 2, the 404.** `npmLadder` caught every read error as "registry unreachable". A 404 is an answer: the registry served a response and said the name does not exist. The skip reason is now built once (`npmSkipReason`) and the verdict repeats it, so a person reads "does not serve <name> at all (HTTP 404) - nothing was published under this name" instead of being pointed at the network.
+- **The six-minute wait names its knob.** The propagation retry line ends with `VERIFY_RELEASE_ATTEMPTS / VERIFY_RELEASE_DELAY_MS shorten this wait` - the override existed in the source and was documented nowhere.
+- **Receipt:** `tests/release-verify.test.cjs` runs the CLI against a local HTTP server that answers 404 (real HTTP, no mocks), asserts exit 1, the package named, and the word "unreachable" absent.
+
