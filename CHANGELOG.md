@@ -16,6 +16,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 The command the tool prints for a tree with no lane - `coreforge publish declare npm` - was not the syntax the tool accepts (`publish declare --publishes <list> [dir]`), so following the advice failed with a message about a directory. It now prints the real form, in `create`, in DEPLOY.md, and in the CHANGELOG entry that documented it (#352).
 
+### Fixed: the docs style gate's table rules, one dead and one missing
+
+`check-docs-style`'s pipe-row check never fired. Its separator guard read `/^|[\s|:-]*$/`, and the empty alternative of that alternation matches at position 0 of every string, so the guard was always true and no row was ever reported: a line starting with `|` and not ending in one passed every gate. Escaped, the rule does what it says (#363).
+
+The gate also judged tables one row at a time, so a paragraph in the middle of one split it in two without a word: kramdown ends a table at the first non-pipe line and starts another at the next pipe, which promotes the next data row to the second table's header while every row still looks well formed. A block of two or more pipe rows must now carry a separator row, and the message names the usual cause (`table has no header row (a paragraph split it?)`). Found on backstruct, where the flags table in `cli.md` and the receipt-gate table in `gates.md` both rendered with a data row as the header - `--state` and `drift-version` heading half a table each - while this gate was green (#363).
+
 ### Changed: the stamped battery compiles the packages and rehearses the cut
 
 A tree with packages under `lib/` was green while its code did not typecheck: vitest strips types without checking them, and the only `tsc` in the tree ran in `prepublishOnly` - on the tag, inside `npm publish`, on the runner. The stamped `test.yml` now carries two arms, gated on `lib/*/package.json` so a tree without packages keeps a green battery: `npm run build:lib`, and the release rehearsal the tree already owns (`npm run release:check` - receipts, dist, tarball). appstruct had both by hand; a stamp should not require knowing to (#349).
