@@ -1348,3 +1348,120 @@ So leg 2 is not "stop deriving routes from nav". It is: **`nav` and `routes` are
 Running `node --test tests/create-from-tarball.test.cjs tests/create-publishers.test.cjs` together reds four tests (`create stamps from the packed tarball with its default theme`, `a theme that resolves nowhere still refuses`, `create --publishes npm stamps a package that can publish`, `create with no lane keeps the template private flag`). Each file alone is green (`create-publishers` alone: 0 failures). That is the shape of house rule 10 - two files sharing one packed tarball or one temp root - and it means the finding is about the test harness, not about create.
 
 Why it matters beyond hygiene: it is the same trap that made me revert a one-line message fix (#302 item 1) because I could not tell a real regression from a race in the time available. The next pass should either give the create tests one shared fixture with a lock, or mark the tarball test serial, so a red run means a red run.
+
+## T006-CORE-KEW20 2026-12-19 - #302 items 1 and 3: the two message frictions
+
+Worked on `staging` (the integration branch), branch `core/t006-kew20-create-frictions`. Two message fixes, no behaviour change - the 1.9.1 shape the issue asks for.
+
+- **Item 1: the receipt a partial stamp cannot write.** `create` into a repo that already has files skips them (never clobbers) and therefore writes no `.coreforge/stamp.json`; the next `update` then refused a tree stamped minutes ago with "this site predates the update model", and the skip that caused it was one line mid-log. It is a named block at the end now - the skipped files (8 named, the rest counted), why a partial stamp has no single base, and the one command that baselines (`coreforge update --adopt`). No partial receipt was written: the issue calls that optional and it would change behaviour. A re-create over an already-stamped tree gets a different line ("the receipt is already in place"), because `--adopt` there would re-record a receipt that is correct.
+- **The test walks the recovery, not the wording.** Create over an existing `package.json` + `README.md` -> the block names both and the command -> no receipt on disk -> `update --adopt` writes one -> `update` merges the shell keys the skipped manifest never got -> `update --check` says up to date. The merge step is a finding in itself: with an existing `package.json`, the stamped tree has none of the template's scripts or the `coreforge` devDependency until that first update, so `--check` is legitimately red until it runs. The block does not claim otherwise.
+- **Item 3: the frontmatter refusal states its contract.** The gate already knew the four fields and the permalink rule; a failure only counted them, so the contract had to be learned by imitating a page that passes. It now prints `permalink`/`layout`/`title`/`description` with a one-line rule each plus a correct example.
+- **Proof:** both new tests were run against the reverted sources and both failed (`git stash` on the two source files, 2 fail / 18 pass), then passed with them. Battery: 674 tests / 0 fail, `check` 39 gates, `lint:docs`, `doctor` 0 fails.
+
+**Log gap worth naming:** T004 (#298 leg 1, merged as #301 with its test owed) and T005 (the create-test race, merged as #303) never got a TASKS row - their receipts live only in `tests/update.test.cjs:467` and `tests/create-from-tarball.test.cjs`. `task_ids.py next` proposed `T004` again for this session because it scans OPEN PRs only; a merged key is invisible to it, so the human rule ("merged keys are frozen") is what keeps the allocator honest. Their nonces were never written down, so they cannot be backfilled - the next session that merges without a row inherits the same hole.
+
+## T007-CORE-ARENY 2026-12-19 - #298 leg 2: a render never resets the site's vocabulary
+
+The last red leg of the upgrade matrix. Reproduced on a real 1.6.0 stamp (installed from npm, `create`, then this tree's tarball): `update` replaced the byte-untouched `site.config.js` with the current render, whose `nav` and `routes` are **literals**, so the tree gained `/why /what /how` in the config while `web/src/pages/routes.jsx` (site-owned, never re-rendered) had no such routes - `ROUTE TABLE: FAIL (missing from routes.jsx: /why /what /how)`.
+
+**The decision:** `nav` and `routes` are site data. The shell may change every other part of the config (new keys, comments, the `release` declaration) but it may not reset the vocabulary the site's own router implements. `footerExtras` and `apps` are the same class; they were not in the failure, so they are not in the fix - named here for the next session.
+
+**The shape:** `lib/config-span.mjs` finds a top-level key's value span in the JS source - a small lexer for comments, quoted/template strings, and bracket depth, because a regex cannot say where `nav: [` ends (the template's nav carries `...(npmUrl ? [...] : [])`). `update`'s untouched branch splices the tree's two blocks into the render, writes that, and records **the hash of the bytes it wrote** - recording the unspliced render would make the next update re-splice, and the run after that flip the vocabulary back. A key absent on either side is left as the render has it: preserve, never invent.
+
+**Proof:**
+- Unit: `tests/update-config-vocabulary.test.cjs` - a current stamp with the older vocabulary planted in the config *and* routes.jsx, receipt rewritten to those bytes. `--check` names the keep, `update` lands the `release` key without `/why`, `check-routes` passes, a second `update` reports no config change and the bytes are identical. Fails with `lib/update.mjs` reverted.
+- Real: the upgrade matrix (`labs/fixtures/upgrade-matrix.sh`) now green on every published past - 1.5.1, 1.6.0, 1.7.0, 1.8.1, 1.8.3, 1.9.0 all `update=0 / doctor=0 / check --all=0`. The 1.6.0 tree shows `ROUTE TABLE: PASS (4 route(s))` and `NAV: PASS (4 internal link(s))`, and its config keeps the four routes while gaining `release`.
+- Battery: 676 tests / 0 fail, `check` 39 gates, `lint:docs`, `doctor` 0 fails.
+
+**One thing the matrix still prints, and should:** `update --check` exits 1 on every upgrade - there IS pending work. It is not a failure signal.
+
+## T008-CORE-EVEQA 2026-12-19 - #302 items 2/4/5: the create map
+
+The three documentation frictions from the backstruct dogfood. All message, no behaviour.
+
+- **Item 2 - two lanes, two deploy targets.** `create` now prints `where a page goes`: the landing (`web/src/pages/<Name>.jsx` + a route in `routes.jsx` -> `web/`, prestruct, any static host), the docs (`docs/<name>.md` -> `docs/`, Jekyll via `docs-deploy.yml`), and the shared body (`web/src/shared/<name>.md`, rendered by both, `sync` writes `docs/<name>.md`). A `--docs-only` stamp names the one lane it has instead of claiming a landing it does not ship.
+- **Item 5 - the seams, one line each.** Same block: `nav.js` (the landing's own nav extras + drawer sections), `routes.jsx` (one `{ path, element }` per page), `pages.css` (site CSS after the shell's). The list existed in AGENTS.md for the shell; an adopter had no version of it.
+- **Item 4 - `nav.yml` teaches its shape in place.** `templates/site/docs/_data/nav.yml` (HANDKEPT - the generator never writes or prunes it) keeps the starter groups and adds a commented `Guides` group showing `{ title, items }` -> `{ title, url }`, the baseurl-relative rule, and the docs-links consequence.
+
+Proof: `tests/cli.test.cjs` asserts the default block, every seam line, the `nav.yml` exemplar, and the docs-only variant (no landing line, no seams). `template:check` PASS (75 files), `check` 39 gates, `doctor` 0 fails.
+
+The dogfood is a two-half tree, so it never hit item 2; backstruct (docs + landing, first deploy) did. That is the value of a real project in the loop.
+
+## T009-CORE-XBV7G 2026-12-19 - the shipped gate and the pack a site already declares
+
+Found while stamping a virgin project (dhaupin/site.config) with the 1.10.0 tree; its first CI run went red on `SHIPPED`.
+
+- **The cause was the lane, not the site.** The stamped `test.yml` wrote `poststruct.config.json` (listing the prose pack) into the repo before `coreforge check` ran; the SHIPPED gate then prepended the same installed pack and poststruct refused the duplicate (`pack name "prose" collides`, the same path twice).
+- **Both halves fixed.** `lib/gates/check-shipped.cjs` composes `packs` as a set (the gate's default first, the site's extras after, one entry per resolved path), so a tree that declares the pack itself is legal. The stamped lane drops the duplicate `poststruct audit web/dist` step - the SHIPPED gate audits `web/dist` already - and the replacement comment names the trap.
+- Regression: `tests/shipped.test.cjs` asserts poststruct never reports the collision on a fixture whose config lists the pack. Verified both ways (fails on the old composition, passes on the set). Suite: 680 tests, 677 pass, 0 fail, 3 skipped (the `web/dist`-dependent ones).
+
+The dogfood is what found it: a new tree's first push runs the stamped lane end to end, which the shell's own tree never does.
+
+## T010-CORE-W9JHP 2026-12-20 - the contract becomes a dependency, and it caught a bug on the way in
+
+- **`site-identity` 1.0.0 is an exact devDependency, and `tests/identity-contract.test.cjs` is the leg.** Three assertions: the shipped `site.config.js` satisfies the published contract; `web/ssr.config.js` still derives `siteName`/`siteUrl`/`author`/`tagline`/`og:image.alt` from the identity; and a shape the contract refuses is a shape the shell refuses. The second one earns its place because the adapter is generated - a hand edit is drift that `sync --check` silently repairs, so a tree that only runs `build` never sees it.
+- **The leg found a real hole in the shell on its first run.** `validateIdentity` accepted `url: 'https://x.example/'`; the package refuses it, because every surface joins the value as `${site.url}/x` and a trailing slash renders `//x` - protocol-relative, so a browser resolves it by replacing the host with `x`. `url` is now an origin check (`isOrigin`, no path, no trailing slash) with the same reasoning `docs.baseurl` already carried. That is the funnel doing what it was built for: two implementations of one contract disagree, and the disagreement is a bug in the older one.
+- **The shell's two validators are named in the leg, deliberately.** `validateIdentity` owns the url arithmetic, `validateRenderable` owns the composed shape (`name`, `wordmark`, `theme`), and a field the package requires can land in either - so the assertion is over the union, which is what `sync` and `build` actually refuse. Asserting only on `validateIdentity` failed for `name`, and that was the test being wrong, not the shell.
+- Receipts: `npm test` 680 pass / 0 fail; `npm run check` all gates PASS (prose 65 files, presets 3, test reach 94 files); `npm run lint:pins` PASS (26 refs, 8 workflows); MANIFEST pin row added in the same commit.
+
+### T010-CORE-W9JHP (cont.) - the collapse: one implementation, and the ladder said "not a devDependency"
+
+- **`validateIdentity` delegates.** The base contract (`name`, `url`, `description`, `author`, `repo`, the docs trio) is `validateSite`'s now; this tree keeps only what a composed identity adds - the docs mount the package treats as optional, `org.url`/`maker.url`/`npm`, and the `docs.url === host + baseurl` arithmetic. A new case asserts the shell's first complaint for a broken shared field is the package's sentence *verbatim*, so a hand-rolled check coming back fails a test instead of quietly forking the contract.
+- **`create` could not take the whole contract, and that is not a defect in the contract.** Answers have no `name` yet and carry rules the contract does not (the meta window, the npm name). The mount checks moved into an exported `validateMount` (the package's `url`/`docs` findings + the arithmetic), and `create` calls that. `sync` still calls `validateIdentity`. One implementation of the mount, two entry points.
+- **`site-identity` moved from devDependencies to dependencies, and the release ladder is why.** `lib/identity.mjs` ships in the tarball and imports the contract at load; a consumer install of the pack has no devDependencies, so the installed bin answered `--version` with an empty string. `tests/release-verify.test.cjs` caught it on the first run after the collapse - the probe that exists to catch exactly this. The dep is zero-dependency and exact-pinned; the MANIFEST row and the AGENTS sentence now say runtime.
+- **Wording change is deliberate and narrow.** Two `create`/`sync` assertions moved from `docs.host must be an absolute http(s) origin` to the package's `docs.host: must carry a scheme`. Adopters see better sentences (the package's name the fix, e.g. "drop the trailing slash"); nothing about what is refused changed.
+- Receipts: `npm test` 681 pass / 0 fail; `npm run check` PASS including `MANIFEST PINS: PASS (5 engine(s))`.
+
+## T262-CORE-Q4MZR 2026-12-20 - the legacy inventory is a gate (#310, closes #300)
+
+- **`back.json` is the registry, `bin/backstruct.mjs` is the tool, `tests/backstruct.test.cjs` is the gate.** Vendored verbatim from `dhaupin/backstruct @ 1c1c39c` (SPEC 1, one file, `node:fs` only) rather than `npm i -D github:...`: a `github:` spec puts a network fetch inside `npm ci` and a floating ref inside the battery, and this repo's rule is that pins never float. `npm run back` for a hand run; the test runs it on every `npm test`, and a second case proves the gate can fail (an entry-free registry plus one annotated file -> `a.mjs:1: BACKSTRUCT: ghost has no entry`).
+- **Seven annotations, one per surviving entry**, each at the code that keeps the claim true: `renamedTo` (theme-pack), `MOVED_PAGES` (scaffold), `LANE_REL` (update), the `keepSpans` splice (update, `routes-derive`), the ownership contract at the top of update (`tree-1-5-1-7`), the preset refusal (bin), and the matrix script itself.
+- **Four of the eight entries did not survive being checked against the tree.** That is the point of the exercise, and it is worth naming precisely:
+  - `profile-flag` claimed `--profile` was a deprecated alias for `--preset`. The help text documents it as first-class, nothing warns, and `tests/presets.test.cjs#profile is a deprecated alias` does not exist. **Dropped** - an intention is not a legacy record, and the spec's own line is "an entry without a death date is not legacy, it is the product".
+  - `tree-1.5-1.7` **could not be annotated**: the id grammar is `^[a-z][a-z0-9-]{2,40}$` and a dot is outside it, so the scanner can never match it. Renamed `tree-1-5-1-7`.
+  - `content-alias` claimed `resolves: true` on an owned name (which `back-silent-alias` refuses by design). `--preset content` really does fail, so the truth is `resolves: false`.
+  - Three `proof`/`code` claims pointed at things that are not there: `tests/theme-pack.test.cjs` (the rename test lives in `tests/pack-resolve.test.cjs`), `labs/fixtures/trees/1.6.0` (a transient tree under `/tmp` that `upgrade-matrix.sh` builds and deletes - the runnable artifact is the script), and `lib/scaffold.mjs` for the route splice (it is `lib/update.mjs`).
+- **`labs/horcrux-2026-12-20.md` now names its stone**: a fenced `commit:`/`version:` block, which is what `backstruct drift` reads. Fenced because the prose gate read two bare lines as a hard-wrapped paragraph - a nice collision between two gates, caught locally. **Drift is not in the battery on purpose**: CI checks out one commit deep, so `rev-list --count <stone>..HEAD` fails on an unknown revision and would report drift for the wrong reason.
+- Receipts: `node bin/backstruct.mjs check` PASS (7 carried); `node bin/backstruct.mjs drift --state labs/horcrux-2026-12-20.md --max-behind 5` PASS; `npm test` 683 pass / 0 fail; `npm run check` all gates PASS; `npm run back` PASS.
+
+## T263-CORE-H7WBN 2026-12-20 - two adopter-facing bugs, both found by a stamp (#316, #308)
+
+- **#316 `check --help` ran the battery.** The help block keyed on `argv[0]`, so `cmd = 'check'` fell through to `checkTree` and the flag was ignored - then exit 0 read as "the flag was understood". The guard now sits immediately after `process.argv.slice(2)` and before the `publish` dispatch (which is handled above the help block, so a fix at the old site would have missed it). Six verb/flag pairs in `tests/cli.test.cjs`, including `-h`.
+- **#308 the brand census refused a required import.** A site named `site.config` - the identity filename the shell picked - hit the gate on `import site from './site.config.js'` in `web/vite.config.js`, `web/ssr.config.js` and `web/src/site.js`. `maskIdentitySpecifier` blanks string literals that are exactly that module path before the scan; prose is untouched, which a second test pins by planting `<title>site.config</title>` and expecting the finding.
+- Receipts: `npm test` 686 pass / 0 fail; `npm run check` all gates PASS (BRAND-CENSUS still 5 literals over 21 surfaces on the dogfood).
+
+## T264-CORE-J4N9R 2026-12-20 - docs links resolve at any mount, and the release receipts are gates (#309, #311)
+
+- **#309 the shell's docs pages link through Jekyll's resolver.** `docs/connectors.md`, `docs/index.md` and `docs/release-lanes.md` write `{{ '/x/' | relative_url }}` now, so the same bytes render `/x/` at the dogfood's root mount and `<baseurl>/x/` on a path-mounted site. `lib/gates/check-docs-links.cjs` reads that form (it used to fall through the URL regex, so a correctly-written link was never checked at all) and still refuses a bare root-absolute link at a path mount by naming the prefix. Proof: a `create` stamp with `docsBaseurl: /acme` passes its own `docs links` (5 new tests in `tests/docs-links.test.cjs`).
+- **#311 two release-receipt gates.** `check-changelog` (top dated heading == `package.json`, `Unreleased` empty once it is, every `### Fixed` section names its issue or task key, `files` carries the changelog) and `check-discussion` (`docs/discussions/announcing-vX.Y.Z.md` exists and its `version:` agrees). Both tier 3, both in the CI `check` chain, both in the tiered registry - `gate-registry.test.cjs` would have failed otherwise.
+- **The gates draw the line at the first release.** A stamp ships a starter changelog (`## [Unreleased]` only) and an empty discussions lane; demanding a receipt from a version nobody cut turned six `create` tests red, which is the gate being wrong rather than the tree. No dated heading means no claim to match, so both gates pass/skip by name until the first release.
+- **1.10.0 documents.** `CHANGELOG.md` folded `Unreleased` into `## [1.10.0] - 2026-12-19` (8 Fixed sections, all receipted) and `docs/discussions/announcing-v1.10.0.md` gained the two fields the shipped posts carry (`version`, `nav_order`) plus the four adopter-facing fixes.
+- **`tests/template.test.cjs` space check masks Liquid.** A `relative_url` destination has spaces by design; the display-author check now masks the filter before asking.
+- Receipts: `npm test` 705 pass / 0 fail; `npm run check` and `coreforge check --all` green (41 gates ran, 4 skipped).
+
+## T266-CORE-FV3ZD 2026-12-20 - an adversarial pass over the CLI surface (three refusals)
+
+Probed every verb against a tree that cannot answer, then the answer space `create` accepts. What held, and what did not:
+
+- **Held: `create` never stamps a tree that fails its own battery.** Sixteen answer sets through the matrix - names with a space/uppercase/dot (all normalized to a valid npm slug), `docsBaseurl` with no slash / a trailing slash / empty, `url` with a trailing slash or a path, a 17-char and a 200-char description, an empty and a spaced author, a scheme-less `docsHost`, a prerelease version. Every invalid set refused before writing; every accepted set ran `check --all` green (38 gates), including `--docs-only` and `--profile static`.
+- **Held: sync is idempotent** (two runs, byte-identical), `release-notes` refuses a version with no section and defaults to the packaged one, corrupt `site.json` refuses with the parse position and an array refuses by shape, `lint-packs` names a missing packstruct with the exact install.
+- **Fixed: `check`/`doctor` reported a symptom of an invalid identity, not the cause.** `site.config.js = { name: 'x' }` printed `DOCS URL: FAIL (docs.enabled is not false, but docs.url is empty)`; the 13 errors `sync` prints never appeared, so the reader would fix them one run at a time. `checkTree` is async now: load the identity, run `validateIdentity` + `validateRenderable`, print the list, stop.
+- **Fixed: a config that throws while loading dumped a Node stack.** Same class as the syntax-error leg `root.cjs` already wrapped - it re-threw everything else. `coreforge_site_config_threw` names the site's own `file:line` and drops the loader internals. Found with a corrupt `package.json`, which makes the identity throw on import: all four verbs now print one line.
+- **Fixed: `coreforge prose <dir>`** was an `EISDIR` stack from `node:fs`. Exit 2, names the glob to use.
+- **Fixed: `lint:tasks` read zero rows and passed.** `scripts/task_ids.py` carried mycelium's table-row grammar; this log writes headings, so `check` printed `0 rows` and every row-level rule was inert. It reads both shapes now, and a `(cont.)` heading is the same task resumed - which woke the gate on `T010-CORE-W9JHP`, logged twice. `tests/test_task_ids.py` +4, `18 passed`; the log parses 12 rows.
+- Renumbered this pass to `T266-CORE-FV3ZD`: `T265-CORE-FBJ7A` is the backstruct dependency PR (dhaupin/backstruct#7), and one base belongs to one task.
+- **Fixed: `check-head` passed on an empty dist** (`HEAD: PASS (0 baked page(s))`). A prerender that emitted only assets, or `--dist` naming the wrong dir, was a false green on the audit that grades shipped bytes. `check-shipped` already refused it through poststruct; the head gate names the dir and exits 1.
+- Receipts: `tests/cli.test.cjs` +3, `tests/test_task_ids.py` +4, `tests/head.test.cjs` +1, `npm test` 709 pass / 0 fail, `npm run check` and `npm run lint:docs` green, `lint:tasks` 12 rows.
+
+## T267-CORE-X1KC3 2026-12-20 - poststruct refused a pack that collided with itself
+
+Chased from backstruct's lane (dhaupin/backstruct#7): after the missing `poststruct` devDependency was declared, the lane's own audit step passed and `coreforge check` → `check-shipped` failed with
+
+```
+poststruct: pack name "prose" collides: path:.../packs/public/prose and path:.../packs/public/prose
+```
+
+- **The cause is a double arm, not a duplicate pack.** `check-shipped` arms the prose pack when the tree carries it; the tree's inline `poststruct.config.json` names it too. poststruct's SPEC-4 name-collision check compared that path to itself and refused - a tree defect that was not there.
+- **Fixed in poststruct, not in the shell** (dhaupin/poststruct#169, 1.6.1): `collectPacks` and the campaign runner's `discoverPacks` dedupe by resolved path before the name check (one shared `realDir` helper, symlinks resolved). A shared name at different dirs still refuses.
+- **Verified against the tree that found it:** with the patched build, backstruct's `coreforge check` reports `SHIPPED: PASS (poststruct audited the baked tree)` where CI reported FAIL.
+- **Sequencing:** backstruct pins `poststruct 1.6.0`, so its PR goes green when 1.6.1 publishes and the pin moves; the PR carries a comment saying so.

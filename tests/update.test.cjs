@@ -564,3 +564,32 @@ test('update still moves a registry coreforge spec to the shell version', () => 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('update does not seed packs/public/.gitkeep into a directory that has packs', () => {
+  // The placeholder exists to keep an EMPTY directory in git. pipestruct's
+  // `update` dropped one beside six real packs, and three of its gates walked
+  // packs/public/* and read the placeholder as a pack with no manifest.
+  const dir = tmp('coreforge-gitkeep-')
+  stamp(dir, 'gitkeep')
+  const packDir = join(dir, 'packs', 'public', 'my-pack')
+  mkdirSync(packDir, { recursive: true })
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({ id: 'my-pack', version: '0.1.0', entry: 'index.js' }))
+  rmSync(join(dir, 'packs', 'public', '.gitkeep'), { force: true })
+
+  const r = cli(['update', '--root', dir])
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(existsSync(join(dir, 'packs', 'public', '.gitkeep')), false, 'a populated slot keeps no placeholder')
+  assert.equal(existsSync(join(packDir, 'pack.json')), true, 'the pack is untouched')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('update still seeds packs/public/.gitkeep when the slot is empty', () => {
+  const dir = tmp('coreforge-gitkeep-empty-')
+  stamp(dir, 'gitkeep-empty')
+  rmSync(join(dir, 'packs', 'public'), { recursive: true, force: true })
+
+  const r = cli(['update', '--root', dir])
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(existsSync(join(dir, 'packs', 'public', '.gitkeep')), true, 'an empty slot still needs its placeholder')
+  rmSync(dir, { recursive: true, force: true })
+})

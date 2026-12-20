@@ -79,7 +79,12 @@ test('a stamped tree links only to files it has, and the family owner is not the
     }
     assert.deepEqual(dead, [], 'a stamped tree must not link to a file it does not have')
 
-    const spaced = md.filter((f) => /\]\([^)\s]*\s[^)]*\)/.test(fs.readFileSync(f, 'utf8'))).map(rel)
+    // A Liquid destination is not a URL: `{{ '/x/' | relative_url }}` carries
+    // spaces by design (issue #309), so it is masked before the space test that
+    // exists for a display author landing inside a link.
+    const spaced = md.filter((f) => /\]\([^)\s]*\s[^)]*\)/.test(
+      fs.readFileSync(f, 'utf8').replace(/\{\{\s*'[^']*'\s*\|\s*relative_url\s*\}\}/g, 'LIQUID')
+    )).map(rel)
     assert.deepEqual(spaced, [], 'a link destination cannot carry the display author - the family owner is its own token')
 
     const leftover = md.filter((f) => /__(AUTHOR|FAMILY_OWNER|LANE_REPO|COREFORGE_CLI|SITE_VERSION|DESCRIPTION|KEYWORDS)__/.test(fs.readFileSync(f, 'utf8'))).map(rel)
@@ -197,7 +202,12 @@ test('the stamped battery audits the shipped tree (poststruct)', () => {
   const adopter = fs.readFileSync(path.join(ADOPTER, '.github', 'workflows', 'test.yml'), 'utf8')
   const adopterPkg = JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8'))
   assert.equal(adopterPkg.devDependencies.poststruct, '1.6.0', 'the adopter manifest must declare poststruct, exactly')
-  assert.match(adopter, /audit web\/dist/, 'the adopter battery must audit the baked tree')
+  // The audit rides the tree gate (`coreforge check` -> SHIPPED), which arms the
+  // prose pack from a throwaway cwd. The lane must not write a poststruct
+  // config: the gate would then hand poststruct the same pack twice
+  // (T009-CORE-XBV7G).
+  assert.match(adopter, /npx --no-install coreforge check/, 'the adopter battery must run the tree gate (it carries the shipped-tree audit)')
+  assert.doesNotMatch(adopter, /> poststruct\.config\.json/, 'the adopter battery writes a poststruct config the SHIPPED gate then duplicates')
   assert.doesNotMatch(adopter, /npm install --no-save[^\n]*poststruct/, 'the adopter battery installs poststruct ad hoc again')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
   assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).devDependencies.poststruct, '1.6.0',

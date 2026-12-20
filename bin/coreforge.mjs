@@ -22,13 +22,14 @@
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
 import { applyPublishers, normalizePublishers, missingManifests, missingManifestError, declaresPublishers } from '../lib/publish/render.cjs'
+import { loadSiteConfig } from '../lib/root.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
+import { validateIdentity, validateRenderable, validateMount, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
@@ -94,6 +95,11 @@ create also selects the site-owned layers, and vendors a pack the site keeps:
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
+// `--help` is a question, not an argument. A verb that swallows it answers with
+// work: `check --help` ran the whole battery over the tree and exited 0, which
+// reads as "the flag was understood" (issue #316). Answer it before any verb -
+// including `publish` - can see it.
+if (rest.includes('--help') || rest.includes('-h')) { console.log(Help); process.exit(0) }
 if (cmd === 'publish') {
   const sub = rest[0]
   if (sub !== 'declare') {
@@ -278,7 +284,7 @@ if (cmd === '--version') { console.log(pkg.version); process.exit(0) }
 // wakes when the surface it reads exists; tier 3 is opt-in behind --all (a
 // gate that needs a decision the site has not made yet, or a surface most
 // sites never grow). A gate that is skipped says so, so "green" is legible.
-function checkTree(root, opts = {}) {
+async function checkTree(root, opts = {}) {
   const all = !!opts.all
   const has = (rel) => existsSync(join(root, rel))
   const siteCfg = join(root, 'site.config.js')
@@ -321,6 +327,10 @@ function checkTree(root, opts = {}) {
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
+    // The generated config names a plugin; the Gemfile (the adopter's) must
+    // carry its gem, or the lane dies at build time with "cannot load such
+    // file" and every gate that avoids Ruby stays green (pipestruct, 2026-12-20).
+    ['gates/check-docs-gems.cjs', 'docs gems', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
@@ -364,6 +374,8 @@ function checkTree(root, opts = {}) {
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
+    ['gates/check-changelog.cjs', 'changelog', 3, () => true],
+    ['gates/check-discussion.cjs', 'discussion', 3, () => has('docs/discussions')],
     ['gates/check-brand-census.mjs', 'brand census', 3, () => needsSite && !docsOnly],
   ]
 
@@ -372,6 +384,26 @@ function checkTree(root, opts = {}) {
     return when()
   })
   const skipped = legs.length - active.length
+  // Fail at cause. Each gate loads the identity itself, so a config that is
+  // missing a field makes the first gate that reads it report a symptom
+  // (`DOCS URL: FAIL (docs.url is empty)`) and the next report another - the
+  // reader fixes thirteen things one run at a time, and the thirteen real
+  // errors `sync` prints never appear. One refusal, then the battery.
+  if (needsSite) {
+    let site
+    try {
+      site = await loadSiteConfig(root)
+    } catch (e) {
+      console.error(`coreforge check: ${e && e.message ? e.message : e}`)
+      return 1
+    }
+    const identityErrors = [...validateIdentity(site), ...validateRenderable(site)]
+    if (identityErrors.length) {
+      console.error(`coreforge check: site.config.js is invalid (${identityErrors.length} error(s)) - the site gates cannot run:`)
+      for (const e of identityErrors) console.error('  ' + e)
+      return 1
+    }
+  }
   if (!needsSite) console.log('coreforge check: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)')
   let failed = 0
   for (const [rel, name] of active) {
@@ -522,6 +554,8 @@ async function create(root) {
     const hit = resolvePreset(answers.preset, roots)
     if (!hit.file) {
       const moved = renamedTo(PKG_ROOT, answers.preset) || renamedTo(TEMPLATE, answers.preset)
+      // BACKSTRUCT: content-alias - `--preset content` is not a type any more: it
+      // fails here, and the lines below name the pack it looked for or where it went.
       console.error(`coreforge create: FAIL (preset "${answers.preset}" does not resolve)`)
       console.error(`  looked in:\n${hit.looked.map((p) => `    ${p}`).join('\n')}`)
       for (const dir of hit.bare) console.error(`    ${dir} exists but has no preset.mjs (a preset pack names its recipe there)`)
@@ -565,7 +599,9 @@ async function create(root) {
   // stamps 96 files and dies in the derived-surface pass, leaving a tree whose
   // own doctor fails.
   const identityErrors = [
-    ...validateIdentity({
+    // Answers are not an identity yet (no name, and their own rules), so the
+    // contract's url/docs subset is what applies here.
+    ...validateMount({
       url: site.url,
       docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
     }),
@@ -832,7 +868,6 @@ async function create(root) {
     )
   }
   console.log(`create: wrote ${created.length} file(s) into ${root}/`)
-  if (skipped.length) console.log(`create: skipped ${skipped.length} existing file(s) (never clobber): ${skipped.slice(0, 6).join(', ')}${skipped.length > 6 ? ', ...' : ''}`)
   if (residue.length) {
     console.error('create: FAIL (placeholder residue - the answer set is incomplete)')
     for (const r of residue) console.error('  ' + r)
@@ -862,16 +897,49 @@ async function create(root) {
       else delete stampFiles[rel]
     }
     writeStamp(root, { coreforge: pkg.version, files: stampFiles })
+  } else if (existsSync(join(root, '.coreforge', 'stamp.json'))) {
+    // A re-create over a stamped tree: the receipt this run does not write is
+    // already on disk, and `--adopt` would re-record it - so the block below
+    // (which exists for a FIRST stamp into an existing repo) would be bad advice.
+    console.log(`create: skipped ${skipped.length} existing file(s) (never clobber); the receipt is already in place - \`coreforge update --check\` is the next step`)
   } else {
-    console.log('create: existing files were skipped, so no stamp receipt was written - run `coreforge update --adopt` to baseline')
+    // A real repo already has files, so `create` skips them and writes no
+    // receipt - and the next `update` then refuses a tree stamped minutes ago
+    // (#302). The skip used to be one line mid-log; the base it leaves missing
+    // is named here, where it bites, with the command that restores it.
+    const named = skipped.slice(0, 8)
+    const rest = skipped.length - named.length
+    console.log(`create: NO RECEIPT (${skipped.length} existing file(s) were skipped - create never clobbers)`)
+    console.log(`  skipped: ${named.join(', ')}${rest ? `, ... (${rest} more)` : ''}`)
+    console.log('  the receipt records the bytes this shell wrote; with files skipped there is no single base, so none was written')
+    console.log("  `update` needs that base to tell the shell's files from yours - record the tree as it stands now:")
+    console.log('    coreforge update --adopt')
   }
   if (presetApplied.length) console.log(`preset: ${answers.preset} - ${presetApplied.join(', ')}`)
+  // The two lanes and the site-owned seams are the first things a real new
+  // project needs and the last things anything tells it (#302 items 2 and 5):
+  // the landing went live while the docs page 404'd, and nothing named
+  // `nav.js` as the place the landing's own links go.
+  if (site.docsOnly) {
+    console.log('create: where a page goes (docs lane)')
+    console.log('  docs     docs/<name>.md (permalink, layout, title, description)   -> docs/ (Jekyll via docs-deploy.yml)')
+    console.log('  shared   web/src/shared/<name>.md renders in the docs half; `coreforge sync` writes docs/<name>.md')
+  } else {
+    console.log('create: where a page goes (two lanes, two deploy targets)')
+    console.log('  landing  web/src/pages/<Name>.jsx + a route in web/src/pages/routes.jsx  -> web/ (prestruct; any static host)')
+    console.log('  docs     docs/<name>.md (permalink, layout, title, description)          -> docs/ (Jekyll via docs-deploy.yml)')
+    console.log('  shared   web/src/shared/<name>.md renders on both; `coreforge sync` writes docs/<name>.md')
+    console.log('create: the seams you own (update never rewrites them)')
+    console.log('  web/src/pages/nav.js      the landing\'s own nav extras + drawer sections')
+    console.log('  web/src/pages/routes.jsx  one { path, element } per page')
+    console.log('  web/src/pages.css         site CSS, imported after the shell\'s')
+  }
   console.log('create: next - npm install, then `coreforge doctor`; later, `coreforge update --check`')
   return 0
 }
 
 // --- doctor ----------------------------------------------------------------
-function doctor(root) {
+async function doctor(root) {
   const findings = []
   if (!existsSync(join(root, 'site.config.js'))) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
@@ -889,7 +957,7 @@ function doctor(root) {
   // The full battery, not the tier-1/2 slice: doctor is the verb that answers
   // "is this tree actually OK", and a docs-only stamp used to pass it while
   // failing its own `check --all` on a layout kit the profile never ships.
-  const failed = checkTree(root, { all: true })
+  const failed = await checkTree(root, { all: true })
   if (failed) findings.push(`${failed} gate(s) failed`)
 
   // A receipt that cannot be read is a finding: every UPDATE line below reads
@@ -958,12 +1026,12 @@ function doctor(root) {
 
 // --- dispatch --------------------------------------------------------------
 let code = 0
-if (cmd === 'check') code = checkTree(dir, { all: rest.includes('--all') }) ? 1 : 0
+if (cmd === 'check') code = (await checkTree(dir, { all: rest.includes('--all') })) ? 1 : 0
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
-else if (cmd === 'doctor') code = doctor(dir)
+else if (cmd === 'doctor') code = await doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())

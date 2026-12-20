@@ -108,3 +108,26 @@ test('the budget comes from the tree config, the flag overrides it, and a bad sh
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+// A site may list the prose pack in its own poststruct.config.json - the
+// stamped lane used to write exactly that file, so trees in the wild carry
+// one. The gate's default and the site's entry are the same path; poststruct
+// refuses a duplicate pack by name, so the composition must be a set.
+//
+// The fixture is not a finished site, so the audit itself may fail on content
+// rules. What it must never say is that the pack collides with itself.
+test('a site that lists the prose pack itself does not collide with the gate', (t) => {
+  const packDir = join(ROOT, 'node_modules', 'poststruct', 'packs', 'public', 'prose')
+  if (!existsSync(packDir)) {
+    t.skip('poststruct is not installed in this checkout')
+    return
+  }
+  const root = fixture({
+    'index.html': '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Probe page</title></head><body><h1>Probe</h1></body></html>',
+    'sitemap.xml':
+      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://probe.example.com/</loc></url></urlset>',
+  })
+  writeFileSync(join(root, 'poststruct.config.json'), JSON.stringify({ packs: [packDir] }) + '\n')
+  const res = run(root)
+  assert.doesNotMatch(res.stdout + res.stderr, /pack name "prose" collides/)
+})

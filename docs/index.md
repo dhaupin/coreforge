@@ -10,7 +10,7 @@ nav_order: 1
 
 This is the docs head of the coreforge shell: one sample page, so the frontmatter gate, the link check, and the Rouge highlighter all have real bytes to chew on. Replace it with your own pages, and keep the four required frontmatter fields (permalink, layout, title, description) on every page you add.
 
-The docs are one of the sites the shell ships. The landing, the docs, and the CI/release plumbing all read one brand file (`site.config.js`), so a rebrand is one edit, not a hunt across three languages. The [CLI](/coreforge/shell-cli/) page covers the verbs that stamp, sync, and prove a site. Three pages frame the rest: [why a shell](/coreforge/why/) is the argument, [what it is](/coreforge/what/) is the parts list, and [how a site joins it](/coreforge/how/) is the path to a green check.
+The docs are one of the sites the shell ships. The landing, the docs, and the CI/release plumbing all read one brand file (`site.config.js`), so a rebrand is one edit, not a hunt across three languages. The [CLI]({{ '/shell-cli/' | relative_url }}) page covers the verbs that stamp, sync, and prove a site. Three pages frame the rest: [why a shell]({{ '/why/' | relative_url }}) is the argument, [what it is]({{ '/what/' | relative_url }}) is the parts list, and [how a site joins it]({{ '/how/' | relative_url }}) is the path to a green check.
 
 ## The content-site hooks
 

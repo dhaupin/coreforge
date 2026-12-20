@@ -23,6 +23,20 @@ function cli(args, opts = {}) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', ...opts });
 }
 
+test('every verb answers --help with help instead of work (issue #316)', () => {
+  // `check --help` used to run the whole battery and exit 0, which reads as "the
+  // flag was understood". The guard sits before the dispatch, so this covers the
+  // verbs that are heavy enough to be worth asking about - and `publish`, which
+  // is dispatched before the help block.
+  for (const args of [['check', '--help'], ['sync', '--help'], ['build', '--help'], ['doctor', '--help'], ['publish', '--help'], ['check', '-h']]) {
+    const res = cli(args);
+    assert.equal(res.status, 0, `${args.join(' ')}: ${res.stderr}`);
+    assert.match(res.stdout, /^coreforge - the struct-family site shell/, args.join(' '));
+    assert.match(res.stdout, /Usage:/, args.join(' '));
+    assert.doesNotMatch(res.stdout, /: (PASS|FAIL) /, `${args.join(' ')} ran a gate instead of printing help`);
+  }
+});
+
 test('create refuses a missing answer set (no name/url/repo)', () => {
   const dir = tmp();
   try {
@@ -47,6 +61,11 @@ test('create + sync + doctor is a clean round trip', () => {
     // this stamp declared no publisher (`publish declare` adds it later).
     assert.ok(existsSync(join(dir, '.github', 'workflows', 'test.yml')));
     assert.ok(!existsSync(join(dir, '.github', 'workflows', 'publish.yml')));
+    // The stamped lane must not write poststruct.config.json: the SHIPPED gate
+    // arms the prose pack itself, and a config left in the tree made the gate
+    // hand poststruct the same pack twice (T009-CORE-XBV7G).
+    const lane = require('node:fs').readFileSync(join(dir, '.github', 'workflows', 'test.yml'), 'utf8');
+    assert.doesNotMatch(lane, /> poststruct\.config\.json/);
     assert.match(created.stdout, /no release lane \(no publishers declared\)/);
     // The identity is filled (no surviving token) and the wordmark is the adopter's.
     const cfg = require('node:fs').readFileSync(join(dir, 'site.config.js'), 'utf8');
@@ -96,7 +115,44 @@ test('create never clobbers an existing file', () => {
     const again = cli(['create', dir]);
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /skipped/);
+    // The tree already has the receipt, so the partial-stamp block (which
+    // exists for a FIRST create into an existing repo) must not fire - its
+    // `update --adopt` would re-record a receipt that is already correct.
+    assert.doesNotMatch(again.stdout, /NO RECEIPT/);
+    assert.match(again.stdout, /the receipt is already in place/);
     assert.match(require('node:fs').readFileSync(cfgPath, 'utf8'), /^\/\/ host-authored/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('create into a repo that already has files names the missing receipt and its fix', () => {
+  const dir = tmp();
+  try {
+    // The shape a real repo has before `create` ever runs (#302): files that
+    // are the site's, so create skips them and has no single base to record.
+    writeFileSync(join(dir, 'package.json'), '{"name":"acme","private":true}\n');
+    writeFileSync(join(dir, 'README.md'), '# acme\n');
+    const created = cli(['create', dir, '--name', 'acme', '--url', 'https://acme.creadev.org', '--repo', 'acme/acme']);
+    assert.equal(created.status, 0, created.stdout + created.stderr);
+    assert.match(created.stdout, /create: NO RECEIPT \(2 existing file\(s\) were skipped/);
+    assert.match(created.stdout, /skipped: .*README\.md/);
+    assert.match(created.stdout, /skipped: .*package\.json/);
+    assert.match(created.stdout, /coreforge update --adopt/);
+    assert.ok(!existsSync(join(dir, '.coreforge', 'stamp.json')), 'a partial stamp writes no receipt');
+    // The hint has to be true: adopt baselines the tree, the first update
+    // merges the shell keys the skipped package.json never got, and the next
+    // update agrees the tree is current instead of calling it a fossil.
+    const adopted = cli(['update', '--adopt', dir]);
+    assert.equal(adopted.status, 0, adopted.stdout + adopted.stderr);
+    assert.ok(existsSync(join(dir, '.coreforge', 'stamp.json')), '--adopt writes the baseline receipt');
+    const merged = cli(['update', dir]);
+    assert.equal(merged.status, 0, merged.stdout + merged.stderr);
+    assert.match(merged.stdout, /merged: package\.json/);
+    const check = cli(['update', '--check', dir]);
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    assert.doesNotMatch(check.stdout + check.stderr, /predates the update model/);
+    assert.match(check.stdout, /up to date/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -130,7 +186,7 @@ test('create refuses a scheme-less docsHost (the docs-link trap)', () => {
     }));
     const res = cli(['create', dir]);
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /docs\.host must be an absolute http\(s\) origin/);
+    assert.match(res.stderr, /docs\.host: must carry a scheme/);
     // The refusal lands before the stamp: no half-written tree is left behind.
     assert.ok(!existsSync(join(dir, 'site.config.js')), 'a rejected identity must not stamp a tree');
   } finally {
@@ -202,7 +258,7 @@ test('sync refuses a scheme-less docs.host in the committed config', () => {
     writeFileSync(cfg, text);
     const res = cli(['sync', dir]);
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /docs\.host must be an absolute http\(s\) origin/);
+    assert.match(res.stderr, /docs\.host: must carry a scheme/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -254,4 +310,91 @@ test('--version answers the packaged version', () => {
   assert.equal(res.status, 0);
   const pkg = JSON.parse(require('node:fs').readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(res.stdout.trim(), pkg.version);
+});
+
+// #302 items 2, 4 and 5: the dogfood's landing went live while the docs page
+// 404'd, and nothing said which file owns the landing's nav or that the stamp
+// carries two deploy lanes. The map is printed where the tree is fresh.
+test('create says where a page goes, and which seams are the site\'s', () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'site.json'), JSON.stringify({
+      name: 'acme', url: 'https://acme.creadev.org', repo: 'https://github.com/acme/acme',
+    }));
+    const created = cli(['create', dir]);
+    assert.equal(created.status, 0, created.stderr);
+    assert.match(created.stdout, /create: where a page goes \(two lanes, two deploy targets\)/);
+    assert.match(created.stdout, /landing\s+web\/src\/pages\/<Name>\.jsx .*-> web\/ \(prestruct/);
+    assert.match(created.stdout, /docs\s+docs\/<name>\.md .*-> docs\/ \(Jekyll via docs-deploy\.yml\)/);
+    assert.match(created.stdout, /shared\s+web\/src\/shared\/<name>\.md renders on both/);
+    assert.match(created.stdout, /web\/src\/pages\/nav\.js\s+the landing's own nav extras/);
+    assert.match(created.stdout, /web\/src\/pages\/routes\.jsx\s+one \{ path, element \} per page/);
+    assert.match(created.stdout, /web\/src\/pages\.css\s+site CSS/);
+    // The stamped nav.yml teaches the shape where the edit happens.
+    const nav = readFileSync(join(dir, 'docs', '_data', 'nav.yml'), 'utf8');
+    assert.match(nav, /^# - title: Guides$/m);
+    assert.match(nav, /^#\s+url: \/install\/$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a docs-only create names one lane, not two', () => {
+  const dir = tmp();
+  try {
+    const created = cli([
+      'create', dir, '--docs-only',
+      '--name', 'docsonly', '--url', 'https://docs.example.com', '--repo', 'acme/docsonly',
+    ]);
+    assert.equal(created.status, 0, created.stderr);
+    assert.match(created.stdout, /create: where a page goes \(docs lane\)/);
+    assert.match(created.stdout, /shared\s+web\/src\/shared\/<name>\.md renders in the docs half/);
+    assert.doesNotMatch(created.stdout, /landing\s+web\/src\/pages/, 'a docs-only tree has no landing lane');
+    assert.doesNotMatch(created.stdout, /web\/src\/pages\/nav\.js/, 'a docs-only tree ships no landing seams');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('prose refuses a directory by name (a readFileSync stack names fs, not the argument)', () => {
+  const dir = tmp();
+  try {
+    const res = cli(['prose', dir]);
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+    assert.match(res.stderr, /is a directory - pass the \.md files/);
+    assert.doesNotMatch(res.stderr, /node:fs|readFileSync/);
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('check fails at cause when the identity is invalid (not one gate symptom at a time)', () => {
+  // Each gate loads site.config.js itself, so a config missing a dozen fields
+  // used to surface as the FIRST gate's symptom ("DOCS URL: FAIL (docs.url is
+  // empty)") and the real list never appeared. The identity is checked once now.
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'package.json'), '{"name":"x","version":"0.1.0"}');
+    writeFileSync(join(dir, 'site.config.js'), "module.exports = { name: 'x' }\n");
+    const res = cli(['check', dir]);
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /site\.config\.js is invalid \(\d+ error\(s\)\) - the site gates cannot run/);
+    assert.match(res.stderr, /url: must be an http\(s\) origin/);
+    assert.doesNotMatch(res.stdout + res.stderr, /DOCS URL: FAIL/, 'a gate ran and reported a symptom of the invalid identity');
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('a config that throws while loading is a refusal, not a Node stack', () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'package.json'), '{"name":"x","version":"0.1.0"}');
+    writeFileSync(join(dir, 'site.config.js'), "throw new Error('boom')\n");
+    const res = cli(['sync', dir]);
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /coreforge_site_config_threw: .*site\.config\.js threw while loading \(boom\)/);
+    assert.match(res.stderr, /site\.config\.js:1:7/, 'the site own line survives the refusal');
+    assert.doesNotMatch(res.stderr, /node:internal/, 'loader internals leaked');
+    const checked = cli(['check', dir]);
+    assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+    assert.match(checked.stderr, /coreforge_site_config_threw/);
+    assert.doesNotMatch(checked.stderr, /node:internal/);
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 });
