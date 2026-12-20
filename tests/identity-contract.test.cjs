@@ -70,3 +70,19 @@ test('identity: the shared fields are refused in the contract\'s own words', asy
   // as two different sentences for one fact.
   assert.equal(validateIdentity(broken)[0], contract.validateSite(broken)[0])
 })
+
+// `docs.host` feeds docs/_config.yml's `url:` verbatim, so anything past the
+// origin is published: `https://u:p@docs.example` used to pass every check and
+// put the credentials into every canonical link and sitemap entry. The origin
+// rule is the shell's (the package refuses a scheme-less host, not a fat one).
+test('identity: docs.host is an origin - credentials, a query and a fragment are refused', async () => {
+  const { identity } = await load()
+  const { validateIdentity } = await import(join(ROOT, 'lib', 'identity.mjs'))
+  for (const host of ['https://u:p@docs.example', 'https://docs.example#top', 'https://docs.example?a=1']) {
+    const errs = validateIdentity({ ...identity, docs: { ...identity.docs, host, url: host } })
+    assert.match(errs.join('\n'), /docs\.host must be an origin/, `refused: ${host}`)
+  }
+  const port = 'https://docs.example:8443'
+  const ok = validateIdentity({ ...identity, docs: { ...identity.docs, host: port, url: port + (identity.docs.baseurl || '') } })
+  assert.deepEqual(ok, [], 'a port is part of an origin')
+})
