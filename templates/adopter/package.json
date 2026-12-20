@@ -25,6 +25,6 @@
   "devDependencies": {
     "coreforge": "__COREFORGE_VERSION__",
     "packstruct": "1.1.5",
-    "poststruct": "1.6.0"
+    "poststruct": "1.6.1"
   }
 }

@@ -1505,3 +1505,7 @@ Deliberately NOT held: the hash's 64-hex shape. `tests/update-moves.test.cjs` pl
 Tests: `tests/update.test.cjs` +2 - `--adopt` over three unreadable receipts, and four shape refusals that must name the receipt, name `--adopt`, and print no phantom conflict report. `npm test`: 711 pass / 0 fail (was 709).
 
 **What the audit says about the family:** the gates bite. The two false greens found in two sessions were both "zero input" shapes - a gate that reports PASS on nothing to grade (empty dist, empty `files`) rather than a gate that mis-grades something. That is the shape to look for next: any gate whose PASS count can be zero without a SKIP line.
+
+## T270-CORE-8SCBM 2026-12-19 - coreforge moves to poststruct 1.6.1
+
+The pin bump the T267 fix earns: `package.json` and `templates/adopter/package.json` both declared `poststruct 1.6.0`, the release that refuses a pack colliding with itself. Coreforge's own tree never hit it (its `poststruct.config.json` does not name the prose pack), so the red was only visible from backstruct - but a stamped site inherits the adopter manifest, so leaving 1.6.0 there ships the bug to every new site. Both manifests, the MANIFEST.md row, and the two exact-version assertions in `tests/template.test.cjs` moved in one commit; `MANIFEST PINS: PASS (5 engine(s))`, `npm test` 717 pass.
