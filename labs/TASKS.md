@@ -1527,3 +1527,16 @@ The pin bump the T267 fix earns: `package.json` and `templates/adopter/package.j
 - **`tests/docs-own-rig.test.cjs`, three cases, real stamps:** a leading-slash permalink still fails while the docs half is the shell's; the same page passes once the tree says `enabled: false` (and no docs leg prints at all); and a directory alone never silences a gate - the flag is what the table reads. The third case is the one that would have let a "just skip if docs/ looks unfamiliar" fix through.
 - **Renumbered to `T272-CORE-PQZNH`** when it merged: `T263-CORE-FB8FM` duplicated the base of `T263-CORE-H7WBN`, which had landed on staging first - a base names one task.
 - Receipts: `npm test` 686 pass / 0 fail on the branch; re-verified on the merge commit.
+
+## T274-CORE-NMWTK 2026-12-19 - the queue empties: two adopter gates merge, and the branches catch up
+
+The PR sweep the standing directive asks for, plus the two gates that had been sitting red on `staging` since they were opened.
+
+- **#315 -> `T271-CORE-7WW10`.** `check-release-lane` resolved its root from `__dirname/../..`, which is `node_modules/coreforge` once the package is installed - so an adopter with a working lane was told the lane was missing. It reads `resolveRoot()` now, like its siblings. Renumbered from `T264-CORE-DQ42C`: `T264-CORE-J4N9R` had landed on staging first, and a base names one task.
+- **#314 -> `T272-CORE-PQZNH`.** `docs.enabled: false` is the tree saying it ships its own docs rig, and two gates believed it while five woke on the directory. `docsDisabled()` in `lib/root.cjs` decides once, and a config that will not parse is named at the decision instead of surfacing as a gate-runner stack. Renumbered from `T263-CORE-FB8FM` for the same reason.
+- **Both were merged as merge commits of current staging into the branch**, not rebases: the branches carried green batteries and their own history, and the only conflicts were `labs/TASKS.md` (union, newest entries first) plus one import line in `bin/coreforge.mjs` where each side had added a name.
+- **`T270-CORE-8SCBM` shipped first** (poststruct 1.6.1 in both manifests), so the trees the sweep touched all agree on the pin.
+- **backstruct #7 merged** into its staging: the poststruct 1.6.1 pin, resolved the same way (staging had already moved to 1.6.1, so the conflict was a no-op and the lock was regenerated from the resolved manifest).
+- **#320 promoted staging to main**, and `Sync staging to main` fast-forwarded staging back - the two are the same commit again.
+
+Receipts: `npm test` 722 pass / 0 fail on the staging tip; `npm run check` no FAIL lines; `lint:tasks` 17 rows; backstruct `npx coreforge check --all` 30 gates and `npm test` 50 pass.
