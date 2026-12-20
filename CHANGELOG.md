@@ -38,6 +38,10 @@ A Docker Hub organization owns the repository while a *user* authenticates to it
 
 The connector's `trustedPublisher.human` hint also gained what the lane needs and nobody said: `--allow-publish` (a registration created after 2026-09-03 only stages by default), the package-must-exist and npm >= 11.15.0 / 2FA prerequisites, and the warning that npm does not verify the configuration when it saves - the same words are in DEPLOY.md now, where a human actually reads them (#348).
 
+### Fixed: `verify-release --pack` takes the path you typed
+
+- **A relative `--pack` path failed the consumer install.** The path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (coreforge#356).
+
 ### Fixed: a package dir the lane cannot express, a root package that refused the tree, and a gate that graded the wrong tree
 
 Five defects from a hardening pass over the surfaces 1.10.0 ships, each one silent before it was loud.

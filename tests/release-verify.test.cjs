@@ -71,6 +71,26 @@ test('the pack ladder verifies real npm pack output (contents + identity + consu
   fs.rmSync(work, { recursive: true, force: true })
 })
 
+test('a relative --pack path reaches the consumer install (the path is resolved where it is read)', () => {
+  // The consumer install runs in a temp dir. Handing it the path as typed made
+  // `--pack out.tgz` an npm ENOENT for a tarball this script had just staged,
+  // so the ladder could not pass from a checkout unless the path was spelled
+  // absolute - a spelling nobody is told to use. The fixture declares a `main`
+  // because that is what makes the install leg run at all: a tarball with no
+  // entry point takes the named skip and never reaches the temp dir.
+  const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-relative-'))
+  fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, main: 'index.js', files: ['index.js', 'package.json'] }, null, 2))
+  fs.writeFileSync(path.join(toy, 'index.js'), 'module.exports = 1\n')
+  const pack = spawnSync('npm', ['pack', '--pack-destination', toy], { cwd: toy, encoding: 'utf8', timeout: 120000, env: packEnv() })
+  assert.equal(pack.status, 0, `toy npm pack failed: ${pack.stderr}`)
+  const rel = `./coreforge-${pkg.version}.tgz`
+  const r = spawnSync('node', [script, '--pack', rel, '--version', pkg.version, '--allow', allow], { cwd: toy, encoding: 'utf8', timeout: 300000 })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.equal(r.status, 0, `a relative --pack path failed (${r.status}):\n${out}`)
+  assert.ok(out.includes('PASS consumer probes'), `the consumer install never ran on the staged tarball:\n${out}`)
+  fs.rmSync(toy, { recursive: true, force: true })
+})
+
 test('a doctored tarball is refused BY NAME before any install', () => {
   const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-smuggle-'))
   fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, files: ['package.json'] }, null, 2))
