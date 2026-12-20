@@ -21,7 +21,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { spawnSync } = require('node:child_process')
+const { spawnSync, execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -407,7 +407,39 @@ test('a served set that drifts from the tree names the tree it packed', () => {
   const r = spawnSync('node', [script, '--pack', doctored, '--version', pkg.version, '--allow', allow], { cwd: root, encoding: 'utf8', timeout: 300000 })
   const out = `${r.stdout}\n${r.stderr}`
   assert.equal(r.status, 1, `a drifted set must fail:\n${out}`)
-  assert.match(out, /served set != pack set of this tree \(packed HEAD [0-9a-f]+, tree version [\d.]+\)/, out)
+  // The HEAD label is a claim about a git tree; a zip-extracted tree (the phone
+  // lane's own input) has none to claim, and the refusal must not invent one.
+  const inGit = spawnSync('git', ['rev-parse', '--git-dir'], { cwd: root }).status === 0
+  assert.match(out, inGit
+    ? /served set != pack set of this tree \(packed HEAD [0-9a-f]+, tree version [\d.]+\)/
+    : /served set != pack set of this tree - missing:/, out)
+  assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
+  fs.rmSync(work, { recursive: true, force: true })
+})
+
+// scripts/ship-from-download.cjs stages a GitHub zip: no .git, so `git
+// rev-parse HEAD` cannot answer. The drift refusal still has to name the
+// difference - and it must not print a HEAD it does not have (found by running
+// the phone lane against the current tree, #313).
+test('a tree with no .git names the drift and claims no HEAD', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-nogit-'))
+  const tree = path.join(work, 'tree')
+  fs.mkdirSync(tree)
+  const archive = execFileSync('git', ['archive', 'HEAD'], { cwd: root, maxBuffer: 64 * 1024 * 1024 })
+  execFileSync('tar', ['-x', '-C', tree], { input: archive })
+  const tgz = execFileSync('npm', ['pack', '--pack-destination', work, '--silent'], { cwd: tree, encoding: 'utf8' }).trim()
+  const doctored = path.join(work, 'doctored.tgz')
+  const extra = path.join(work, 'extra')
+  fs.mkdirSync(extra, { recursive: true })
+  fs.writeFileSync(path.join(extra, 'NOTES-EXTRA.md'), 'shipped but not packed\n')
+  execFileSync('tar', ['-xzf', path.join(work, tgz.split('\n').pop()), '-C', extra])
+  execFileSync('tar', ['-czf', doctored, '-C', extra, 'package', 'NOTES-EXTRA.md'])
+
+  const r = spawnSync('node', [path.join(tree, 'lib/verify-release.cjs'), '--pack', doctored, '--version', pkg.version, '--allow', allow], { cwd: tree, encoding: 'utf8', timeout: 300000 })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.equal(r.status, 1, `a drifted set must fail:\n${out}`)
+  assert.match(out, /served set != pack set of this tree - missing:/, out)
+  assert.doesNotMatch(out, /packed HEAD/, out)
   assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
   fs.rmSync(work, { recursive: true, force: true })
 })
