@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: the identity contract is a dependency, and the shell is held to it
+
+- **`site-identity` is an exact devDependency and `tests/identity-contract.test.cjs` holds the shipped `site.config.js` to it.** The package is the one implementation of the base contract (`name`, `url`, `description`, `author`, `repo`, the `docs` trio), so the shell, the docs layer and the prerenderer refuse the same shapes in the same words instead of each re-deriving them. The leg also reads `web/ssr.config.js` the way prestruct does and asserts `siteName`, `siteUrl`, `author`, `tagline` and the `og:image` alt still come from the identity - `sync --check` would silently repair a hand edit to that adapter, so a tree that only runs `build` never noticed one.
+- **Fixed: `url` is an origin now, not any absolute URL.** The validator accepted `https://x.example/` and every surface joins the value as `${site.url}/x` - so the canonical, the `og:image` and the sitemap all rendered `//x`, which a browser reads as protocol-relative and resolves by replacing the host. The package refused it; the shell did not. Same trap as `docs.baseurl`, one field up, and the same day it was found. `tests/identity-contract.test.cjs` proves the refusal both ways.
+- **The MANIFEST pin row moved in this commit** (`site-identity` 1.0.0), as the engine-pin rule requires.
+
 ### Fixed: the shipped gate arms the prose pack once (T009-CORE-XBV7G)
 
 - **A site that declares the prose pack in its own `poststruct.config.json` no longer fails `SHIPPED`.** The gate prepends the installed pack and then appends the tree's `config.packs` - the same path twice when the site lists it - and poststruct refuses a duplicate pack by name (`pack name "prose" collides: path:X and path:X`). The composition is a set now.
