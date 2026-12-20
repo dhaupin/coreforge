@@ -152,3 +152,23 @@ test('the nav/permalink law bites: a trailing nav link against a flat permalink 
   assert.equal(ok('/cli', 'cli/'), true, 'a flat nav link against a directory page is valid (eyestruct pattern)')
   assert.equal(ok('/cli', 'cli'), true, 'a flat nav link against a flat page is valid')
 })
+
+// The link gate keeps a SET of permalinks, so a duplicate is invisible to it -
+// and Jekyll builds both pages, serving whichever it read last. #335's class
+// (one URL, two owners) inside docs/.
+test('two pages claiming one permalink fail, and the message names both', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-fm-dup-'))
+  try {
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true })
+    const fm = 'layout: default\ntitle: T\ndescription: A page.\n'
+    fs.writeFileSync(path.join(root, 'docs', 'index.md'), `---\npermalink: /\n${fm}---\n\nx\n`)
+    fs.writeFileSync(path.join(root, 'docs', 'one.md'), `---\npermalink: why/\n${fm}---\n\nx\n`)
+    fs.writeFileSync(path.join(root, 'docs', 'two.md'), `---\npermalink: /why/\n${fm}---\n\nx\n`)
+    const r = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    const out = `${r.stdout}${r.stderr}`
+    assert.equal(r.status, 1, out)
+    assert.match(out, /docs\/(one|two)\.md: permalink "\/?why\/" is already served by docs\/(one|two)\.md/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

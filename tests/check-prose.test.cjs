@@ -121,3 +121,18 @@ test('a flag is never a path, and no paths is never a pass', () => {
   assert.equal(missing.status, 2)
   assert.match(missing.stderr, /no such file/)
 })
+
+// The gate read `COREFORGE_ROOT` and the package it lives in, and ignored the
+// `--root` every caller passes: an installed adopter was graded on the
+// PACKAGE's prose ("65 living files flow") while its own tree was never read.
+// A non-shell tree is a SKIP - not a pass over somebody else's words.
+test('--root decides the tree: an adopter tree is a SKIP, not a pass over the package', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-prose-root-'))
+  fs.writeFileSync(path.join(dir, 'README.md'), WRAPPED)
+  const r = spawnSync(process.execPath, [GATE, '--root', dir], { encoding: 'utf8' })
+  fs.rmSync(dir, { recursive: true, force: true })
+  const out = `${r.stdout}${r.stderr}`
+  assert.equal(r.status, 0, out)
+  assert.match(out, /PROSE: SKIP \(not the shell/)
+  assert.doesNotMatch(out, /living file/, 'the package\'s own prose is not what --root asked for')
+})
