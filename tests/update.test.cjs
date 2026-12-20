@@ -434,6 +434,60 @@ test('a receipt that is not JSON is a named failure, not a stack', () => {
   }
 })
 
+// The message a corrupt receipt prints names `--adopt` as the fix, so --adopt
+// has to run over one. It did not: the read happened before the adopt branch,
+// so a corrupt receipt answered its own advice with itself and the only exit
+// was deleting the file by hand.
+test('--adopt re-records a baseline over a receipt too broken to read', () => {
+  const dir = tmp('coreforge-adopt-broken-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Adopt Broken', '--url', 'https://ab.example.com', '--repo', 'a/b']).status, 0)
+    const stampFile = join(dir, '.coreforge', 'stamp.json')
+    for (const broken of ['{not json\n', '{"coreforge":"1.0.0","files":[]}', '{"coreforge":"1.0.0","files":{"a.md":123}}']) {
+      writeFileSync(stampFile, broken)
+      const up = cli(['update', dir, '--adopt'])
+      assert.equal(up.status, 0, `${broken}: ${up.stdout}${up.stderr}`)
+      const after = JSON.parse(readFileSync(stampFile, 'utf8'))
+      assert.equal(after.coreforge, PKG_VERSION)
+      assert.ok(Object.keys(after.files).length > 0, 'the adopted receipt records files')
+      for (const h of Object.values(after.files)) assert.match(h, /^[0-9a-f]{64}$/)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// A receipt that parses but lies is worse than one that does not: every file
+// whose hash is missing or truncated reads as a site edit, so the update
+// reports a wall of phantom conflicts and writes nothing - the exact failure
+// the receipt exists to prevent, with no line naming the receipt.
+test('a receipt that parses but is the wrong shape is refused by name', () => {
+  const dir = tmp('coreforge-shape-badstamp-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Shape Stamp', '--url', 'https://ss.example.com', '--repo', 'a/b']).status, 0)
+    const stampFile = join(dir, '.coreforge', 'stamp.json')
+    const cases = [
+      ['{"coreforge":"1.0.0","files":[]}', /"files" is not an object/],
+      ['{"coreforge":"1.0.0","files":{}}', /records no file hashes/],
+      ['{"coreforge":"1.0.0","files":{"a.md":123}}', /files\["a\.md"\] is not a hash string/],
+      ['[]', /not a JSON object/],
+      ['{"files":{}}', /no "coreforge" version string/],
+    ]
+    for (const [broken, re] of cases) {
+      writeFileSync(stampFile, broken)
+      const up = cli(['update', dir, '--check'])
+      assert.equal(up.status, 1, broken)
+      assert.match(up.stderr, /stamp\.json is malformed/, broken)
+      assert.match(up.stderr, re, broken)
+      assert.match(up.stderr, /--adopt/, 'the refusal names the fix')
+      assert.doesNotMatch(up.stderr, /at .*\.mjs:/, 'no stack trace')
+      assert.doesNotMatch(up.stdout, /conflicts:/, 'no phantom conflict report')
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // Every comparison in the update assumes the tree came from this shell or an
 // older one. An older shell over a newer tree reads the newer files as site
 // edits (staged conflicts) or rewrites them with older content.
@@ -563,4 +617,33 @@ test('update still moves a registry coreforge spec to the shell version', () => 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('update does not seed packs/public/.gitkeep into a directory that has packs', () => {
+  // The placeholder exists to keep an EMPTY directory in git. pipestruct's
+  // `update` dropped one beside six real packs, and three of its gates walked
+  // packs/public/* and read the placeholder as a pack with no manifest.
+  const dir = tmp('coreforge-gitkeep-')
+  stamp(dir, 'gitkeep')
+  const packDir = join(dir, 'packs', 'public', 'my-pack')
+  mkdirSync(packDir, { recursive: true })
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({ id: 'my-pack', version: '0.1.0', entry: 'index.js' }))
+  rmSync(join(dir, 'packs', 'public', '.gitkeep'), { force: true })
+
+  const r = cli(['update', '--root', dir])
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(existsSync(join(dir, 'packs', 'public', '.gitkeep')), false, 'a populated slot keeps no placeholder')
+  assert.equal(existsSync(join(packDir, 'pack.json')), true, 'the pack is untouched')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('update still seeds packs/public/.gitkeep when the slot is empty', () => {
+  const dir = tmp('coreforge-gitkeep-empty-')
+  stamp(dir, 'gitkeep-empty')
+  rmSync(join(dir, 'packs', 'public'), { recursive: true, force: true })
+
+  const r = cli(['update', '--root', dir])
+  assert.equal(r.status, 0, r.stdout + r.stderr)
+  assert.equal(existsSync(join(dir, 'packs', 'public', '.gitkeep')), true, 'an empty slot still needs its placeholder')
+  rmSync(dir, { recursive: true, force: true })
 })

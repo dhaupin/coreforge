@@ -139,6 +139,36 @@ test('brand census IGNORES identity names inside Liquid comment blocks', () => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+test('brand census IGNORES the identity file\'s own module specifier (issue #308)', () => {
+  // A site named after the identity file the shell itself chose cannot be asked
+  // to stop importing it: the literal IS the filename. Three adapters, one
+  // import each - this used to be three findings and no way to fix them.
+  const dir = tempTree()
+  const cfg = path.join(dir, 'site.config.js')
+  const src = fs.readFileSync(cfg, 'utf8')
+  assert.ok(src.includes("name: 'coreforge'"), 'the fixture config still names the dogfood')
+  fs.writeFileSync(cfg, src.replace("name: 'coreforge'", "name: 'site.config'"))
+  fs.writeFileSync(path.join(dir, 'web', 'vite.config.js'), "import site from './src/site.config.js'\nexport default site\n")
+  fs.writeFileSync(path.join(dir, 'web', 'ssr.config.js'), "import site from './site.config.js'\nexport default site\n")
+  fs.writeFileSync(path.join(dir, 'web', 'src', 'site.js'), "import site from './site.config.js'\nexport default site\n")
+  const r = run(tempGate(dir, 'check-brand-census.mjs'), [], dir)
+  assert.equal(r.code, 0, r.out)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('brand census still FAILS on the identity name as prose, even when the file is named for it', () => {
+  // The mask must stay narrow: a title that says the name is a hardcode.
+  const dir = tempTree()
+  const cfg = path.join(dir, 'site.config.js')
+  fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace("name: 'coreforge'", "name: 'site.config'"))
+  fs.writeFileSync(path.join(dir, 'web', 'vite.config.js'), "import site from './src/site.config.js'\nexport default site\n")
+  fs.writeFileSync(path.join(dir, 'web', 'index.html'), '<title>site.config</title>\n')
+  const r = run(tempGate(dir, 'check-brand-census.mjs'), [], dir)
+  assert.equal(r.code, 1, 'prose is still a hardcode')
+  assert.match(r.out, /web\/index\.html:1/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
 test('brand census FAILS on a brand name in a FILENAME (invisible to a content scan)', () => {
   const dir = tempTree()
   // A brand name in a PATH is the literal a rebrand misses - the art master

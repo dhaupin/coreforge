@@ -45,9 +45,16 @@ TASK_KEY = re.compile(
     rf"\bT(\d{{3}})-([A-Za-z][A-Za-z0-9]*)(?:-({NONCE_PATTERN}))?\b",
     re.IGNORECASE,
 )
+# Two shapes: the table row mycelium's log used (`| T001-CORE-XXXXX | ...`), and
+# the heading this log actually writes (`## T001-CORE-XXXXX 2026-01-01 - title`).
+# Only the table form parsed, so `check` read ZERO rows here and every row-level
+# rule (duplicate key, duplicate base, a recent key with no lane or nonce) was
+# inert - a gate that reported "0 rows" and passed. The heading form is the
+# repo's own convention (a table would rewrite 1,400 lines of history), so the
+# grammar grows a second shape rather than the log growing a new one.
 TASK_ROW = re.compile(
-    rf"^\|\s*T(\d{{3}})(?:\s*[-\u2013]\s*([A-Za-z][A-Za-z0-9]*))?"
-    rf"(?:-({NONCE_PATTERN}))?\s*\|",
+    rf"^(?:\|\s*|\#{{1,6}}\s*)T(\d{{3}})(?:\s*[-\u2013]\s*([A-Za-z][A-Za-z0-9]*))?"
+    rf"(?:-({NONCE_PATTERN}))?(?=\s*\||\s|$)",
     re.IGNORECASE,
 )
 NONCE_SUFFIX = re.compile(rf"-{NONCE_PATTERN}$", re.IGNORECASE)
@@ -133,7 +140,10 @@ def parse_task_rows(text: str) -> list[TaskRow]:
     rows: list[TaskRow] = []
     for line_number, line in enumerate(text.splitlines(), 1):
         match = TASK_ROW.match(line)
-        if match:
+        # A continuation heading (`### T001-CORE-XXXXX (cont.) - ...`) is the same
+        # task resumed, not a second task sharing the key. It is the log's own
+        # convention for a long day, so it does not count as a row.
+        if match and "(cont." not in line.lower():
             nonce = match.group(3)
             rows.append(
                 TaskRow(
