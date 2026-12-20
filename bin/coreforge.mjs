@@ -28,6 +28,7 @@ import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { docsDisabled } from '../lib/root.cjs'
 import { validateIdentity, validateMount, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
@@ -278,7 +279,7 @@ if (cmd === '--version') { console.log(pkg.version); process.exit(0) }
 // wakes when the surface it reads exists; tier 3 is opt-in behind --all (a
 // gate that needs a decision the site has not made yet, or a surface most
 // sites never grow). A gate that is skipped says so, so "green" is legible.
-function checkTree(root, opts = {}) {
+async function checkTree(root, opts = {}) {
   const all = !!opts.all
   const has = (rel) => existsSync(join(root, rel))
   const siteCfg = join(root, 'site.config.js')
@@ -292,7 +293,22 @@ function checkTree(root, opts = {}) {
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   const web = has('web/src') && !docsOnly
   const dist = has('web/dist')
-  const docs = has('docs/_config.yml') || has('docs/index.md')
+  // `docs.enabled: false` is the tree saying it ships its own docs rig, so the
+  // docs half the shell would grade is not here - and the directory is not the
+  // evidence either way, because that is where the adopter's rig lives. One
+  // decision here keeps every docs leg in step instead of teaching each gate to
+  // ask again, and it retires the workaround of moving docs/ out of the way.
+  // Reading the flag is a config read, so a config that does not parse is the
+  // tree's own bug: name it here instead of letting the import reach the gate
+  // runner as a Node internals stack, which names neither the file nor the fix.
+  let docsOff = false
+  try {
+    docsOff = await docsDisabled(root)
+  } catch (e) {
+    console.error(e && e.stack ? e.stack : String(e))
+    return 1
+  }
+  const docs = !docsOff && (has('docs/_config.yml') || has('docs/index.md'))
 
   // [gate, name, tier, when]
   const legs = [
@@ -322,7 +338,7 @@ function checkTree(root, opts = {}) {
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
-    ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
+    ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly && !docsOff],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
     // they drift, and only a clean install notices (issue #203).
     ['gates/check-lock.cjs', 'lock', 2, () => has('web/package-lock.json') || has('package-lock.json')],
@@ -907,7 +923,7 @@ async function create(root) {
 }
 
 // --- doctor ----------------------------------------------------------------
-function doctor(root) {
+async function doctor(root) {
   const findings = []
   if (!existsSync(join(root, 'site.config.js'))) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
@@ -925,7 +941,7 @@ function doctor(root) {
   // The full battery, not the tier-1/2 slice: doctor is the verb that answers
   // "is this tree actually OK", and a docs-only stamp used to pass it while
   // failing its own `check --all` on a layout kit the profile never ships.
-  const failed = checkTree(root, { all: true })
+  const failed = await checkTree(root, { all: true })
   if (failed) findings.push(`${failed} gate(s) failed`)
 
   // A receipt that cannot be read is a finding: every UPDATE line below reads
@@ -994,12 +1010,12 @@ function doctor(root) {
 
 // --- dispatch --------------------------------------------------------------
 let code = 0
-if (cmd === 'check') code = checkTree(dir, { all: rest.includes('--all') }) ? 1 : 0
+if (cmd === 'check') code = (await checkTree(dir, { all: rest.includes('--all') })) ? 1 : 0
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
-else if (cmd === 'doctor') code = doctor(dir)
+else if (cmd === 'doctor') code = await doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
