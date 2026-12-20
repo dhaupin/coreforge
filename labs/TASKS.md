@@ -1669,3 +1669,16 @@ The site `url` is the same shape and is `site-identity`'s to refuse: opened dhau
 
 Receipt: `tests/identity-contract.test.cjs` (three shapes refused, a port accepted). Branch `core/t286-docs-host-origin`.
 
+### T287-CORE-ZPF48 2026-12-20 - the publish lane's issue queue (#346, #347, #348)
+
+Three issues from the lane's own queue, all found by trees trying to publish for real.
+
+- **#346, a scoped name publishes restricted.** `npm publish --provenance --tag` with no `--access`: a free plan refuses outright, a paid one ships a package nobody can install. The adopter fragment derives `ACCESS='--access public'` from `$NAME` (already resolved above), so `publishConfig` is not a gate. The shell fragment is untouched: the dogfood publishes the unscoped `coreforge`. The issue also listed both `publish*.yml.tmpl` files - they carry no publish step (the job comes from the fragment), so the fix is one file plus the regenerated adopter template.
+- **#347, the namespace is not the account.** `DOCKERHUB_USERNAME` was both the login and the image namespace, so an org repository was unreachable. `DOCKERHUB_ORG` (a repository *variable*, not a secret) is the namespace when set; unset, the account is. The lane gate now scans `vars.` against `credentials.vars` the way it scanned `secrets.`, so an undeclared variable is refused by name.
+- **#348, the declared environment never rendered.** `pypi`/`crates` declare `trustedPublisher.environment`, but the `environment:` block only appeared when `release.environments` was on - and the OIDC exchange sends the job's environment, so a registration naming one (`crates-io`) refused a job with none. `modeGate` now renders on the declaration as well as the knob, `environmentName` falls back to the declared name (map still overrides), and the dry-run leg still rides `dry-run`. The invariant test learned the distinction: with the knob off, a gate is legal only for a connector that declares one.
+- **#348, the hint.** `trustedPublisher.human` said "register the package as a trusted publisher" - not the part that fails: `--allow-publish`, the package-must-exist and npm/2FA floors, and that npm does not verify the config on save. The same words are in DEPLOY.md §4, which is the surface a human reads (nothing prints `.human`).
+
+Behaviour change to name in a release note: a tree with `environments: true` and `crates` now renders `crates-io` (the registration's name, per the connector). A tree that registered under the old `crates` default sets `release.environments: { crates: 'crates' }`.
+
+Receipts: `tests/publish-channels.test.cjs` (scoped/unscoped access executed, namespace precedence executed), `tests/publish-render.test.cjs` (declared gate with the knob off, `crates-io`), `tests/publish-lane-invariants.test.cjs` (the gate invariant, matrix-wide). `templates/adopter/.github/workflows/publish.yml` regenerated from the renderer. Branch `core/t287-publish-lane`.
+

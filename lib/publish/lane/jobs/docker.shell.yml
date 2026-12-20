@@ -8,14 +8,18 @@
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      # The image is <account>/<package name>: the repository name comes from
-      # the tree's own package.json (never copied into a lane that can drift)
-      # and the namespace from the account the token belongs to, which is the
-      # account that owns the repository.
+      # The image is <namespace>/<package name>: the repository name comes from
+      # the tree's own package.json (never copied into a lane that can drift),
+      # and the namespace from DOCKERHUB_ORG when the tree sets one - an
+      # organization owns the repository while a USER authenticates to it, and
+      # one variable cannot be both (docker login -u dhaupin, push creadev/...).
+      # Unset, the namespace is the account, so a user-owned repository is
+      # unchanged.
       - id: probe
         name: what will ship
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_ORG: ${{ vars.DOCKERHUB_ORG }}
         run: |
           set -e
           [ -f Dockerfile ] || { echo 'docker: no Dockerfile at the root - the connector names it as its manifest'; exit 1; }
@@ -25,7 +29,8 @@
           # A dry-run publishes nothing, so it builds under a local name: the
           # point of the run is the build, and a build that needs the registry
           # account proves less than one that does not.
-          echo "image=${DOCKERHUB_USERNAME:-dry-run}/$REPO" >> "$GITHUB_OUTPUT"
+          NAMESPACE="${DOCKERHUB_ORG:-$DOCKERHUB_USERNAME}"
+          echo "image=${NAMESPACE:-dry-run}/$REPO" >> "$GITHUB_OUTPUT"
 
       - name: build the image (the dry-run stops here)
         run: docker build -t '${{ steps.probe.outputs.image }}:${{ steps.probe.outputs.version }}' -t '${{ steps.probe.outputs.image }}:latest' .

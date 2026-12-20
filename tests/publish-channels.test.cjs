@@ -124,7 +124,7 @@ test('the npm publish step derives the dist-tag it publishes under', () => {
   try {
     const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm'], root: dir })
     assert.match(text, /DIST_TAG=latest\n\s*case "\$LOCAL" in \*-\*\) DIST_TAG=next ;;/)
-    assert.match(text, /npm publish --provenance --tag "\$DIST_TAG"/)
+    assert.match(text, /npm publish --provenance \$ACCESS --tag "\$DIST_TAG"/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -136,4 +136,45 @@ test('the ladder reads the dist-tag the publish step wrote', () => {
   assert.equal(distTagFor('1.2.0-alpha.1'), 'next')
   assert.equal(distTagFor('1.2.0-rc.1'), 'next')
   assert.equal(distTagFor('2.0.0-beta'), 'next')
+})
+
+// npm publishes a scoped name RESTRICTED unless it is told otherwise: a free
+// plan refuses outright, and a paid one ships a package `npm install @scope/x`
+// cannot fetch. The flag rides the name the lane already resolved, so no
+// package has to remember `publishConfig.access`.
+test('a scoped name publishes public, and an unscoped name does not ask', () => {
+  const dir = tree('1.2.0')
+  try {
+    const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm'], root: dir })
+    assert.match(text, /ACCESS=''\n\s*case "\$NAME" in @\*\) ACCESS='--access public' ;; esac/)
+    const derive = (name) =>
+      runScript(`NAME='${name}'\nACCESS=''\ncase "$NAME" in @*) ACCESS='--access public' ;; esac\nprintf '%s' "$ACCESS"`, dir).stdout
+    assert.equal(derive('@acme/widget'), '--access public')
+    assert.equal(derive('acme-widget'), '')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// An organization owns a Docker Hub repository while a USER authenticates to
+// it (`docker login -u dhaupin` then `docker push creadev/<repo>`), so the
+// namespace is a repository variable, not the account secret. Unset, the
+// namespace is the account - a user-owned repository renders exactly as before.
+test('the docker namespace is DOCKERHUB_ORG when set, the account otherwise', () => {
+  const dir = tree('1.2.0')
+  try {
+    const text = renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'docker'], root: dir })
+    assert.match(text, /DOCKERHUB_ORG: \$\{\{ vars\.DOCKERHUB_ORG \}\}/)
+    const image = (env) =>
+      runScript(
+        'NAMESPACE="${DOCKERHUB_ORG:-$DOCKERHUB_USERNAME}"\necho "image=${NAMESPACE:-dry-run}/vant-os" >> "$GITHUB_OUTPUT"',
+        dir,
+        env,
+      ).outputs.image
+    assert.equal(image({ DOCKERHUB_ORG: 'creadev' }), 'creadev/vant-os')
+    assert.equal(image({ DOCKERHUB_ORG: '' }), 'vant/vant-os')
+    assert.equal(image({ DOCKERHUB_ORG: '', DOCKERHUB_USERNAME: '' }), 'dry-run/vant-os')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
