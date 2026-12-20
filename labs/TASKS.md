@@ -1452,3 +1452,16 @@ Probed every verb against a tree that cannot answer, then the answer space `crea
 - Renumbered this pass to `T266-CORE-FV3ZD`: `T265-CORE-FBJ7A` is the backstruct dependency PR (dhaupin/backstruct#7), and one base belongs to one task.
 - **Fixed: `check-head` passed on an empty dist** (`HEAD: PASS (0 baked page(s))`). A prerender that emitted only assets, or `--dist` naming the wrong dir, was a false green on the audit that grades shipped bytes. `check-shipped` already refused it through poststruct; the head gate names the dir and exits 1.
 - Receipts: `tests/cli.test.cjs` +3, `tests/test_task_ids.py` +4, `tests/head.test.cjs` +1, `npm test` 709 pass / 0 fail, `npm run check` and `npm run lint:docs` green, `lint:tasks` 12 rows.
+
+## T267-CORE-X1KC3 2026-12-20 - poststruct refused a pack that collided with itself
+
+Chased from backstruct's lane (dhaupin/backstruct#7): after the missing `poststruct` devDependency was declared, the lane's own audit step passed and `coreforge check` → `check-shipped` failed with
+
+```
+poststruct: pack name "prose" collides: path:.../packs/public/prose and path:.../packs/public/prose
+```
+
+- **The cause is a double arm, not a duplicate pack.** `check-shipped` arms the prose pack when the tree carries it; the tree's inline `poststruct.config.json` names it too. poststruct's SPEC-4 name-collision check compared that path to itself and refused - a tree defect that was not there.
+- **Fixed in poststruct, not in the shell** (dhaupin/poststruct#169, 1.6.1): `collectPacks` and the campaign runner's `discoverPacks` dedupe by resolved path before the name check (one shared `realDir` helper, symlinks resolved). A shared name at different dirs still refuses.
+- **Verified against the tree that found it:** with the patched build, backstruct's `coreforge check` reports `SHIPPED: PASS (poststruct audited the baked tree)` where CI reported FAIL.
+- **Sequencing:** backstruct pins `poststruct 1.6.0`, so its PR goes green when 1.6.1 publishes and the pin moves; the PR carries a comment saying so.
