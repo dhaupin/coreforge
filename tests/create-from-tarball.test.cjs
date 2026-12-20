@@ -15,7 +15,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
-const { npmPackEnv } = require('./pack-env.cjs')
+require('./npm-env.cjs')
 
 const REPO = path.join(__dirname, '..')
 const dirs = []
@@ -53,7 +53,7 @@ function snapshotRepo() {
 function unpackedPackage() {
   const packDir = tmp()
   const snap = snapshotRepo()
-  execFileSync('npm', ['pack', '--pack-destination', packDir, '--silent'], { cwd: snap, stdio: 'pipe', env: npmPackEnv() })
+  execFileSync('npm', ['pack', '--pack-destination', packDir, '--silent'], { cwd: snap, stdio: 'pipe' })
   const tgz = fs.readdirSync(packDir).find((f) => f.endsWith('.tgz'))
   assert.ok(tgz, 'npm pack must mint a tarball')
   const pkg = path.join(tmp(), 'pkg')

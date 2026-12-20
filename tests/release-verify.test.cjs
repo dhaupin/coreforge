@@ -47,7 +47,7 @@ function packTree(dest) {
   return tgz
 }
 
-const { npmPackEnv: packEnv } = require('./pack-env.cjs')
+const { npmChildEnv: packEnv } = require('./npm-env.cjs')
 
 test('the pack ladder verifies real npm pack output (contents + identity + consumer install)', () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-verify-'))

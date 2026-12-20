@@ -12,6 +12,7 @@ const { spawnSync } = require('node:child_process')
 const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve, dirname } = require('node:path')
+require('./npm-env.cjs') // a nested npm must not inherit a rehearsal
 
 const REPO = resolve(dirname(__filename), '..')
 const GATE = join(REPO, 'lib', 'gates', 'check-lock.cjs')
