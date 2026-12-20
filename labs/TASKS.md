@@ -1602,6 +1602,15 @@ Receipts: `node --test tests/doctor-resolve.test.cjs` 3 pass / 0 fail.
 
 Receipts: `node --test tests/changelog-packages.test.cjs` 4 pass / 0 fail (missing nested log fails by path, a matching log passes, a root `name@version` heading is refused, a no-packages tree keeps today's verdict); `node lib/gates/check-changelog.cjs` PASS on the dogfood.
 
+### T282-CORE-K7QW2 2026-12-20 - the runner the gate could not parse
+
+Found on `appstruct` (the monorepo cut): fourteen vitest suites behind one root `npm test`, and `check-test-reach` named every one of them unreachable, because it knows pytest, `unittest discover`, and `node --test` and nothing else. The escape hatch (`test-reach: allow` per file) would have been fourteen lies.
+
+- **vitest / jest.** A bare run contributes the tool's own default include (`**/*.test.*`, `**/*.spec.*`, `**/__tests__/**`); a positional path narrows the reach to that path. The gate stays conservative in the same direction: an unparseable runner contributes no reach.
+- **`globToRe` was broken for `**/`.** Chained replaces rewrote the replacement: `**/` -> `(?:.*/)?`, then `.*` -> `[^/]*` and `?` -> `[^/]`. `**/*.test.*` compiled to `/^([^/]:.[^/]*\/)[^/][^/]*\.test\.[^/]*$/`, which matches nothing. Latent until now because `node --test` targets are paths; reachable the moment a tool's default include is a glob. One pass now.
+
+Receipts: `tests/test-reach.test.cjs` 3 -> 5 - the bare-run default include and the positional narrowing, both through `npm test` in a workflow (scripts only expand an invocation a workflow already runs). Issue #332. Branch `core/t282-test-reach-vitest`.
+
 ### T281-CORE-9PJWT 2026-12-20 - a nested changelog is held to the root's rules
 
 Follow-up to #326 (T280-CORE-9PW3D, dbe03e7). That cut established the right receipt - `<dir>/CHANGELOG.md`, because `release-notes --root <pkg dir>` is what the lane reads - and refused a root `name@version` heading as a receipt nothing reads. Three gaps stayed open, all of the same shape: the nested file was graded by a subset of the rules, and one declaration shape was not read at all.
