@@ -1661,3 +1661,11 @@ A read-and-probe sweep of what 1.10.0 ships: process execution, path handling, c
 
 Receipts: `tests/publish-packages.test.cjs` (dir grammar), `tests/docs-packages.test.cjs` (root package; orphan pruning + mount rename), `tests/check-prose.test.cjs` (`--root`), `tests/build.test.cjs` (a root holding `'`, space and `$`), `tests/docs-frontmatter.test.cjs` (duplicate permalink). `npm test` 746 -> 752, 748 pass, 0 fail; `npm run check` and `npm run lint:docs` clean. Not fixed, recorded: `verify-release` extracts its own tarball with `tar -xzf` (GNU/bsdtar both refuse `..` and absolute members, so the exposure is the artifact, not the extractor), and `update` writes files in place (a concurrent reader could see a torn file - rule 10 covers tests, not the tool). Branch `core/t285-hardening`.
 
+### T286-CORE-8Y711 2026-12-20 - docs.host is an origin, not a URL
+
+A follow-up probe on the identity: `create` refuses a trailing slash, a scheme-less host and a query with a named message, but three shapes walked through every check - `https://u:p@docs.example`, `https://docs.example#top`, `https://docs.example?a=1`. `docs.host` is written verbatim into `docs/_config.yml`'s `url:`, so the first publishes credentials into every canonical link and sitemap entry, and the other two compose links that cannot resolve. `isOrigin` now requires a scheme, a host and an optional port (no path, credentials, query or fragment), and `validateIdentity` reports the origin rule for `docs.host` only when nothing else already named that field - one cause, one message. A port stays legal (`http://localhost:4000` is a preview), and the path case keeps the package's message.
+
+The site `url` is the same shape and is `site-identity`'s to refuse: opened dhaupin/site-identity#2 with the rule and the two traps (the "must carry a scheme" message is the wrong diagnosis for a host with a path, and the rule belongs on the host, not on `docs.host + docs.baseurl`).
+
+Receipt: `tests/identity-contract.test.cjs` (three shapes refused, a port accepted). Branch `core/t286-docs-host-origin`.
+
