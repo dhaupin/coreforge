@@ -43,7 +43,7 @@ test('a lane without the tree gate reads as missing', () => {
 // optional tools already use.
 test('the app-surface steps are guarded - a docs-only stamp has no web/package.json', () => {
   const list = steps(readFileSync(LANE, 'utf8'));
-  for (const name of ['Install web deps', 'Web build (prestruct prerender)', 'poststruct audit web/dist (the shipped tree)']) {
+  for (const name of ['Install web deps', 'Web build (prestruct prerender)']) {
     const step = list.find((s) => s.name === name);
     assert.ok(step, `the lane no longer has the "${name}" step`);
     assert.match(String(step.if || ''), /hashFiles\('web\/package\.json'\) != ''/, `"${name}" runs on a tree with no web/package.json`);
