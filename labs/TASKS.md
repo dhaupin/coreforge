@@ -1635,3 +1635,15 @@ Issue #335, filed from backstruct: `update --check` on a 1.9.0 tree listed `docs
 
 Receipts: `tests/update.test.cjs` 26 -> 27 (the collision is staged and the site's page is untouched; an unclaimed doc in the same run is still added). Branch `core/t283-update-permalink`.
 
+### T284-CORE-MSGS2 2026-12-20 - the site half of a monorepo, first slice
+
+Issue #325: the release half has said "one tag, one package" since 1.10.0, and the site half said "one tree, one site" - nothing read `release.packages`, so a fifteen-package tree published fifteen npm packages into one undifferentiated docs site, and no gate knew a package's docs existed. This is the slice the issue asked for: `docs.packages` parsed, one section projected per package, one nav section derived, the docs gates covering it, on a two-package fixture.
+
+- **The declaration is shared, not repeated.** `docPackages` (`lib/identity.mjs`) defaults the list to `release.packages` and `mount` to the package directory's basename; a duplicate mount, a multi-segment mount, a reserved mount (`assets`, `_data`, ...) and a `..` in the dir are refused with the entry named. `docs.packages` is validated by `validateIdentity`, so `create`, `sync` and `coreforge check` all refuse a bad one before it fans out.
+- **A projection, not a copy.** `lib/docs-packages.mjs` walks `<dir>/docs/*.md`, projects each to `docs/<mount>/<rel>` with `permalink`, `layout`, `title`, `description`, and rewrites root-relative links through the `relative_url` resolver (the same helper `docsProjection` now uses - one rule, two callers). `index.md` is the section root. `navPackages` derives one nav group per package, index first, then `nav_order`, then path; the layout concats `site.data.nav_packages` after `site.data.nav`, so a single-package tree has no such file and no behaviour change.
+- **The gate fails at cause.** `check-docs-packages` FAILs on a declared-but-empty package (`packages/gamma: declared in docs.packages but ships no docs/*.md`), on a missing projection (naming `npm run sync`), on a hand-edited permalink, on a site page that already owns the mount, and on a package page with no `description` - at the SOURCE file, because the projection carries a machine default and one cause must not light the frontmatter gate too.
+
+Receipts: `tests/docs-packages.test.cjs` (4 cases: the identity rules, the two-package projection + nav + drift + gate, declared-empty vs inherited-empty, and the description rule); `npm test` 742 -> 746, 743 pass, 0 fail; `npm run check` and `npm run lint:docs` clean; `npm run template` regenerated the shell's layout into `templates/site/`.
+
+Two traps paid for on the way: the docs-theme palette scan reads `#325` in a Liquid comment as a hex colour (the comment says "the docs-packages slice" now), and `tests/brand-contract.test.cjs` mirrors `lib/` file-by-file, so a new module sync imports has to travel with it or sync dies on the import and writes nothing - the fixture now copies `docs-packages.mjs`, and a fixture that mirrors the tool should mirror the whole dir. Branch `core/t284-docs-packages`.
+
