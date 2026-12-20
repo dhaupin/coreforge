@@ -63,6 +63,21 @@ test('npm must be declared first - the gate lives in its job', () => {
   )
 })
 
+test('a served crate still packages the artifact the release attaches', () => {
+  const yaml = require('js-yaml')
+  for (const flavor of ['shell', 'adopter']) {
+    const doc = yaml.load(renderPublishLane({ flavor, publishers: ['npm', 'crates'] }))
+    const job = doc.jobs['publish-crates']
+    const packageStep = job.steps.find((s) => s.name === 'package the crate this build produced')
+    assert.ok(packageStep, `${flavor}: no crate package step`)
+    assert.equal(packageStep.if, undefined, `${flavor}: package step skips a served crate, so the release loses its .crate`)
+    assert.ok(
+      job.steps.some((s) => /^actions\/upload-artifact@/.test(s.uses || '')),
+      `${flavor}: no crate artifact upload`,
+    )
+  }
+})
+
 test('the release job attaches every artifact, not one hard-coded tarball', () => {
   const text = renderPublishLane({ flavor: 'shell', publishers: ['npm', 'pypi'] })
   assert.match(text, /find "\$RUNNER_TEMP\/ship" -type f/)
