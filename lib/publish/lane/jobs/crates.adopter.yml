@@ -38,8 +38,10 @@
                exit 1 ;;
           esac
 
-      - if: inputs.mode == 'dry-run' || steps.probe.outputs.skip != 'true'
-        name: package the crate this build produced
+      # Package even when the version is already served: the release job
+      # attaches this artifact, and a rerun/verify dispatch must not leave the
+      # release without the crate the registry received.
+      - name: package the crate this build produced
         run: cargo package {{crates_package_flag}}
 
       - if: steps.probe.outputs.skip != 'true'
