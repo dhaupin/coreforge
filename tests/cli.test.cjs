@@ -96,7 +96,44 @@ test('create never clobbers an existing file', () => {
     const again = cli(['create', dir]);
     assert.equal(again.status, 0, again.stderr);
     assert.match(again.stdout, /skipped/);
+    // The tree already has the receipt, so the partial-stamp block (which
+    // exists for a FIRST create into an existing repo) must not fire - its
+    // `update --adopt` would re-record a receipt that is already correct.
+    assert.doesNotMatch(again.stdout, /NO RECEIPT/);
+    assert.match(again.stdout, /the receipt is already in place/);
     assert.match(require('node:fs').readFileSync(cfgPath, 'utf8'), /^\/\/ host-authored/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('create into a repo that already has files names the missing receipt and its fix', () => {
+  const dir = tmp();
+  try {
+    // The shape a real repo has before `create` ever runs (#302): files that
+    // are the site's, so create skips them and has no single base to record.
+    writeFileSync(join(dir, 'package.json'), '{"name":"acme","private":true}\n');
+    writeFileSync(join(dir, 'README.md'), '# acme\n');
+    const created = cli(['create', dir, '--name', 'acme', '--url', 'https://acme.creadev.org', '--repo', 'acme/acme']);
+    assert.equal(created.status, 0, created.stdout + created.stderr);
+    assert.match(created.stdout, /create: NO RECEIPT \(2 existing file\(s\) were skipped/);
+    assert.match(created.stdout, /skipped: .*README\.md/);
+    assert.match(created.stdout, /skipped: .*package\.json/);
+    assert.match(created.stdout, /coreforge update --adopt/);
+    assert.ok(!existsSync(join(dir, '.coreforge', 'stamp.json')), 'a partial stamp writes no receipt');
+    // The hint has to be true: adopt baselines the tree, the first update
+    // merges the shell keys the skipped package.json never got, and the next
+    // update agrees the tree is current instead of calling it a fossil.
+    const adopted = cli(['update', '--adopt', dir]);
+    assert.equal(adopted.status, 0, adopted.stdout + adopted.stderr);
+    assert.ok(existsSync(join(dir, '.coreforge', 'stamp.json')), '--adopt writes the baseline receipt');
+    const merged = cli(['update', dir]);
+    assert.equal(merged.status, 0, merged.stdout + merged.stderr);
+    assert.match(merged.stdout, /merged: package\.json/);
+    const check = cli(['update', '--check', dir]);
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    assert.doesNotMatch(check.stdout + check.stderr, /predates the update model/);
+    assert.match(check.stdout, /up to date/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
