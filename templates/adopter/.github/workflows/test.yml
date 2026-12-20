@@ -64,6 +64,25 @@ jobs:
       - name: Battery (npm test)
         run: npm test
 
+      # A tree with packages under lib/ gets two arms here, because the battery
+      # above cannot catch either gap: vitest STRIPS types without checking
+      # them (green tests over code that does not typecheck), and the only place
+      # tsc ran was prepublishOnly - on the tag, inside npm publish, on the
+      # runner. The arm-gate keeps a tree with no packages parked (never a
+      # false red); a tree that has them provides both scripts, and renaming
+      # one means renaming it here (this lane is yours to edit).
+      - name: Build the packages (tsc - vitest does not typecheck)
+        if: ${{ hashFiles('lib/*/package.json') != '' }}
+        run: npm run build:lib
+
+      # The rehearsal the tree already owns: receipts, dist, tarball. Cheap,
+      # local, and the closest a PR gets to a cut - the publish lane's own
+      # dry-run stays a manual pre-cut step, because its resolve leg needs a
+      # tag or a declared package, not a `123/merge` ref.
+      - name: Release rehearsal (receipts, dist, tarball)
+        if: ${{ hashFiles('lib/*/package.json') != '' }}
+        run: npm run release:check
+
       # The derived surfaces must be current: docs/_config.yml,
       # docs/freestruct.config.yml, web/ssr.config.js, robots.txt,
       # site.webmanifest. `--check` refuses drift (run `coreforge sync` locally).

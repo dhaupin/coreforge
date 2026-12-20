@@ -49,3 +49,22 @@ test('the app-surface steps are guarded - a docs-only stamp has no web/package.j
     assert.match(String(step.if || ''), /hashFiles\('web\/package\.json'\) != ''/, `"${name}" runs on a tree with no web/package.json`);
   }
 });
+
+// A tree with packages under lib/ was green while its code did not typecheck:
+// vitest strips types without checking them, and the only tsc ran in
+// prepublishOnly - on the tag, on the runner. The stamped lane now builds the
+// packages and runs the tree's own release rehearsal, both arm-gated on
+// lib/*/package.json so a tree without packages keeps a green battery.
+test('the stamped battery compiles the packages and rehearses the cut', () => {
+  const all = steps(readFileSync(LANE, 'utf8'));
+  for (const [name, run] of [
+    ['Build the packages', /npm run build:lib/],
+    ['Release rehearsal', /npm run release:check/],
+  ]) {
+    const step = all.find((s) => String(s.name || '').startsWith(name));
+    assert.ok(step, `the stamped lane has no "${name}" step`);
+    assert.match(String(step.run), run);
+    assert.match(String(step.if), /hashFiles\('lib\/\*\/package\.json'\)/, `${name} must arm-gate on lib packages`);
+  }
+});
+

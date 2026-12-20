@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: the stamped battery compiles the packages and rehearses the cut
+
+A tree with packages under `lib/` was green while its code did not typecheck: vitest strips types without checking them, and the only `tsc` in the tree ran in `prepublishOnly` - on the tag, inside `npm publish`, on the runner. The stamped `test.yml` now carries two arms, gated on `lib/*/package.json` so a tree without packages keeps a green battery: `npm run build:lib`, and the release rehearsal the tree already owns (`npm run release:check` - receipts, dist, tarball). appstruct had both by hand; a stamp should not require knowing to (#349).
+
+The lane's own `mode: dry-run` stays a manual pre-cut step, and DEPLOY.md now says why: its resolve leg needs a tag or a declared package, and on `pull_request` `github.ref_name` is `123/merge`, so the resolve refuses before the dry-run branch is reached. DEPLOY.md also records what a dry-run cannot prove - auth, a taken version, and whether the tarball installs - so nobody oversells it (#349).
+
+### Docs: the battery is the receipt, and the PR is where it is earned
+
+`test.yml` runs on every pull request (no branch filter), so a change merged to `staging` should carry a green `battery` check on its own PR; AGENTS.md house rule 12 says a missing run is a missing receipt rather than a pass, which is the lesson of #339 (three PRs merged in one session with only `Cloudflare Pages` on them, and the first CI grade any of them got was the promotion to `main`).
+
 ### Fixed: a scoped package publishes public, an org can own the image, and the declared environment renders
 
 Three defects from the publish lane's own issue queue (#346, #347, #348), all of them invisible until a cut.
