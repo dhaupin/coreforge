@@ -1573,3 +1573,15 @@ The issue asked for three thin caller workflows (eyestruct, packstruct, poststru
 - **`.this` is refused, in writing.** The issue's own test was "does a wrong `.this` fail the battery with file:line? If yes add it; if no, it is one more file that drifts." A code search over `dhaupin` for `filename:.this` returns 0, and no gate in any tree reads one - so a repo-name file would be a surface with no failure mode. The decision is recorded in `AGENTS.md` ("What the rig does not do"), next to the audits seam, so the next agent does not re-litigate it.
 
 Receipts: `gh run view 50669918580` step conclusions above; `npm run check` green (packstruct via `lint:packs`, poststruct via `check-shipped`); `check-prose` and `check-brand-census` green after the AGENTS.md line.
+
+### T278-CORE-3S392 2026-12-20 - a nested package's release carries its own receipt
+
+Issue #326. `check-changelog` read `ROOT/package.json` and `ROOT/CHANGELOG.md`, which is one claim in a tree that `release.packages` lets ship N. Now the gate reads the same declaration the lane reads and grades each declared package against its own receipt:
+
+- The rules moved into `grade(text, { version, files, at, manifest })`, so the root file and a package file are held to one implementation rather than two that drift. The root verdict and its PASS line are unchanged (proven by the shell tree itself, and by the no-packages test).
+- Receipt shapes: `<dir>/CHANGELOG.md` (graded by `grade`), or a `## [<name>@<version>] - YYYY-MM-DD` heading in the root changelog. Both present is a refusal by name, not a silent pass on whichever one wins.
+- A declared dir with no `package.json`, and a manifest that will not parse, are findings that name the dir.
+- The `files` finding names the manifest it graded (`packages/x/package.json`), not the root's.
+- An unreadable release declaration SKIPs with the reason (check-release-lane owns that verdict), but a `MODULE_NOT_FOUND` re-throws - a broken install is not a verdict on the tree.
+
+Receipts: `tests/check-changelog-packages.test.cjs` (7 tests: no receipt, root heading, own changelog, `files`, a nested bump with a stale receipt, two receipts, and the no-packages tree unchanged). `node lib/gates/check-changelog.cjs --root .` on this tree: PASS, 12 Fixed sections, no package note. Branch `core/t278-3s392-nested-changelog`.
