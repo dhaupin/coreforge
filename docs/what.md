@@ -66,5 +66,5 @@ Each gate names the file and the line, and the flow stops at the first refusal, 
 
 Six hooks belong to the site, and `update` never overwrites them: `web/src/pages/routes.jsx` (extra routes), `web/src/pages/nav.js` (nav extras and drawer sections), `web/src/pages/shell.jsx` (layout before and after), `web/src/pages/seo.js` (prerender overrides), `web/src/pages.css` (page styles), and `web/head.html` (head extras).
 
-Your pages, your pack, and your prose are yours as well. When a new shell version imports a hook the tree does not have yet, `update` prints a `needs:` list instead of guessing, and `--write-needs` seeds the missing files. [How a site joins the shell](/coreforge/how/) is the path through those steps.
+Your pages, your pack, and your prose are yours as well. When a new shell version imports a hook the tree does not have yet, `update` prints a `needs:` list instead of guessing, and `--write-needs` seeds the missing files. [How a site joins the shell]({{ '/how/' | relative_url }}) is the path through those steps.
 

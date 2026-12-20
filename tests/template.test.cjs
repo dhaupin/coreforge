@@ -764,3 +764,57 @@ test('a docs-only tree passes the layout gate it has no web half for', () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }
 })
+
+// Issue #317: a stamp that moves its docs to a new mount was red on prose it
+// never wrote. `docs/index.md` is a HAND-KEPT starter (the generator never
+// rewrites it), so a link baked from the stamp-time baseurl stays behind when
+// the site moves. Two halves: the starter links through Jekyll's resolver, and
+// the projection of a shared page does too - so a mount move is a config edit,
+// not a hunt through generated pages.
+test('a stamped tree that moves its docs to a root mount is green after sync', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-move-'))
+  try {
+    const cfgPath = path.join(dir, 'site.config.js')
+    fs.writeFileSync(path.join(dir, 'site.json'), JSON.stringify({
+      name: 'moveforge',
+      url: 'https://moveforge.example',
+      repo: 'https://github.com/example/moveforge',
+      docsHost: 'https://docs.example',
+      docsBaseurl: '/moveforge',
+    }))
+    const created = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'coreforge.mjs'), 'create', dir], { encoding: 'utf8' })
+    assert.equal(created.status, 0, created.stdout + created.stderr)
+    const starter = fs.readFileSync(path.join(dir, 'docs', 'index.md'), 'utf8')
+    assert.match(starter, /\]\(\{\{ '\/shell-cli\/' \| relative_url \}\}\)/, 'the starter links through the resolver')
+    assert.doesNotMatch(starter, /\/moveforge\//, 'the stamp bakes no mount into a link')
+
+    const moved = fs.readFileSync(cfgPath, 'utf8').replace(/(\n\s+docs:\s*\{[\s\S]*?\n\s+\})/, (block) => block
+      .replace(/url:\s*'[^']*'/, "url: 'https://docs.example'")
+      .replace(/baseurl:\s*'[^']*'/, "baseurl: ''"))
+    fs.writeFileSync(cfgPath, moved)
+
+    const synced = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'sync.mjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(synced.status, 0, synced.stdout + synced.stderr)
+
+    const links = spawnSync(process.execPath, [path.join(ROOT, 'lib', 'gates', 'check-docs-links.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(links.status, 0, links.stdout + links.stderr)
+    assert.match(links.stdout, /DOCS LINKS: PASS/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('no template docs page bakes a baseurl into a link', () => {
+  const baked = []
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name)
+      if (e.isDirectory()) walk(full)
+      else if (e.name.endsWith('.md') && /\]\(__DOCS_BASEURL__/.test(fs.readFileSync(full, 'utf8'))) {
+        baked.push(path.relative(ROOT, full))
+      }
+    }
+  }
+  walk(path.join(OUT, 'docs'))
+  assert.deepEqual(baked, [], 'a template never carries a project name in a URL')
+})

@@ -10,7 +10,7 @@ nav_order: 1
 
 This is the starter docs home for __NAME__. Replace it with your own first page, and keep the four required frontmatter fields (`permalink`, `layout`, `title`, `description`) on every page you add.
 
-The site identity lives once in `site.config.js`; the landing and the docs read it directly, and `npm run sync` fans the non-JS surfaces out. The [CLI](__DOCS_BASEURL__/shell-cli/) page covers the verbs that stamp, sync, and update a site.
+The site identity lives once in `site.config.js`; the landing and the docs read it directly, and `npm run sync` fans the non-JS surfaces out. The [CLI]({{ '/shell-cli/' | relative_url }}) page covers the verbs that stamp, sync, and update a site.
 
 ## Highlighting works out of the box
 

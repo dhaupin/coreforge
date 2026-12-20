@@ -62,5 +62,5 @@ npx coreforge update
 
 A refusal names the file and the line, and it stops at the first one. A generated file that has drifted says so and asks for `sync`. A literal in a stylesheet names the declaration and the token it wanted. A docs page missing a frontmatter field names the field. The point is that a red is a fix, not a mystery, and the next run proves it.
 
-Start from [why the shell exists](/coreforge/why/), or read [the parts list](/coreforge/what/) first.
+Start from [why the shell exists]({{ '/why/' | relative_url }}), or read [the parts list]({{ '/what/' | relative_url }}) first.
 

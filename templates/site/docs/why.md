@@ -39,5 +39,5 @@ The failures are ordinary, which is why they keep happening.
 
 The shell does not write your pages, choose your palette, or make a weak sentence strong. A gate can only see what is in the tree: it will refuse a literal colour, not a paragraph that should have been shorter. What the shell buys is correctness of structure and identity, so the writing is the only thing left to argue about.
 
-The next page, [what the shell is](__DOCS_BASEURL__/what/), is the parts list. [How a site joins it](__DOCS_BASEURL__/how/) is the path from an empty repo to a green check.
+The next page, [what the shell is]({{ '/what/' | relative_url }}), is the parts list. [How a site joins it]({{ '/how/' | relative_url }}) is the path from an empty repo to a green check.
 
