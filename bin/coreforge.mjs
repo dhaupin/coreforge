@@ -29,6 +29,7 @@ import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { docsDisabled } from '../lib/root.cjs'
 import { validateIdentity, validateRenderable, validateMount, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
@@ -298,7 +299,22 @@ async function checkTree(root, opts = {}) {
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   const web = has('web/src') && !docsOnly
   const dist = has('web/dist')
-  const docs = has('docs/_config.yml') || has('docs/index.md')
+  // `docs.enabled: false` is the tree saying it ships its own docs rig, so the
+  // docs half the shell would grade is not here - and the directory is not the
+  // evidence either way, because that is where the adopter's rig lives. One
+  // decision here keeps every docs leg in step instead of teaching each gate to
+  // ask again, and it retires the workaround of moving docs/ out of the way.
+  // Reading the flag is a config read, so a config that does not parse is the
+  // tree's own bug: name it here instead of letting the import reach the gate
+  // runner as a Node internals stack, which names neither the file nor the fix.
+  let docsOff = false
+  try {
+    docsOff = await docsDisabled(root)
+  } catch (e) {
+    console.error(e && e.stack ? e.stack : String(e))
+    return 1
+  }
+  const docs = !docsOff && (has('docs/_config.yml') || has('docs/index.md'))
 
   // [gate, name, tier, when]
   const legs = [
@@ -332,7 +348,7 @@ async function checkTree(root, opts = {}) {
     // file" and every gate that avoids Ruby stays green (pipestruct, 2026-12-20).
     ['gates/check-docs-gems.cjs', 'docs gems', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
-    ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
+    ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly && !docsOff],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
     // they drift, and only a clean install notices (issue #203).
     ['gates/check-lock.cjs', 'lock', 2, () => has('web/package-lock.json') || has('package-lock.json')],

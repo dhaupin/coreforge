@@ -1465,3 +1465,65 @@ poststruct: pack name "prose" collides: path:.../packs/public/prose and path:...
 - **Fixed in poststruct, not in the shell** (dhaupin/poststruct#169, 1.6.1): `collectPacks` and the campaign runner's `discoverPacks` dedupe by resolved path before the name check (one shared `realDir` helper, symlinks resolved). A shared name at different dirs still refuses.
 - **Verified against the tree that found it:** with the patched build, backstruct's `coreforge check` reports `SHIPPED: PASS (poststruct audited the baked tree)` where CI reported FAIL.
 - **Sequencing:** backstruct pins `poststruct 1.6.0`, so its PR goes green when 1.6.1 publishes and the pin moves; the PR carries a comment saying so.
+
+## T268-CORE-GR5FE 2026-12-19 - the bite audit: nineteen planted defects, seventeen bit, two findings
+
+The question was not "does `coreforge check` pass" (it does) but "does each gate FAIL when the defect it exists for is really there". A disposable copy of the tree (`tar` minus `node_modules`/`.git`/`dist`, `node_modules` symlinked, git-initialised so each probe reverts) took one planted defect at a time and ran `check --all` (1.7s, so the loop is cheap). Probes and verdicts:
+
+| planted defect | gate that caught it |
+| --- | --- |
+| `.probe { padding: 13px; color: #ff0000 }` in `web/src/styles.css` | TOKENS |
+| `--ink-soft` set to the paper colour in `web/src/themes/default.css` | CONTRAST (+ DOCS THEME) |
+| the site name as a string literal in `Nav.jsx` | BRAND-CENSUS |
+| `[probe](/this-page-does-not-exist/)` in a docs page | DOCS LINKS |
+| `description:` deleted from a docs frontmatter | FRONTMATTER |
+| a scheme block truncated out of the pack | THEME-PARITY |
+| a hard-wrapped paragraph in `web/src/shared/why.md` | PROSE |
+| a nav entry pointing at `/ghost-route` | NAV |
+| `site-identity` pin moved without the lock | LOCK |
+| a tracked engine's MANIFEST row given a new version | MANIFEST PINS |
+| a tracked engine's MANIFEST row deleted | MANIFEST PINS (the "no row" arm) |
+| the receipt's version behind `package.json` | STAMP RECEIPT |
+| `<input type="text" />` with no control class | FORMS |
+| `title=` on a control | TOOLTIP |
+| Cyrillic prose in `docs/why.md` | LANGUAGE |
+| `{{ '/x' \| remove: '/x', '' }}` (two-arg filter) and `{% seo %}` | JEKYLL FILTERS |
+| a preset naming a key the frame does not carry, and one with the wrong type | PRESETS |
+| `web/package.json` version drift | not a gate - `npm test`'s census leg (`tests/census.test.cjs`), by design |
+
+Three probes MISSED and were the probe's fault, not the gate's: Spanish prose (the gate reads Unicode script blocks, not a word list - Latin text is explicitly out of scope), `| replace: 'a', 'b'` (a two-arg filter that is LEGAL in Liquid, so it is deliberately not in the refuse list), and `theme: 'anything'` (a real frame key). Re-probed with Cyrillic, `remove` with two args, and a genuinely unknown key - all three bit.
+
+**Finding 1 (T266, shipped):** an existing `DIST` with no `.html` reported `PASS (0 baked page(s))`. A missing dist is still a SKIP; an empty one now FAILs.
+
+**Finding 2 (T268, this entry):** the stamp receipt. Two defects in one reader:
+
+- **The named remedy was unreachable.** `readStamp` ran before the `--adopt` branch, so a corrupt `.coreforge/stamp.json` printed "run `coreforge update --adopt`" and `--adopt` printed the same sentence back. The only exit was deleting the file by hand, which nothing told the reader. `--adopt` rewrites the receipt from scratch and never consults the old one, so it now runs over one it cannot read and names what it replaced; every other verb still refuses.
+- **A receipt that parses but lies was accepted.** `"files": []` (or a `files` with no entries) made `files[rel] === hash` false for every file, so the update read the whole tree as site-edited and printed a wall of phantom conflicts - the failure `check-stamp-receipt`'s own docstring says the receipt exists to prevent - with no line naming the receipt. `assertStampShape` now refuses a non-object receipt, a missing `coreforge` string, a `files` that is not an object, an empty `files`, and a non-string hash value.
+
+Deliberately NOT held: the hash's 64-hex shape. `tests/update-moves.test.cjs` plants `'deadbeef'` as "the site changed this file", which is the safe direction (a hash that is not this file's hash already reads as an edit), and holding values to sha256 broke that idiom - caught by the battery, and the law was narrowed to match what the update actually needs.
+
+Tests: `tests/update.test.cjs` +2 - `--adopt` over three unreadable receipts, and four shape refusals that must name the receipt, name `--adopt`, and print no phantom conflict report. `npm test`: 711 pass / 0 fail (was 709).
+
+**What the audit says about the family:** the gates bite. The two false greens found in two sessions were both "zero input" shapes - a gate that reports PASS on nothing to grade (empty dist, empty `files`) rather than a gate that mis-grades something. That is the shape to look for next: any gate whose PASS count can be zero without a SKIP line.
+
+## T270-CORE-8SCBM 2026-12-19 - coreforge moves to poststruct 1.6.1
+
+The pin bump the T267 fix earns: `package.json` and `templates/adopter/package.json` both declared `poststruct 1.6.0`, the release that refuses a pack colliding with itself. Coreforge's own tree never hit it (its `poststruct.config.json` does not name the prose pack), so the red was only visible from backstruct - but a stamped site inherits the adopter manifest, so leaving 1.6.0 there ships the bug to every new site. Both manifests, the MANIFEST.md row, and the two exact-version assertions in `tests/template.test.cjs` moved in one commit; `MANIFEST PINS: PASS (5 engine(s))`, `npm test` 717 pass.
+
+## T271-CORE-7WW10 2026-12-17 - the release-lane gate grades the adopter's tree, not the package it was installed into
+
+- **The defect:** `const ROOT = path.resolve(flag('--root') || path.join(__dirname, '..', '..'))`. In a checkout that is the site root; installed it is `node_modules/coreforge`, so the gate looked for `.github/workflows/publish.yml` inside the package, did not find it, and reported `publish.yml: missing` about a file sitting in the adopter's own root. Reproduced from `dhaupin/pipestruct` against the packed tarball: a stamped site with a real lane in `.github/workflows/` was told it had none.
+- **Why nothing caught it:** `coreforge check` and `doctor` pass `--root`, so the wrong default was never exercised by the battery. The bug only bites a direct invocation - an npm script, a hand run, a future caller - which is exactly how the adopter hit it.
+- **The fix is the sibling rule:** `resolveRoot()` from `lib/root.cjs`, which walks up to the nearest `site.config.js` outside `node_modules`. Every other gate in `lib/gates/` already used it; this one was the last to hand-roll the path, and `flag()` went with it.
+- **`tests/release-lane-root.test.cjs`, two cases, the shape that broke:** the packed tarball unpacked into `<site>/node_modules/coreforge` with the gate run from the site's cwd must FIND the lane and judge it (an empty lane is still ten findings - the point is the file is seen), and the shell must still grade its own lane. Verified the first case fails on the old line and passes on the new one.
+- **Renumbered to `T271-CORE-7WW10`** when it merged: `T264-CORE-DQ42C` duplicated the base of `T264-CORE-J4N9R`, which had landed on staging first - a base names one task, and the gate refuses two.
+- Receipts: `npm test` 685 pass / 0 fail on the branch; re-verified on the merge commit.
+
+## T272-CORE-PQZNH 2026-12-17 - `docs.enabled: false` is a configuration, not a missing directory
+
+- **The defect:** every docs leg woke on `docs/` existing (`const docs = has('docs/_config.yml') || has('docs/index.md')`). `check-docs-url.cjs` and `check-docs-theme.mjs` already read `docs.enabled` and skip themselves, so a tree that said "not your docs half" got two gates that believed it and four that did not - `docs frontmatter`, `docs links`, `docs style`, `jekyll filters`, plus `theme parity`. The two rules for a permalink are exact opposites (the shell wants `guides/x`, a rig that links by permalink wants `/guides/x`), so no tree satisfied both and the only way to say "not yours" was to move the directory out of the way before the gate run and back afterwards. Found in `dhaupin/pipestruct`, which ships its own Jekyll rig in `docs/` and had to hide it from its own CI lane.
+- **The fix, in one place:** `docsDisabled(root)` in `lib/root.cjs` reads the flag through the same `loadSiteConfig` the self-guarding gates use, and `checkTree` folds it into the one decision that already owns "which legs apply to this tree" - `docs` and the `theme parity` condition. Teaching each gate to ask again would have been five async rewrites of ~120-line scripts and five places for the answer to drift.
+- **A config read is a config read:** the first cut let an unparseable `site.config.js` reach the gate runner as `node:internal/modules/run_main`, which is exactly what `tests/adopter-edges.test.cjs` exists to refuse. `checkTree` now names the refusal (`coreforge_bad_site_config: <path> does not parse`) and counts it as the failure, so `check` and `doctor` both say it by name.
+- **`tests/docs-own-rig.test.cjs`, three cases, real stamps:** a leading-slash permalink still fails while the docs half is the shell's; the same page passes once the tree says `enabled: false` (and no docs leg prints at all); and a directory alone never silences a gate - the flag is what the table reads. The third case is the one that would have let a "just skip if docs/ looks unfamiliar" fix through.
+- **Renumbered to `T272-CORE-PQZNH`** when it merged: `T263-CORE-FB8FM` duplicated the base of `T263-CORE-H7WBN`, which had landed on staging first - a base names one task.
+- Receipts: `npm test` 686 pass / 0 fail on the branch; re-verified on the merge commit.

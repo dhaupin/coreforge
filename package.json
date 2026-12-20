@@ -78,7 +78,7 @@
   },
   "devDependencies": {
     "packstruct": "1.1.5",
-    "poststruct": "1.6.0"
+    "poststruct": "1.6.1"
   },
   "exports": {
     "./presets": "./lib/presets.mjs",
