@@ -63,7 +63,7 @@ function run(gate, root) {
 test('changelog: a Keep-a-Changelog file at the packaged version passes', () => {
   const r = run(CHANGELOG_GATE, tree())
   assert.equal(r.code, 0, r.out)
-  assert.match(r.out, /CHANGELOG: PASS \(\[1\.10\.0\] - 2026-12-19 is the top release, Unreleased empty/)
+  assert.match(r.out, /CHANGELOG: PASS \(\[1\.10\.0\] - 2026-12-19 is the top release\)/)
 })
 
 test('changelog: the top dated heading must name the packaged version', () => {
@@ -72,22 +72,14 @@ test('changelog: the top dated heading must name the packaged version', () => {
   assert.match(r.out, /CHANGELOG\.md:5: top release heading is \[1\.10\.0\], but package\.json says 1\.11\.0/)
 })
 
-test('changelog: Unreleased must be empty once the packaged version is dated', () => {
-  const changelog = GOOD_CHANGELOG.replace('## [Unreleased]\n', '## [Unreleased]\n\n### Added: something later\n\n- Not shipped yet.\n')
+test('changelog: an Unreleased block with entries passes while the dated top names the version', () => {
+  const changelog = GOOD_CHANGELOG.replace('## [Unreleased]\n', '## [Unreleased]\n\n### Added\n\n- Not shipped yet.\n')
   const r = run(CHANGELOG_GATE, tree({ changelog }))
-  assert.equal(r.code, 1, r.out)
-  assert.match(r.out, /CHANGELOG\.md:5: Unreleased carries an entry, but 1\.10\.0 is dated/)
+  assert.equal(r.code, 0, r.out)
 })
 
-test('changelog: a Fixed section must name the issue it fixed', () => {
-  const changelog = GOOD_CHANGELOG.replace('### Fixed: a thing that was broken (#42)', '### Fixed: a thing that was broken')
-  const r = run(CHANGELOG_GATE, tree({ changelog }))
-  assert.equal(r.code, 1, r.out)
-  assert.match(r.out, /CHANGELOG\.md:9: a Fixed section with no issue link/)
-})
-
-test('changelog: a task key is a receipt too', () => {
-  const changelog = GOOD_CHANGELOG.replace('### Fixed: a thing that was broken (#42)', '### Fixed: a thing that was broken (T001-CORE-Y5PQC)')
+test('changelog: a bare Fixed section is accepted - the family writes notes that way', () => {
+  const changelog = GOOD_CHANGELOG.replace('### Fixed: a thing (#12)', '### Fixed')
   const r = run(CHANGELOG_GATE, tree({ changelog }))
   assert.equal(r.code, 0, r.out)
 })

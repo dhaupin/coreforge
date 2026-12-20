@@ -1601,3 +1601,14 @@ Receipts: `node --test tests/doctor-resolve.test.cjs` 3 pass / 0 fail.
 - **The root rule is untouched.** `top` is the first dated heading with no `@` in it, so a tree with no `release.packages` keeps its verdict byte for byte, and a nested heading can never be mistaken for the root's release.
 
 Receipts: `node --test tests/changelog-packages.test.cjs` 4 pass / 0 fail (missing nested log fails by path, a matching log passes, a root `name@version` heading is refused, a no-packages tree keeps today's verdict); `node lib/gates/check-changelog.cjs` PASS on the dogfood.
+
+### T281-CORE-9PJWT 2026-12-20 - a nested changelog is held to the root's rules
+
+Follow-up to #326 (T280-CORE-9PW3D, dbe03e7). That cut established the right receipt - `<dir>/CHANGELOG.md`, because `release-notes --root <pkg dir>` is what the lane reads - and refused a root `name@version` heading as a receipt nothing reads. Three gaps stayed open, all of the same shape: the nested file was graded by a subset of the rules, and one declaration shape was not read at all.
+
+- **One implementation.** The rules moved into `grade(text, { version, files, at, manifest })`; the root file and every package file are graded by it. The root verdict and the `name@version` refusal are unchanged.
+- **The nested file gets the same law**: a dated heading naming that package's version, and `CHANGELOG.md` in its `files` **when the manifest declares a `files` list** (`files: null` means npm ships the whole tree, so there is nothing to omit). Findings name the nested path: `packages/dashboard/package.json`, `packages/dashboard/CHANGELOG.md:LINE`.
+- **Both declaration shapes.** The pass reads `declaredRelease` (the renderer's reader, the same one the lane uses), so a product repo's `release.config.json` is graded too. A declaration that will not parse SKIPs with the reason (check-release-lane owns that verdict); `MODULE_NOT_FOUND` re-throws, because a broken install is not a verdict on the tree.
+- **Two rules did not survive contact with the family's own notes.** "Unreleased must be empty once the version is dated" reddened `creadev-security` (14 findings) and `creadev-qos` (15) - both textbook Keep a Changelog, and the harm it aimed at is already caught by the top-heading finding. "Every Fixed section names its issue" reddened them again, and qos's **shipped** 0.3.4 section has a bare `### Fixed`, so satisfying it meant rewriting released notes. Both are gone; naming the issue belongs in review.
+
+Receipts: `tests/changelog-packages.test.cjs` 4 -> 7 and `tests/release-docs.test.cjs` re-cut where the removed rules had tests. The fixture writes a real identity (`  release: { ... }` in the source text, which is what `releaseObject` parses) instead of a JSON dump. Branch `core/t281-nested-receipts-rules`.
