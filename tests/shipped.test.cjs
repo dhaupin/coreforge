@@ -131,3 +131,26 @@ test('a site that lists the prose pack itself does not collide with the gate', (
   const res = run(root)
   assert.doesNotMatch(res.stdout + res.stderr, /pack name "prose" collides/)
 })
+
+// A site may name the family prose pack in its own poststruct.config.json -
+// that is the documented way to demote a rule, and the adopter template used
+// to write exactly that file. Arming it twice handed poststruct the same
+// directory under one name, and poststruct <= 1.6.0 refused the pair
+// ("pack name \"prose\" collides"), so a tree with nothing wrong with it was
+// red on every push (coreforge#323). The composition is a set of resolved
+// paths, so the same directory is one entry - and this proves it by the
+// absence of the refusal, whatever else the fixture's content trips.
+test('a site that names the prose pack itself is armed once, not twice', (t) => {
+  const packDir = join(ROOT, 'node_modules', 'poststruct', 'packs', 'public', 'prose')
+  if (!existsSync(packDir)) {
+    t.skip('poststruct is not installed in this checkout')
+    return
+  }
+  const root = fixture({ 'index.html': '<!doctype html><html lang="en"><head><title>Fixture</title><meta name="description" content="A fixture page."></head><body><main><h1>Fixture</h1></main></body></html>' })
+  writeFileSync(join(root, 'poststruct.config.json'), JSON.stringify({ packs: [packDir] }, null, 2) + '\n')
+  const res = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+  rmSync(root, { recursive: true, force: true })
+  const out = `${res.stdout}\n${res.stderr}`
+  assert.match(out, /SHIPPED: prose pack armed from/, out)
+  assert.doesNotMatch(out, /pack name "prose" collides/, out)
+})
