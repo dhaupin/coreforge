@@ -6,6 +6,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a package dir the lane cannot express, a root package that refused the tree, and a gate that graded the wrong tree
+
+Five defects from a hardening pass over the surfaces 1.10.0 ships, each one silent before it was loud.
+
+`release.packages[].dir` reached the lane as a word in the `PACKAGES` env list and as a `case` pattern, so `{ dir: 'a b' }` rendered a lane whose resolve step could never match the package (one dir looked like two) and `{ dir: "it's" }` broke the YAML scalar. The config read now refuses a dir outside `[A-Za-z0-9._@+-]` segments - a typo names itself instead of minting a workflow that cannot publish.
+
+`docs.packages` defaults to `release.packages`, and `{ dir: '.' }` is the documented root package - whose mount came out as `.` and was then refused by the mount rule, so a tree that declared its root package could not run `sync`, `create` or `coreforge check` at all. The root package's docs ARE `docs/`; it contributes no section now.
+
+`sync` deleted nothing, so a package page deleted (or a mount renamed, or a shared page dropped) left a projection the site kept serving with nothing behind it - unlinked, indexed, stale forever. A docs page carrying sync's own banner that sync would not write today is now pruned, and `sync --check` reports it as ORPHANED instead of writing.
+
+`check-prose` ignored `--root` and read the package it lives in, so `coreforge check <site>` graded the installed package's prose ("65 living files flow") and never looked at the site. It resolves the tree from `--root` first, and a non-shell tree is the SKIP it was always meant to be.
+
+`coreforge build` interpolated the site root into a shell string, so a checkout under a path with a space, a quote or a `$` broke the quote or had the shell expand the path before node saw it; the shell's own legs now run as an argv from `process.execPath` (a PATH-shadowed `node` no longer decides what grades the site). `check-action-pins`' GitHub probe also had no deadline, so a hung connection stalled the release ladder instead of landing in its `skipped` bucket.
+
+Two gaps closed with them: two docs pages claiming one permalink were invisible (the link gate keeps a set), and the frontmatter gate now names both files; and `docs.packages`' generated sections are covered by a test that deletes a source page and renames a mount.
+
 ### Added: a package's docs are projected under its mount, and the nav section is derived (#325)
 
 `release.packages` has given a tree one tag per package since 1.10.0; the site half still said one tree, one site, so a fifteen-package tree published fifteen npm packages and served one undifferentiated docs site - fifteen READMEs with no home, a hand-kept nav that drifts, and no gate that knew a package's docs existed at all. `docs.packages: [{ dir, mount }]` adds the axis on top of the identity model instead of beside it: the list defaults to `release.packages`, `mount` defaults to the package directory's basename, a duplicate mount is refused by name, and one identity per tree stays true - no per-package config, no per-package domain. `sync` projects each `<dir>/docs/*.md` into `docs/<mount>/` as a GENERATED surface (the same contract a shared page has, so a hand edit is drift) and derives `docs/_data/nav_packages.yml`, which the layout renders after the site's own nav; a root-relative link in a package page rides the `relative_url` resolver, so moving a mount rewrites one frontmatter line instead of a tree of links. `check-docs-packages` is the receipt: a package declared in `docs.packages` with no `docs/*.md` fails by name, a package inherited from `release.packages` with none is skipped (the release lane never needed docs), a missing or hand-edited projection fails with the sync command, and a package page with no `description` fails at the SOURCE file while the projection carries a machine default, so one cause cannot light two gates. The release lane is untouched.

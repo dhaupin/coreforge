@@ -75,6 +75,30 @@ test('a failing leg ends in a named FAIL, not a stack trace', () => {
   rmSync(root, { recursive: true, force: true })
   const out = `${res.stdout}${res.stderr}`
   assert.equal(res.status, 1, out)
-  assert.match(out, /^build: FAIL \(node ".*gates\/check-[a-z-]+\.cjs"/m)
+  assert.match(out, /^build: FAIL \(node ".*gates\/check-[a-z-]+\.cjs" --root ".*"\)/m)
   assert.doesNotMatch(out, /\n\s+at /, 'the failure must not end in stack frames')
+})
+
+// The root used to be interpolated into a shell string (`node "…" --root
+// "<root>"`), so a site checked out under a path with a space, a quote or a `$`
+// either failed the quote or had the shell expand the path before node saw it.
+// The gates now take the root as an argv element.
+test('a site root holding a quote, a space and a $ builds: the root is an argv, not shell text', () => {
+  const parent = mkdtempSync(join(tmpdir(), 'coreforge-build-path-'))
+  const root = join(parent, "it's a $site")
+  mkdirSync(join(root, 'web', 'dist'), { recursive: true })
+  writeFileSync(join(root, 'web', 'dist', 'index.html'), PAGE)
+  writeFileSync(join(root, 'web', 'dist', 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n')
+  writeFileSync(join(root, 'web', 'dist', 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc><lastmod>2026-12-12</lastmod></url></urlset>\n')
+  writeFileSync(join(root, 'site.config.js'), 'export default { build: {}, performance: {} }\n')
+  writeFileSync(join(root, 'package.json'), JSON.stringify({
+    name: 'fixture',
+    private: true,
+    scripts: { 'build:web': 'node -e "process.stdout.write(\'web build\\n\')"' },
+  }, null, 2) + '\n')
+  const res = spawnSync(process.execPath, [BUILD, '--root', root], { encoding: 'utf8' })
+  rmSync(parent, { recursive: true, force: true })
+  const out = `${res.stdout}${res.stderr}`
+  assert.equal(res.status, 0, out)
+  assert.match(out, /HEAD: PASS/)
 })
