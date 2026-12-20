@@ -880,6 +880,24 @@ async function create(root) {
     console.log('    coreforge update --adopt')
   }
   if (presetApplied.length) console.log(`preset: ${answers.preset} - ${presetApplied.join(', ')}`)
+  // The two lanes and the site-owned seams are the first things a real new
+  // project needs and the last things anything tells it (#302 items 2 and 5):
+  // the landing went live while the docs page 404'd, and nothing named
+  // `nav.js` as the place the landing's own links go.
+  if (site.docsOnly) {
+    console.log('create: where a page goes (docs lane)')
+    console.log('  docs     docs/<name>.md (permalink, layout, title, description)   -> docs/ (Jekyll via docs-deploy.yml)')
+    console.log('  shared   web/src/shared/<name>.md renders in the docs half; `coreforge sync` writes docs/<name>.md')
+  } else {
+    console.log('create: where a page goes (two lanes, two deploy targets)')
+    console.log('  landing  web/src/pages/<Name>.jsx + a route in web/src/pages/routes.jsx  -> web/ (prestruct; any static host)')
+    console.log('  docs     docs/<name>.md (permalink, layout, title, description)          -> docs/ (Jekyll via docs-deploy.yml)')
+    console.log('  shared   web/src/shared/<name>.md renders on both; `coreforge sync` writes docs/<name>.md')
+    console.log('create: the seams you own (update never rewrites them)')
+    console.log('  web/src/pages/nav.js      the landing\'s own nav extras + drawer sections')
+    console.log('  web/src/pages/routes.jsx  one { path, element } per page')
+    console.log('  web/src/pages.css         site CSS, imported after the shell\'s')
+  }
   console.log('create: next - npm install, then `coreforge doctor`; later, `coreforge update --check`')
   return 0
 }
