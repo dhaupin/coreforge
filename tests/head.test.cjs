@@ -89,6 +89,21 @@ test('no build to judge is a skip, not a failure', () => {
   assert.match(res.stdout, /HEAD: SKIP/)
 })
 
+test('a dist with no HTML is a failure, not a pass on zero pages', () => {
+  // A prerender that emitted only assets, or a --dist naming the wrong dir,
+  // read as "0 baked page(s)" and PASSED - the one audit that grades the
+  // shipped bytes was green on an empty tree.
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-head-'))
+  try {
+    mkdirSync(join(root, 'web', 'dist', 'assets'), { recursive: true })
+    writeFileSync(join(root, 'web', 'dist', 'assets', 'index.css'), 'body{}')
+    const res = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(res.status, 1, res.stdout + res.stderr)
+    assert.match(res.stderr, /HEAD: FAIL \(no \.html under web\/dist - the build emitted nothing, or --dist names the wrong directory\)/)
+    assert.doesNotMatch(res.stdout, /PASS/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+
 test('the live build passes when one is present', () => {
   if (!existsSync(join(ROOT, 'web', 'dist'))) return
   const res = spawnSync(process.execPath, [GATE], { cwd: ROOT, encoding: 'utf8' })

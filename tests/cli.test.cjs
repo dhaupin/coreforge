@@ -23,6 +23,20 @@ function cli(args, opts = {}) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', ...opts });
 }
 
+test('every verb answers --help with help instead of work (issue #316)', () => {
+  // `check --help` used to run the whole battery and exit 0, which reads as "the
+  // flag was understood". The guard sits before the dispatch, so this covers the
+  // verbs that are heavy enough to be worth asking about - and `publish`, which
+  // is dispatched before the help block.
+  for (const args of [['check', '--help'], ['sync', '--help'], ['build', '--help'], ['doctor', '--help'], ['publish', '--help'], ['check', '-h']]) {
+    const res = cli(args);
+    assert.equal(res.status, 0, `${args.join(' ')}: ${res.stderr}`);
+    assert.match(res.stdout, /^coreforge - the struct-family site shell/, args.join(' '));
+    assert.match(res.stdout, /Usage:/, args.join(' '));
+    assert.doesNotMatch(res.stdout, /: (PASS|FAIL) /, `${args.join(' ')} ran a gate instead of printing help`);
+  }
+});
+
 test('create refuses a missing answer set (no name/url/repo)', () => {
   const dir = tmp();
   try {
@@ -340,4 +354,47 @@ test('a docs-only create names one lane, not two', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('prose refuses a directory by name (a readFileSync stack names fs, not the argument)', () => {
+  const dir = tmp();
+  try {
+    const res = cli(['prose', dir]);
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+    assert.match(res.stderr, /is a directory - pass the \.md files/);
+    assert.doesNotMatch(res.stderr, /node:fs|readFileSync/);
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('check fails at cause when the identity is invalid (not one gate symptom at a time)', () => {
+  // Each gate loads site.config.js itself, so a config missing a dozen fields
+  // used to surface as the FIRST gate's symptom ("DOCS URL: FAIL (docs.url is
+  // empty)") and the real list never appeared. The identity is checked once now.
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'package.json'), '{"name":"x","version":"0.1.0"}');
+    writeFileSync(join(dir, 'site.config.js'), "module.exports = { name: 'x' }\n");
+    const res = cli(['check', dir]);
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /site\.config\.js is invalid \(\d+ error\(s\)\) - the site gates cannot run/);
+    assert.match(res.stderr, /url: must be an http\(s\) origin/);
+    assert.doesNotMatch(res.stdout + res.stderr, /DOCS URL: FAIL/, 'a gate ran and reported a symptom of the invalid identity');
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('a config that throws while loading is a refusal, not a Node stack', () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'package.json'), '{"name":"x","version":"0.1.0"}');
+    writeFileSync(join(dir, 'site.config.js'), "throw new Error('boom')\n");
+    const res = cli(['sync', dir]);
+    assert.equal(res.status, 1, res.stdout + res.stderr);
+    assert.match(res.stderr, /coreforge_site_config_threw: .*site\.config\.js threw while loading \(boom\)/);
+    assert.match(res.stderr, /site\.config\.js:1:7/, 'the site own line survives the refusal');
+    assert.doesNotMatch(res.stderr, /node:internal/, 'loader internals leaked');
+    const checked = cli(['check', dir]);
+    assert.equal(checked.status, 1, checked.stdout + checked.stderr);
+    assert.match(checked.stderr, /coreforge_site_config_threw/);
+    assert.doesNotMatch(checked.stderr, /node:internal/);
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 });

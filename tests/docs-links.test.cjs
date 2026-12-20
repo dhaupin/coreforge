@@ -107,3 +107,39 @@ test('a quoted deploy path still accepts a link that carries it', () => {
   const r = run(fixture('See [guide](/demo/guide).', '"/demo"'))
   assert.equal(r.code, 0, r.out)
 })
+
+// Issue #309: the shell ships its docs links through Jekyll's resolver, so a
+// path-mounted site does not inherit a link that only works at the mount the
+// dogfood happens to use. Two halves: the form renders under any baseurl, and
+// the gate actually reads it (a Liquid link used to fall through the URL regex
+// and was never checked at all).
+
+test('a relative_url link passes at a root mount', () => {
+  const r = run(fixture("See [guide]({{ '/guide/' | relative_url }}).", '""'))
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /DOCS LINKS: PASS/)
+})
+
+test('a relative_url link passes at a path mount (the adopter case)', () => {
+  const r = run(fixture("See [guide]({{ '/guide/' | relative_url }}).", '"/demo"'))
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /DOCS LINKS: PASS/)
+})
+
+test('a relative_url link to a page that does not exist is refused', () => {
+  const r = run(fixture("See [gone]({{ '/gone/' | relative_url }}).", '"/demo"'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /BROKEN \(bad permalink\) in index\.md/)
+})
+
+test('a bare root-absolute link is still refused at a path mount, next to a Liquid one', () => {
+  const r = run(fixture("See [guide]({{ '/guide/' | relative_url }}) and [bare](/guide).", '"/demo"'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /missing site prefix - use \/demo\/guide/)
+})
+
+test('a markdown title after the URL does not hide the link', () => {
+  const r = run(fixture('See [gone](/demo/gone "a title").', '"/demo"'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /BROKEN \(bad permalink\)/)
+})

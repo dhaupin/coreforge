@@ -45,6 +45,47 @@ def test_parse_task_rows_reads_lane_suffixes():
     assert rows[2].key == "T255-OPS-W4ERA"
 
 
+def test_parse_task_rows_reads_heading_rows():
+    # This log writes headings, not table rows: `## T001-CORE-XXXXX 2026-01-01 - title`.
+    # The table-only grammar parsed ZERO rows here, so every row-level rule
+    # (duplicate key, duplicate base, a recent key with no lane or nonce) was
+    # inert while `check` reported "0 rows" and passed.
+    rows = parse_task_rows(
+        "## T262-CORE-Q4MZR 2026-12-20 - the legacy inventory is a gate (#310, closes #300)\n"
+        "### T263-CORE-H7WBN 2026-12-20 - two adopter-facing bugs\n"
+        "## T264 2026-12-20 - a legacy row with no lane\n"
+    )
+    assert [(row.number, row.lane, row.nonce) for row in rows] == [
+        (262, "CORE", "Q4MZR"),
+        (263, "CORE", "H7WBN"),
+        (264, None, None),
+    ]
+    assert rows[0].key == "T262-CORE-Q4MZR"
+
+
+def test_parse_task_rows_keeps_the_table_shape():
+    rows = parse_task_rows("| T255-OPS-W4ERA | done |\n")
+    assert [(row.number, row.lane, row.nonce) for row in rows] == [(255, "OPS", "W4ERA")]
+
+
+def test_parse_task_rows_treats_a_continuation_as_the_same_task():
+    # `### T001-CORE-XXXXX (cont.) - ...` is the log's convention for the same
+    # task resumed; counting it would report a duplicate key against itself.
+    rows = parse_task_rows(
+        "## T010-CORE-W9JHP 2026-12-20 - the contract becomes a dependency\n"
+        "### T010-CORE-W9JHP (cont.) - the collapse\n"
+    )
+    assert len(rows) == 1
+    assert rows[0].key == "T010-CORE-W9JHP"
+
+
+def test_this_repository_log_parses_rows():
+    # The regression guard: the shell's own log must not read as zero rows.
+    log = Path(__file__).resolve().parent.parent / "labs" / "TASKS.md"
+    rows = parse_task_rows(log.read_text(encoding="utf-8"))
+    assert len(rows) >= 5, f"labs/TASKS.md parsed {len(rows)} row(s) - the grammar lost the log's shape"
+
+
 def test_collect_local_reads_reports_and_receipts(tmp_path: Path):
     (tmp_path / "labs/reports").mkdir(parents=True)
     (tmp_path / "labs/data").mkdir(parents=True)

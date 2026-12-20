@@ -22,13 +22,14 @@
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
 import { applyPublishers, normalizePublishers, missingManifests, missingManifestError, declaresPublishers } from '../lib/publish/render.cjs'
+import { loadSiteConfig } from '../lib/root.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { validateIdentity, validateMount, validateAnswers } from '../lib/identity.mjs'
+import { validateIdentity, validateRenderable, validateMount, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
@@ -94,6 +95,11 @@ create also selects the site-owned layers, and vendors a pack the site keeps:
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
+// `--help` is a question, not an argument. A verb that swallows it answers with
+// work: `check --help` ran the whole battery over the tree and exited 0, which
+// reads as "the flag was understood" (issue #316). Answer it before any verb -
+// including `publish` - can see it.
+if (rest.includes('--help') || rest.includes('-h')) { console.log(Help); process.exit(0) }
 if (cmd === 'publish') {
   const sub = rest[0]
   if (sub !== 'declare') {
@@ -278,7 +284,7 @@ if (cmd === '--version') { console.log(pkg.version); process.exit(0) }
 // wakes when the surface it reads exists; tier 3 is opt-in behind --all (a
 // gate that needs a decision the site has not made yet, or a surface most
 // sites never grow). A gate that is skipped says so, so "green" is legible.
-function checkTree(root, opts = {}) {
+async function checkTree(root, opts = {}) {
   const all = !!opts.all
   const has = (rel) => existsSync(join(root, rel))
   const siteCfg = join(root, 'site.config.js')
@@ -321,6 +327,10 @@ function checkTree(root, opts = {}) {
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
+    // The generated config names a plugin; the Gemfile (the adopter's) must
+    // carry its gem, or the lane dies at build time with "cannot load such
+    // file" and every gate that avoids Ruby stays green (pipestruct, 2026-12-20).
+    ['gates/check-docs-gems.cjs', 'docs gems', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
@@ -364,6 +374,8 @@ function checkTree(root, opts = {}) {
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
+    ['gates/check-changelog.cjs', 'changelog', 3, () => true],
+    ['gates/check-discussion.cjs', 'discussion', 3, () => has('docs/discussions')],
     ['gates/check-brand-census.mjs', 'brand census', 3, () => needsSite && !docsOnly],
   ]
 
@@ -372,6 +384,26 @@ function checkTree(root, opts = {}) {
     return when()
   })
   const skipped = legs.length - active.length
+  // Fail at cause. Each gate loads the identity itself, so a config that is
+  // missing a field makes the first gate that reads it report a symptom
+  // (`DOCS URL: FAIL (docs.url is empty)`) and the next report another - the
+  // reader fixes thirteen things one run at a time, and the thirteen real
+  // errors `sync` prints never appear. One refusal, then the battery.
+  if (needsSite) {
+    let site
+    try {
+      site = await loadSiteConfig(root)
+    } catch (e) {
+      console.error(`coreforge check: ${e && e.message ? e.message : e}`)
+      return 1
+    }
+    const identityErrors = [...validateIdentity(site), ...validateRenderable(site)]
+    if (identityErrors.length) {
+      console.error(`coreforge check: site.config.js is invalid (${identityErrors.length} error(s)) - the site gates cannot run:`)
+      for (const e of identityErrors) console.error('  ' + e)
+      return 1
+    }
+  }
   if (!needsSite) console.log('coreforge check: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)')
   let failed = 0
   for (const [rel, name] of active) {
@@ -907,7 +939,7 @@ async function create(root) {
 }
 
 // --- doctor ----------------------------------------------------------------
-function doctor(root) {
+async function doctor(root) {
   const findings = []
   if (!existsSync(join(root, 'site.config.js'))) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
@@ -925,7 +957,7 @@ function doctor(root) {
   // The full battery, not the tier-1/2 slice: doctor is the verb that answers
   // "is this tree actually OK", and a docs-only stamp used to pass it while
   // failing its own `check --all` on a layout kit the profile never ships.
-  const failed = checkTree(root, { all: true })
+  const failed = await checkTree(root, { all: true })
   if (failed) findings.push(`${failed} gate(s) failed`)
 
   // A receipt that cannot be read is a finding: every UPDATE line below reads
@@ -994,12 +1026,12 @@ function doctor(root) {
 
 // --- dispatch --------------------------------------------------------------
 let code = 0
-if (cmd === 'check') code = checkTree(dir, { all: rest.includes('--all') }) ? 1 : 0
+if (cmd === 'check') code = (await checkTree(dir, { all: rest.includes('--all') })) ? 1 : 0
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
 else if (cmd === 'build') code = buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
-else if (cmd === 'doctor') code = doctor(dir)
+else if (cmd === 'doctor') code = await doctor(dir)
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())

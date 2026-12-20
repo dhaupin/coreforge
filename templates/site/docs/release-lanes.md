@@ -51,4 +51,4 @@ The lane on disk must be the lane the installed renderer produces. `__COREFORGE_
 
 The shell's own lane is still the combined shape (publish, release, and verify in one file), and the gate's shape check assumes that today. The connector work splits it in two; when that lands, the shape check learns the split.
 
-The design and its reasoning live in `labs/prd-multi-registry-release-lanes.md`. The registry this lane publishes to is described in [connectors](__DOCS_BASEURL__/connectors/).
+The design and its reasoning live in `labs/prd-multi-registry-release-lanes.md`. The registry this lane publishes to is described in [connectors]({{ '/connectors/' | relative_url }}).
