@@ -1374,3 +1374,15 @@ The last red leg of the upgrade matrix. Reproduced on a real 1.6.0 stamp (instal
 - Battery: 676 tests / 0 fail, `check` 39 gates, `lint:docs`, `doctor` 0 fails.
 
 **One thing the matrix still prints, and should:** `update --check` exits 1 on every upgrade - there IS pending work. It is not a failure signal.
+
+## T008-CORE-EVEQA 2026-12-19 - #302 items 2/4/5: the create map
+
+The three documentation frictions from the backstruct dogfood. All message, no behaviour.
+
+- **Item 2 - two lanes, two deploy targets.** `create` now prints `where a page goes`: the landing (`web/src/pages/<Name>.jsx` + a route in `routes.jsx` -> `web/`, prestruct, any static host), the docs (`docs/<name>.md` -> `docs/`, Jekyll via `docs-deploy.yml`), and the shared body (`web/src/shared/<name>.md`, rendered by both, `sync` writes `docs/<name>.md`). A `--docs-only` stamp names the one lane it has instead of claiming a landing it does not ship.
+- **Item 5 - the seams, one line each.** Same block: `nav.js` (the landing's own nav extras + drawer sections), `routes.jsx` (one `{ path, element }` per page), `pages.css` (site CSS after the shell's). The list existed in AGENTS.md for the shell; an adopter had no version of it.
+- **Item 4 - `nav.yml` teaches its shape in place.** `templates/site/docs/_data/nav.yml` (HANDKEPT - the generator never writes or prunes it) keeps the starter groups and adds a commented `Guides` group showing `{ title, items }` -> `{ title, url }`, the baseurl-relative rule, and the docs-links consequence.
+
+Proof: `tests/cli.test.cjs` asserts the default block, every seam line, the `nav.yml` exemplar, and the docs-only variant (no landing line, no seams). `template:check` PASS (75 files), `check` 39 gates, `doctor` 0 fails.
+
+The dogfood is a two-half tree, so it never hit item 2; backstruct (docs + landing, first deploy) did. That is the value of a real project in the loop.

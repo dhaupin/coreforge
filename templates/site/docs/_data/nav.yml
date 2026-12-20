@@ -15,3 +15,15 @@
   items:
   - title: Release Posts
     url: /discussions/
+
+# Shape: a group is { title, items }, and an item is { title, url } with a
+# BASEURL-RELATIVE url (the layout prefixes site.baseurl). Copy this, edit the
+# labels, and point the urls at pages that exist - a nav link to a page you
+# have not written yet fails the docs-links gate.
+#
+# - title: Guides
+#   items:
+#   - title: Install
+#     url: /install/
+#   - title: Theme
+#     url: /theme/

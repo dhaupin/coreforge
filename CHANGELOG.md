@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: `create` prints the map - two lanes, two deploy targets, the seams you own (#302 items 2/4/5)
+
+- **Where a page goes is now said at birth, not discovered at the 404.** A stamp carries two deploy lanes - `web/src/pages/` (prestruct build into `web/`, any static host) and `docs/*.md` (Jekyll via `docs-deploy.yml`) - plus `web/src/shared/<name>.md`, the one body both halves render. `create` names all three with their targets. A docs-only stamp names the one lane it has.
+- **The seams a site owns are named with one line each** - `web/src/pages/nav.js` (the landing's own nav extras + drawer sections), `routes.jsx` (one `{ path, element }` per page), `pages.css` (site CSS, imported after the shell's). `AGENTS.md` carried this list for the shell; an adopter had no equivalent.
+- **The stamped `docs/_data/nav.yml` teaches its own shape.** The starter groups stay, and a commented `Guides` group shows the grammar in place: a group is `{ title, items }`, an item is `{ title, url }`, and the url is baseurl-relative. The comment also says what the docs-links gate enforces: point a nav entry at a page that exists.
+
 ### Fixed: `update` never resets a site's vocabulary (#298, leg 2)
 
 - **A byte-untouched `site.config.js` is an older shell's render, and its `nav` and `routes` are the SITE's vocabulary.** `web/src/pages/routes.jsx` and `nav.js` are site-owned and are never re-rendered, so replacing the config wholesale made the shell's current defaults real: a 1.6 tree that never edited its config gained `/why /what /how` in the config and failed `ROUTE TABLE` right after a clean update, for routes the tree does not serve. `update` now keeps the tree's `nav` and `routes` blocks, takes every other shell change (new keys, comments, the `release` declaration), and reports it (`site.config.js (kept the site's nav + routes - the shell's default vocabulary differs)`). The receipt records the bytes written, so the next update is a fixed point rather than a re-splice.

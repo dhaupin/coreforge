@@ -292,3 +292,47 @@ test('--version answers the packaged version', () => {
   const pkg = JSON.parse(require('node:fs').readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(res.stdout.trim(), pkg.version);
 });
+
+// #302 items 2, 4 and 5: the dogfood's landing went live while the docs page
+// 404'd, and nothing said which file owns the landing's nav or that the stamp
+// carries two deploy lanes. The map is printed where the tree is fresh.
+test('create says where a page goes, and which seams are the site\'s', () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'site.json'), JSON.stringify({
+      name: 'acme', url: 'https://acme.creadev.org', repo: 'https://github.com/acme/acme',
+    }));
+    const created = cli(['create', dir]);
+    assert.equal(created.status, 0, created.stderr);
+    assert.match(created.stdout, /create: where a page goes \(two lanes, two deploy targets\)/);
+    assert.match(created.stdout, /landing\s+web\/src\/pages\/<Name>\.jsx .*-> web\/ \(prestruct/);
+    assert.match(created.stdout, /docs\s+docs\/<name>\.md .*-> docs\/ \(Jekyll via docs-deploy\.yml\)/);
+    assert.match(created.stdout, /shared\s+web\/src\/shared\/<name>\.md renders on both/);
+    assert.match(created.stdout, /web\/src\/pages\/nav\.js\s+the landing's own nav extras/);
+    assert.match(created.stdout, /web\/src\/pages\/routes\.jsx\s+one \{ path, element \} per page/);
+    assert.match(created.stdout, /web\/src\/pages\.css\s+site CSS/);
+    // The stamped nav.yml teaches the shape where the edit happens.
+    const nav = readFileSync(join(dir, 'docs', '_data', 'nav.yml'), 'utf8');
+    assert.match(nav, /^# - title: Guides$/m);
+    assert.match(nav, /^#\s+url: \/install\/$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a docs-only create names one lane, not two', () => {
+  const dir = tmp();
+  try {
+    const created = cli([
+      'create', dir, '--docs-only',
+      '--name', 'docsonly', '--url', 'https://docs.example.com', '--repo', 'acme/docsonly',
+    ]);
+    assert.equal(created.status, 0, created.stderr);
+    assert.match(created.stdout, /create: where a page goes \(docs lane\)/);
+    assert.match(created.stdout, /shared\s+web\/src\/shared\/<name>\.md renders in the docs half/);
+    assert.doesNotMatch(created.stdout, /landing\s+web\/src\/pages/, 'a docs-only tree has no landing lane');
+    assert.doesNotMatch(created.stdout, /web\/src\/pages\/nav\.js/, 'a docs-only tree ships no landing seams');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
