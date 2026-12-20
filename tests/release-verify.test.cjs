@@ -71,6 +71,26 @@ test('the pack ladder verifies real npm pack output (contents + identity + consu
   fs.rmSync(work, { recursive: true, force: true })
 })
 
+test('a relative --pack path reaches the consumer install (the path is resolved where it is read)', () => {
+  // The consumer install runs in a temp dir. Handing it the path as typed made
+  // `--pack out.tgz` an npm ENOENT for a tarball this script had just staged,
+  // so the ladder could not pass from a checkout unless the path was spelled
+  // absolute - a spelling nobody is told to use. The fixture declares a `main`
+  // because that is what makes the install leg run at all: a tarball with no
+  // entry point takes the named skip and never reaches the temp dir.
+  const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-relative-'))
+  fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, main: 'index.js', files: ['index.js', 'package.json'] }, null, 2))
+  fs.writeFileSync(path.join(toy, 'index.js'), 'module.exports = 1\n')
+  const pack = spawnSync('npm', ['pack', '--pack-destination', toy], { cwd: toy, encoding: 'utf8', timeout: 120000, env: packEnv() })
+  assert.equal(pack.status, 0, `toy npm pack failed: ${pack.stderr}`)
+  const rel = `./coreforge-${pkg.version}.tgz`
+  const r = spawnSync('node', [script, '--pack', rel, '--version', pkg.version, '--allow', allow], { cwd: toy, encoding: 'utf8', timeout: 300000 })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.equal(r.status, 0, `a relative --pack path failed (${r.status}):\n${out}`)
+  assert.ok(out.includes('PASS consumer probes'), `the consumer install never ran on the staged tarball:\n${out}`)
+  fs.rmSync(toy, { recursive: true, force: true })
+})
+
 test('a doctored tarball is refused BY NAME before any install', () => {
   const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-smuggle-'))
   fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, files: ['package.json'] }, null, 2))
@@ -386,6 +406,41 @@ test('a refused registry read fails at once, not after the poll (crates.io 403)'
   } finally {
     server.close()
     fsx.rmSync(crate, { force: true })
+  }
+})
+
+test('a 404 for the package is an answer, not an outage', async () => {
+  // The registry served a response and said the name does not exist. Calling
+  // that "unreachable" sends the reader to the network, which is the one cause
+  // a re-run cannot fix - and it hides the real finding: nothing was ever
+  // published under this name.
+  const http = require('node:http')
+  const fsx = require('node:fs')
+  const osx = require('node:os')
+  const pathx = require('node:path')
+  const { spawn } = require('node:child_process')
+  const dir = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'coreforge-verify-404-'))
+  fsx.writeFileSync(pathx.join(dir, 'package.json'), JSON.stringify({ name: 'no-such-pkg', version: '0.9.0', files: ['x'] }))
+  const server = http.createServer((req, res) => {
+    res.statusCode = 404
+    res.end('{"error":"Not found"}')
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    const child = spawn(process.execPath, [script, '--npm', '--version', '0.9.0', '--allow', 'auto'], {
+      cwd: dir,
+      env: { ...process.env, VERIFY_RELEASE_REGISTRY: `http://127.0.0.1:${server.address().port}`, VERIFY_RELEASE_ATTEMPTS: '1', VERIFY_RELEASE_DELAY_MS: '10' },
+    })
+    let out = ''
+    child.stdout.on('data', (c) => { out += c })
+    child.stderr.on('data', (c) => { out += c })
+    const code = await new Promise((resolve) => child.on('close', resolve))
+    assert.equal(code, 1, out)
+    assert.match(out, /does not serve no-such-pkg at all \(HTTP 404\)/, 'the 404 must name the package')
+    assert.doesNotMatch(out, /unreachable/, 'a 404 is an answer, not an outage')
+  } finally {
+    server.close()
+    fsx.rmSync(dir, { recursive: true, force: true })
   }
 })
 

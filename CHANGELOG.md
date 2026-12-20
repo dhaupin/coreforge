@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `verify-release` names the right cause
+
+A relative `--pack` path failed the consumer install: the path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (#356).
+
+A `404` for the package was reported as `registry unreachable`, which sends the reader to the network - the one cause a re-run cannot fix - and hides the finding: nothing was ever published under that name. The two are now different sentences, and the verdict repeats the reason it skipped (`... does not serve <name> at all (HTTP 404) - nothing was published under this name; no --pack target given, nothing verified`). The propagation retry also names its knobs (`VERIFY_RELEASE_ATTEMPTS` / `VERIFY_RELEASE_DELAY_MS`), so a cut that never landed does not cost six minutes to find out (#356).
+
 ### Fixed: the CLI refuses a path it cannot read, and `-h` is help
 
 `check /nope` ran the gate battery into an `ENOENT` stack thrown from inside a gate, and `doctor /nope` reported "no site.config.js" as if the tree were merely unstamped. Both are usage errors: `check`, `sync`, `build`, and `doctor` now name the path and exit 2 before any gate runs (`coreforge check: FAIL (no such directory: /nope)`). `create` stays exempt - a directory that does not exist yet is exactly what it is asked to make (#350).
@@ -37,6 +43,10 @@ A Docker Hub organization owns the repository while a *user* authenticates to it
 `pypi` and `crates` declared a trusted-publisher environment the lane never rendered unless `release.environments` turned it on, and the token exchange sends the job's environment: a registration that names one (`crates-io`, not the registry id `crates`) refused a job that had none. A declared environment now renders on its own, the tree's `environments` map still overrides the name, and the dry-run leg still rides `dry-run`. A tree that relied on the old `crates` default and registered under it sets `release.environments: { crates: 'crates' }` to keep it (#348).
 
 The connector's `trustedPublisher.human` hint also gained what the lane needs and nobody said: `--allow-publish` (a registration created after 2026-09-03 only stages by default), the package-must-exist and npm >= 11.15.0 / 2FA prerequisites, and the warning that npm does not verify the configuration when it saves - the same words are in DEPLOY.md now, where a human actually reads them (#348).
+
+### Fixed: `verify-release --pack` takes the path you typed
+
+- **A relative `--pack` path failed the consumer install.** The path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (coreforge#356).
 
 ### Fixed: a package dir the lane cannot express, a root package that refused the tree, and a gate that graded the wrong tree
 
