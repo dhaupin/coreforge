@@ -369,6 +369,8 @@ function checkTree(root, opts = {}) {
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
+    ['gates/check-changelog.cjs', 'changelog', 3, () => true],
+    ['gates/check-discussion.cjs', 'discussion', 3, () => has('docs/discussions')],
     ['gates/check-brand-census.mjs', 'brand census', 3, () => needsSite && !docsOnly],
   ]
 

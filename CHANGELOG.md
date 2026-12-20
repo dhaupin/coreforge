@@ -6,6 +6,43 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-19
+
+Three additions and two bugs they exposed, then four more fixes that every one of them earned. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache.
+
+
+### Added: the release receipts are gates (#311)
+
+- **`check-changelog` holds the changelog to the version the tree ships.** The top dated heading must name `package.json`'s version, `Unreleased` must be empty once that version is dated, every `### Fixed` section must name its issue (or a task key), and `CHANGELOG.md` must be in `files` so npm ships it. The failure it exists for is the quiet one: a bump that ships no notes, so the release page links a heading nobody wrote.
+- **`check-discussion` holds every version to a post in the docs lane.** `docs/discussions/announcing-vX.Y.Z.md` (or the dated form) must exist and its `version:` frontmatter must equal the packaged version - the same claim/receipt pairing as `check-stamp-receipt`. A tree with no docs lane skips by name.
+- **Both are tier 3 and both run in CI**, so the shell's own release cannot skip them. `tests/release-docs.test.cjs` proves the refusals, not just the green path.
+
+### Fixed: a path-mounted site's docs links resolve (#309)
+
+- **The shell's docs pages write internal links through Jekyll's resolver** (`{{ '/connectors/' | relative_url }}`), which renders `/connectors/` at a root mount and `<baseurl>/connectors/` at a path mount. A site following the family convention (`docs.baseurl: /<pkg>`) used to inherit root-absolute links that only resolved at the dogfood's mount, so a fresh stamp failed its own `docs links` gate on day one.
+- **`check-docs-links` reads that form now.** A Liquid link fell through the URL regex entirely, which meant every link written the correct way was silently unchecked. The gate resolves the path inside the filter against the real permalinks, and the bare root-absolute shape is still refused at a path mount with the exact prefix to use.
+
+### Added: the family task-key protocol (`scripts/task_ids.py`, #284)
+
+- **New work carries a key.** `T<number>-<LANE>-<nonce>` - three or more digits, an uppercase lane (`CORE` here), five Crockford Base32 characters with `I`/`L`/`O`/`U` excluded. `npm run task:id` allocates one (`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs; `--offline` is the local escape hatch), and `npm run lint:tasks` checks the tree. CI runs the check on every push, and fails on a duplicate key, a duplicate base with different nonces, a post-`T255` key without a nonce, a post-`T249` key without a lane, or an artifact no `TASKS.md` row mentions.
+- **Transcribed, not invented.** `scripts/task_ids.py` and `tests/test_task_ids.py` come from dhaupin/mycelium's reference implementation with the grammar, nonce alphabet and refusal set unchanged; the lane aliases and artifact dirs are coreforge's. The one fix over the reference: `check` on a tree that has not logged a key yet printed `max()` of an empty set and crashed - the first thing a fresh port does. The protocol's launch-prompt rule is in AGENTS.md: the main thread allocates, the worker never guesses.
+- **Fixed while adopting it:** the prose gate kept a private skip list, so the first local `pytest` run left `.pytest_cache/README.md` in the tree and `check-prose` graded a third party's prose (and would have graded a virtualenv's thousand READMEs - the exact failure `lib/skip-dirs.cjs` exists to prevent). It reads the shared list now, `.pytest_cache/` is gitignored, and the gate's test proves a cache, a `.venv` and a `node_modules` README are not this tree's prose.
+
+### Added: a gate for the test file no runner reaches (`check-test-reach`, #261)
+
+- **A suite that collects zero times now fails the battery.** The gate reads `.github/workflows/*.yml` `run:` blocks and `package.json` scripts (expanded through `npm run`, depth-capped), resolves what `pytest`, `python -m unittest discover` and `node --test` actually reach - including pytest's own `testpaths` - and names every test file none of them can reach, with the runners it considered. mycelium's 1,271-line sidecar suite sat behind `testpaths = ["tests"]` and a bare `pytest` for as long as the file existed; 29 tests, zero collected, and no gate could see it because `check` grades content and `check-shipped` grades output, and neither knows what the workflows execute.
+- **Conservative in one direction.** A runner it cannot parse (a Makefile, a tox env, a bespoke script) contributes no reach, so the gate may miss and never invents: a deliberately unrun fixture declares itself with a `test-reach: allow` line in its own header rather than a config file. Tier 3 (`--all`) to start, and wired into this repo's `check` chain.
+
+### Added: the preset frame, and a pack that names a recipe (`create --preset`)
+
+- **A site recipe is data, and a pack can own it.** `lib/presets.mjs` is the frame - `routes`, `docsOnly`, `hydrate`, `theme`, `layout` - and `create --preset <name>` reads `packs/public/<name>/preset.mjs` (or a private `packs/local/`) and applies the recipe it names over the same switches the flags set. The shell ships `coreforge-preset-landing`, `coreforge-preset-docs`, and `coreforge-preset-static`: one pack per preset, so a site carries its own recipe without touching the shell's, and the flags still win where a caller is explicit (`--preset coreforge-preset-static --theme coreforge-ledger` is a static site with the ledger palette).
+- **A pack narrows the frame and never widens it.** The pack's entry calls the frame's own validator (`import { preset } from 'coreforge/presets'`), so an invented switch refuses by name, in the pack, before a file is written - a capability the frame lacks is a coreforge change, not a pack. The new `presets` gate proves every pack in a tree loads and normalizes, and the manifest's `entry` agrees with the recipe, so a broken pack fails `coreforge check` instead of the first `create` that uses it.
+- **`coreforge` gained a subpath export** (`./presets`) so a pack can call the frame by package name from the shell and from a stamped tree alike. `verify-release` learned the difference: a subpath-only `exports` map is not a loadable root, so the consumer probe is skipped rather than failing the ladder on a package that never claimed one.
+
+### Fixed: a gate the documented command could not reach
+
+- **`check-fiction-signatures` was registered behind `has('docs/fiction')`**, a path nothing in the shell creates, documents, or ships - so `coreforge check --all` skipped it in every tree, this one included, and the only way to run it was to call the file by hand. mycelium found it the hard way: `check --all` said `38 gate(s) ran, 2 skipped` and exited 0 while the direct run failed with six real hits. The docs half is the condition now (`() => docs`), which is the same rule its neighbours in the docs family use, and `tests/fiction-allow.test.cjs` proves reach through the command rather than through the file (#236).
+
 ### Fixed: `--help` is a question, and the census reads the identity's filename as a hardcode (#316, #308)
 
 - **`coreforge check --help` ran the whole battery and exited 0** (#316). The help block keyed on the first argument only, so every verb swallowed the flag: `sync --help` wrote, `build --help` built, `doctor --help` ran the truth battery - and because they exited 0, the flag looked understood. One guard now sits before the dispatch (including `publish`, which dispatches earlier), and `tests/cli.test.cjs` walks six verb/flag pairs asserting help on stdout and no `: PASS`/`: FAIL` line.
@@ -58,32 +95,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 - A tree stamped by 1.5-1.7 carries a `publish.yml` the old shell wrote unconditionally, and the current render writes `release: { publishers: [] }` - so the release-lane gate failed a tree the site never touched, right after a clean `update`. Generated surfaces are `sync`'s and `publish declare`'s, so the update walk skips them and nothing reconciled the two. `update` now removes the shell's lane when the config declares no publishers, names it in the report, and drops its receipt row; `--check` names it without writing, and a tree that declares publishers keeps its lane.
 - Found by the upgrade matrix: stamp a site with each published version, upgrade with the current tarball, run the battery. 1.8.1/1.8.3/1.9.0 upgrade clean; 1.5.1/1.6.0/1.7.0 (1,510 downloads a week) land red on three gates. Legs 1 (a moved docs page leaves an inbound link broken in a site-owned page) and 2 (the config re-render invents `routes` from nav that the tree's `routes.jsx` never had) stay open in #298.
-
-## [1.10.0] - 2026-12-19
-
-Three additions and two bugs they exposed. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache.
-
-
-### Added: the family task-key protocol (`scripts/task_ids.py`, #284)
-
-- **New work carries a key.** `T<number>-<LANE>-<nonce>` - three or more digits, an uppercase lane (`CORE` here), five Crockford Base32 characters with `I`/`L`/`O`/`U` excluded. `npm run task:id` allocates one (`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs; `--offline` is the local escape hatch), and `npm run lint:tasks` checks the tree. CI runs the check on every push, and fails on a duplicate key, a duplicate base with different nonces, a post-`T255` key without a nonce, a post-`T249` key without a lane, or an artifact no `TASKS.md` row mentions.
-- **Transcribed, not invented.** `scripts/task_ids.py` and `tests/test_task_ids.py` come from dhaupin/mycelium's reference implementation with the grammar, nonce alphabet and refusal set unchanged; the lane aliases and artifact dirs are coreforge's. The one fix over the reference: `check` on a tree that has not logged a key yet printed `max()` of an empty set and crashed - the first thing a fresh port does. The protocol's launch-prompt rule is in AGENTS.md: the main thread allocates, the worker never guesses.
-- **Fixed while adopting it:** the prose gate kept a private skip list, so the first local `pytest` run left `.pytest_cache/README.md` in the tree and `check-prose` graded a third party's prose (and would have graded a virtualenv's thousand READMEs - the exact failure `lib/skip-dirs.cjs` exists to prevent). It reads the shared list now, `.pytest_cache/` is gitignored, and the gate's test proves a cache, a `.venv` and a `node_modules` README are not this tree's prose.
-
-### Added: a gate for the test file no runner reaches (`check-test-reach`, #261)
-
-- **A suite that collects zero times now fails the battery.** The gate reads `.github/workflows/*.yml` `run:` blocks and `package.json` scripts (expanded through `npm run`, depth-capped), resolves what `pytest`, `python -m unittest discover` and `node --test` actually reach - including pytest's own `testpaths` - and names every test file none of them can reach, with the runners it considered. mycelium's 1,271-line sidecar suite sat behind `testpaths = ["tests"]` and a bare `pytest` for as long as the file existed; 29 tests, zero collected, and no gate could see it because `check` grades content and `check-shipped` grades output, and neither knows what the workflows execute.
-- **Conservative in one direction.** A runner it cannot parse (a Makefile, a tox env, a bespoke script) contributes no reach, so the gate may miss and never invents: a deliberately unrun fixture declares itself with a `test-reach: allow` line in its own header rather than a config file. Tier 3 (`--all`) to start, and wired into this repo's `check` chain.
-
-### Added: the preset frame, and a pack that names a recipe (`create --preset`)
-
-- **A site recipe is data, and a pack can own it.** `lib/presets.mjs` is the frame - `routes`, `docsOnly`, `hydrate`, `theme`, `layout` - and `create --preset <name>` reads `packs/public/<name>/preset.mjs` (or a private `packs/local/`) and applies the recipe it names over the same switches the flags set. The shell ships `coreforge-preset-landing`, `coreforge-preset-docs`, and `coreforge-preset-static`: one pack per preset, so a site carries its own recipe without touching the shell's, and the flags still win where a caller is explicit (`--preset coreforge-preset-static --theme coreforge-ledger` is a static site with the ledger palette).
-- **A pack narrows the frame and never widens it.** The pack's entry calls the frame's own validator (`import { preset } from 'coreforge/presets'`), so an invented switch refuses by name, in the pack, before a file is written - a capability the frame lacks is a coreforge change, not a pack. The new `presets` gate proves every pack in a tree loads and normalizes, and the manifest's `entry` agrees with the recipe, so a broken pack fails `coreforge check` instead of the first `create` that uses it.
-- **`coreforge` gained a subpath export** (`./presets`) so a pack can call the frame by package name from the shell and from a stamped tree alike. `verify-release` learned the difference: a subpath-only `exports` map is not a loadable root, so the consumer probe is skipped rather than failing the ladder on a package that never claimed one.
-
-### Fixed: a gate the documented command could not reach
-
-- **`check-fiction-signatures` was registered behind `has('docs/fiction')`**, a path nothing in the shell creates, documents, or ships - so `coreforge check --all` skipped it in every tree, this one included, and the only way to run it was to call the file by hand. mycelium found it the hard way: `check --all` said `38 gate(s) ran, 2 skipped` and exited 0 while the direct run failed with six real hits. The docs half is the condition now (`() => docs`), which is the same rule its neighbours in the docs family use, and `tests/fiction-allow.test.cjs` proves reach through the command rather than through the file (#236).
 
 ## [1.9.0] - 2026-12-19
 

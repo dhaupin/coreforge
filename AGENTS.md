@@ -28,7 +28,8 @@ lib/                    the TOOL (versioned once, imported by adopters)
   gates/                the check-*.cjs family - docs (frontmatter/links/style/fiction/liquid), theme
                         (parity/pack/contrast/tokens/forms/feedback/overlays/a11y/media/icons/tooltip),
                         shipped (head/shipped/performance), and the receipts (birth-gate, release-lane,
-                        action pins, manifest pins, stamp receipt, presets, test reach). MANIFEST.md has the full table.
+                        action pins, manifest pins, stamp receipt, changelog, discussion,
+                        presets, test reach). MANIFEST.md has the full table.
   root.cjs / root.mjs   resolve the SITE root (walk up to site.config.js)
   identity.mjs          validates site.config.js's shape (url/docs.host/docs.url/docs.baseurl)
   sync.mjs              fans the identity out to the non-JS surfaces

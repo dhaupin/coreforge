@@ -79,7 +79,12 @@ test('a stamped tree links only to files it has, and the family owner is not the
     }
     assert.deepEqual(dead, [], 'a stamped tree must not link to a file it does not have')
 
-    const spaced = md.filter((f) => /\]\([^)\s]*\s[^)]*\)/.test(fs.readFileSync(f, 'utf8'))).map(rel)
+    // A Liquid destination is not a URL: `{{ '/x/' | relative_url }}` carries
+    // spaces by design (issue #309), so it is masked before the space test that
+    // exists for a display author landing inside a link.
+    const spaced = md.filter((f) => /\]\([^)\s]*\s[^)]*\)/.test(
+      fs.readFileSync(f, 'utf8').replace(/\{\{\s*'[^']*'\s*\|\s*relative_url\s*\}\}/g, 'LIQUID')
+    )).map(rel)
     assert.deepEqual(spaced, [], 'a link destination cannot carry the display author - the family owner is its own token')
 
     const leftover = md.filter((f) => /__(AUTHOR|FAMILY_OWNER|LANE_REPO|COREFORGE_CLI|SITE_VERSION|DESCRIPTION|KEYWORDS)__/.test(fs.readFileSync(f, 'utf8'))).map(rel)
