@@ -1625,3 +1625,13 @@ Receipts: `tests/changelog-packages.test.cjs` 4 -> 7 and `tests/release-docs.tes
 ### Correction (T280-CORE-9PW3D): the stale ref was local, not remote
 
 The first push of this session's `T280` commit was rejected with "remote contains work you do not have", and the local `origin/staging` then read as an older ancestor of `main` - which looked like a concurrent force-push. It was not: this clone's fetch refspec is `+refs/heads/main:refs/remotes/origin/main` only, so `origin/staging` never moves on `git fetch` and `git log origin/staging` reads a snapshot from clone time. `git ls-remote origin refs/heads/staging` is the only honest read here. (The rebase that followed replayed a dozen unrelated commits for the same reason - a stale base - and was aborted; the commit was cherry-picked onto `origin/main` instead.) Worth remembering: in a shallow clone, distrust every local `origin/*` ref except `main`. The root cause, found while merging #331: this clone's refspec listed only `main`, and `staging`'s upstream was set to `origin/main`, so `git pull` on `staging` silently pulled `main` and left the branch an hour behind. Both are fixed in the working clone (`git config --add remote.origin.fetch +refs/heads/staging:refs/remotes/origin/staging`, `git branch --set-upstream-to=origin/staging staging`), and the cost of not fixing it was two merge commits built against a stale base that GitHub refused to merge - each looking exactly like a real conflict.
+
+### T283-CORE-5HY2K 2026-12-20 - adding a doc is not always additive
+
+Issue #335, filed from backstruct: `update --check` on a 1.9.0 tree listed `docs/shell-cli.md` under `added:`, which reads as safe. It is not - the shell's page declares `permalink: shell-cli/`, and backstruct's `docs/cli.md` claims that destination as a `redirect_from:` because the site renamed the page (`cli-page-rename` in its registry). Two Jekyll pages, one URL, read order decides.
+
+- **The lane reads both sides.** Before writing an added `docs/**` file, `frontmatterClaims` parses its `permalink:` and `redirect_from:` (inline list, comma list, or block list) and `docsClaims` maps every destination the site's pages already serve. A hit stages the file in `.coreforge/updates/` and names the owner: `conflicts: docs/shell-cli.md (claims shell-cli/, already served by docs/cli.md)`.
+- **Nothing else changes.** A doc nothing claims is still `added:`, `--check` still writes nothing, and the staged copy keeps the receipt moving, exactly as every other conflict does.
+
+Receipts: `tests/update.test.cjs` 26 -> 27 (the collision is staged and the site's page is untouched; an unclaimed doc in the same run is still added). Branch `core/t283-update-permalink`.
+
