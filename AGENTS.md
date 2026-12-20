@@ -105,6 +105,8 @@ npm run lint:tasks              # python3 scripts/task_ids.py check
 
 The rig stamps a shell: React/Vite landing plus the Jekyll docs lane. A site whose output an external generator owns (Python, Rust, Go) does not get a profile, a bridge, or a scaffold - it gets the two output-only audits, which read any dir: `check-head` and `check-shipped` with `--root . --dist <dir>`. Edge functions are not stamped either; the routing rules that bite (`_routes.json`, no SPA fallback, the CSP's `connect-src 'self'`) live in DEPLOY.md. Choose the shell when you want the shell; choose the audits when you only want the grades.
 
+It also does not carry a `.this` manifest. The idea (a one-line "this repo is X" file) was weighed in #312 and refused: nothing in the family reads one - a 2026-12-19 code search over the org found zero - so a repo-name file would be one more surface that drifts with nothing to fail. The identity is `site.config.js`, and `lib/identity.mjs` validates it at the authoring point (`create`) and on every regeneration (`sync`).
+
 ## The /packs ecosystem (the family contract)
 
 `packs/` is where optional extension packs live: `packs/public/<name>/` (tracked, shipped) and `packs/local/<name>/` (gitignored, private). A pack is a `pack.json` manifest plus its entry module. The manifest grammar is SPEC 1 - [packs/README.md](./packs/README.md) links the spec, the two profile reference implementations (crashtest: `scenario`, poststruct: `check`), and the lint tool (packstruct). The shell ships only what it runs itself: the `coreforge-ledger` theme and the three `coreforge-preset-*` recipes (the `preset` profile - a pack narrows `lib/presets.mjs`'s frame and can never widen it).
