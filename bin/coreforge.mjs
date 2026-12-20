@@ -327,6 +327,10 @@ async function checkTree(root, opts = {}) {
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
+    // The generated config names a plugin; the Gemfile (the adopter's) must
+    // carry its gem, or the lane dies at build time with "cannot load such
+    // file" and every gate that avoids Ruby stays green (pipestruct, 2026-12-20).
+    ['gates/check-docs-gems.cjs', 'docs gems', 2, () => docs],
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
