@@ -28,19 +28,31 @@ const ROOT_LOG = `# Changelog
 The root package's own receipt.
 `
 
-function tree({ packages = true, nestedLog = true, rootHeading = null } = {}) {
+// `shape` picks the declaration a tree may use: the site's `release:` block, or
+// the a-la-carte `release.config.json` beside package.json.
+function tree({ packages = true, nestedLog = true, rootHeading = null, shape = 'site', nestedFiles, nestedBody } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-changelog-'))
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'rootpkg', version: '1.0.0', files: ['CHANGELOG.md'] }, null, 2))
   writeFileSync(join(dir, 'CHANGELOG.md'), rootHeading ? ROOT_LOG + `\n${rootHeading}\n` : ROOT_LOG)
-  writeFileSync(join(dir, 'site.config.js'), `module.exports = ${JSON.stringify({
-    name: 'rootpkg',
-    release: packages ? { packages: [{ dir: 'packages/dashboard' }] } : {},
-  }, null, 2)}\n`)
+  const declaration = packages ? { packages: [{ dir: 'packages/dashboard' }] } : {}
+  if (shape === 'file') {
+    writeFileSync(join(dir, 'release.config.json'), JSON.stringify({ publishers: ['npm'], ...declaration }, null, 2))
+  } else {
+    // A real identity, written the way a site writes one: `releaseObject` reads
+    // the block out of the source text, so the key is unquoted and indented.
+    const block = packages ? "{ packages: [{ dir: 'packages/dashboard' }] }" : '{}'
+    writeFileSync(join(dir, 'site.config.js'), `module.exports = {\n  name: 'rootpkg',\n  release: ${block},\n}\n`)
+  }
   if (packages) {
     mkdirSync(join(dir, 'packages/dashboard'), { recursive: true })
-    writeFileSync(join(dir, 'packages/dashboard/package.json'), JSON.stringify({ name: '@acme/dashboard', version: '1.4.0' }, null, 2))
+    const manifest = { name: '@acme/dashboard', version: '1.4.0' }
+    if (nestedFiles) manifest.files = nestedFiles
+    writeFileSync(join(dir, 'packages/dashboard/package.json'), JSON.stringify(manifest, null, 2))
     if (nestedLog) {
-      writeFileSync(join(dir, 'packages/dashboard/CHANGELOG.md'), `# Changelog\n\n## [Unreleased]\n\n## [1.4.0] - 2026-02-02\n\n### Added: a panel\n`)
+      writeFileSync(
+        join(dir, 'packages/dashboard/CHANGELOG.md'),
+        nestedBody ?? `# Changelog\n\n## [Unreleased]\n\n## [1.4.0] - 2026-02-02\n\n### Added: a panel\n`,
+      )
     }
   }
   return dir
@@ -73,5 +85,30 @@ test('a name@version heading in the root changelog is refused by name', () => {
 test('a tree with no release.packages keeps today\'s verdict', () => {
   const res = run(tree({ packages: false }))
   assert.equal(res.status, 0, res.stdout + res.stderr)
-  assert.match(res.stdout, /CHANGELOG: PASS \(\[1\.0\.0\] - 2026-01-01 is the top release, Unreleased empty, 1 Fixed section\(s\) linked\)/, res.stdout)
+  assert.match(res.stdout, /CHANGELOG: PASS \(\[1\.0\.0\] - 2026-01-01 is the top release\)/, res.stdout)
+})
+
+test('a nested changelog missing from that package files fails at the nested manifest', () => {
+  const res = run(tree({ nestedFiles: ['dist'] }))
+  assert.equal(res.status, 1, res.stdout + res.stderr)
+  assert.match(
+    res.stdout,
+    /packages\/dashboard\/package\.json: "files" does not carry CHANGELOG\.md/,
+    res.stdout,
+  )
+})
+
+test('a nested package with no files field ships everything, so it is not refused', () => {
+  const res = run(tree())
+  assert.equal(res.status, 0, res.stdout + res.stderr)
+})
+
+
+
+
+
+test('the release.config.json shape is graded too, not only the site block', () => {
+  const res = run(tree({ shape: 'file', nestedLog: false }))
+  assert.equal(res.status, 1, res.stdout + res.stderr)
+  assert.match(res.stdout, /packages\/dashboard\/CHANGELOG\.md: no changelog for @acme\/dashboard@1\.4\.0/, res.stdout)
 })

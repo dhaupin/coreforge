@@ -1611,3 +1611,17 @@ Found on `appstruct` (the monorepo cut): fourteen vitest suites behind one root 
 
 Receipts: `tests/test-reach.test.cjs` 3 -> 5 - the bare-run default include and the positional narrowing, both through `npm test` in a workflow (scripts only expand an invocation a workflow already runs). Issue #332. Branch `core/t282-test-reach-vitest`.
 
+### T281-CORE-9PJWT 2026-12-20 - a nested changelog is held to the root's rules
+
+Follow-up to #326 (T280-CORE-9PW3D, dbe03e7). That cut established the right receipt - `<dir>/CHANGELOG.md`, because `release-notes --root <pkg dir>` is what the lane reads - and refused a root `name@version` heading as a receipt nothing reads. Three gaps stayed open, all of the same shape: the nested file was graded by a subset of the rules, and one declaration shape was not read at all.
+
+- **One implementation.** The rules moved into `grade(text, { version, files, at, manifest })`; the root file and every package file are graded by it. The root verdict and the `name@version` refusal are unchanged.
+- **The nested file gets the same law**: a dated heading naming that package's version, and `CHANGELOG.md` in its `files` **when the manifest declares a `files` list** (`files: null` means npm ships the whole tree, so there is nothing to omit). Findings name the nested path: `packages/dashboard/package.json`, `packages/dashboard/CHANGELOG.md:LINE`.
+- **Both declaration shapes.** The pass reads `declaredRelease` (the renderer's reader, the same one the lane uses), so a product repo's `release.config.json` is graded too. A declaration that will not parse SKIPs with the reason (check-release-lane owns that verdict); `MODULE_NOT_FOUND` re-throws, because a broken install is not a verdict on the tree.
+- **Two rules did not survive contact with the family's own notes.** "Unreleased must be empty once the version is dated" reddened `creadev-security` (14 findings) and `creadev-qos` (15) - both textbook Keep a Changelog, and the harm it aimed at is already caught by the top-heading finding. "Every Fixed section names its issue" reddened them again, and qos's **shipped** 0.3.4 section has a bare `### Fixed`, so satisfying it meant rewriting released notes. Both are gone; naming the issue belongs in review.
+
+Receipts: `tests/changelog-packages.test.cjs` 4 -> 7 and `tests/release-docs.test.cjs` re-cut where the removed rules had tests. The fixture writes a real identity (`  release: { ... }` in the source text, which is what `releaseObject` parses) instead of a JSON dump. Branch `core/t281-nested-receipts-rules`.
+
+### Correction (T280-CORE-9PW3D): the stale ref was local, not remote
+
+The first push of this session's `T280` commit was rejected with "remote contains work you do not have", and the local `origin/staging` then read as an older ancestor of `main` - which looked like a concurrent force-push. It was not: this clone's fetch refspec is `+refs/heads/main:refs/remotes/origin/main` only, so `origin/staging` never moves on `git fetch` and `git log origin/staging` reads a snapshot from clone time. `git ls-remote origin refs/heads/staging` is the only honest read here. (The rebase that followed replayed a dozen unrelated commits for the same reason - a stale base - and was aborted; the commit was cherry-picked onto `origin/main` instead.) Worth remembering: in a shallow clone, distrust every local `origin/*` ref except `main`.
