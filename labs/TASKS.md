@@ -1386,3 +1386,13 @@ The three documentation frictions from the backstruct dogfood. All message, no b
 Proof: `tests/cli.test.cjs` asserts the default block, every seam line, the `nav.yml` exemplar, and the docs-only variant (no landing line, no seams). `template:check` PASS (75 files), `check` 39 gates, `doctor` 0 fails.
 
 The dogfood is a two-half tree, so it never hit item 2; backstruct (docs + landing, first deploy) did. That is the value of a real project in the loop.
+
+## T009-CORE-XBV7G 2026-12-19 - the shipped gate and the pack a site already declares
+
+Found while stamping a virgin project (dhaupin/site.config) with the 1.10.0 tree; its first CI run went red on `SHIPPED`.
+
+- **The cause was the lane, not the site.** The stamped `test.yml` wrote `poststruct.config.json` (listing the prose pack) into the repo before `coreforge check` ran; the SHIPPED gate then prepended the same installed pack and poststruct refused the duplicate (`pack name "prose" collides`, the same path twice).
+- **Both halves fixed.** `lib/gates/check-shipped.cjs` composes `packs` as a set (the gate's default first, the site's extras after, one entry per resolved path), so a tree that declares the pack itself is legal. The stamped lane drops the duplicate `poststruct audit web/dist` step - the SHIPPED gate audits `web/dist` already - and the replacement comment names the trap.
+- Regression: `tests/shipped.test.cjs` asserts poststruct never reports the collision on a fixture whose config lists the pack. Verified both ways (fails on the old composition, passes on the set). Suite: 680 tests, 677 pass, 0 fail, 3 skipped (the `web/dist`-dependent ones).
+
+The dogfood is what found it: a new tree's first push runs the stamped lane end to end, which the shell's own tree never does.
