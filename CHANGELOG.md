@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the shipped gate arms the prose pack once (T009-CORE-XBV7G)
+
+- **A site that declares the prose pack in its own `poststruct.config.json` no longer fails `SHIPPED`.** The gate prepends the installed pack and then appends the tree's `config.packs` - the same path twice when the site lists it - and poststruct refuses a duplicate pack by name (`pack name "prose" collides: path:X and path:X`). The composition is a set now.
+- **The stamped `test.yml` no longer writes that file.** Its `poststruct audit web/dist` step did, before `coreforge check` ran, so a freshly stamped site's first CI run went red on a config the lane itself had just created. The SHIPPED gate audits `web/dist` already; the duplicate step is gone and the comment says why.
+- Found by the `site.config` dogfood ([dhaupin/site.config](https://github.com/dhaupin/site.config)): its first push failed exactly this way. Regression: `tests/shipped.test.cjs` builds a fixture whose `poststruct.config.json` lists the pack and asserts poststruct never reports the collision - it fails on the old composition and passes on the set.
+
 ### Added: `create` prints the map - two lanes, two deploy targets, the seams you own (#302 items 2/4/5)
 
 - **Where a page goes is now said at birth, not discovered at the 404.** A stamp carries two deploy lanes - `web/src/pages/` (prestruct build into `web/`, any static host) and `docs/*.md` (Jekyll via `docs-deploy.yml`) - plus `web/src/shared/<name>.md`, the one body both halves render. `create` names all three with their targets. A docs-only stamp names the one lane it has.
