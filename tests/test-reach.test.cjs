@@ -81,3 +81,36 @@ test('a glob runner reaches what it matches, and npm test is expanded', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a bare vitest run reaches the default include, so a workspace suite is not orphaned', () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'lib', 'api', 'src'), { recursive: true })
+    writeFileSync(join(dir, 'lib', 'api', 'src', 'index.test.ts'), '// reached\n')
+    writeFileSync(join(dir, 'lib', 'api', 'src', 'index.ts'), '// not a test\n')
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'vitest --run' } }))
+    writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), 'name: ci\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: python -m pytest -q\n')
+    const r = run(dir)
+    assert.doesNotMatch(r.out, /lib\/api\/src\/index\.test\.ts/, r.out)
+    assert.doesNotMatch(r.out, /index\.ts:1/, r.out)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a positional vitest path narrows the reach to that path', () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'lib', 'api', 'src'), { recursive: true })
+    mkdirSync(join(dir, 'lib', 'web', 'src'), { recursive: true })
+    writeFileSync(join(dir, 'lib', 'api', 'src', 'index.test.ts'), '// reached\n')
+    writeFileSync(join(dir, 'lib', 'web', 'src', 'index.test.ts'), '// orphaned\n')
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', scripts: { test: 'vitest --run lib/api' } }))
+    writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'), 'name: ci\njobs:\n  t:\n    steps:\n      - run: npm test\n      - run: python -m pytest -q\n')
+    const r = run(dir)
+    assert.match(r.out, /lib\/web\/src\/index\.test\.ts/, r.out)
+    assert.doesNotMatch(r.out, /lib\/api\/src\/index\.test\.ts/, r.out)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
