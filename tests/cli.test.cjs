@@ -23,6 +23,20 @@ function cli(args, opts = {}) {
   return spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', ...opts });
 }
 
+test('every verb answers --help with help instead of work (issue #316)', () => {
+  // `check --help` used to run the whole battery and exit 0, which reads as "the
+  // flag was understood". The guard sits before the dispatch, so this covers the
+  // verbs that are heavy enough to be worth asking about - and `publish`, which
+  // is dispatched before the help block.
+  for (const args of [['check', '--help'], ['sync', '--help'], ['build', '--help'], ['doctor', '--help'], ['publish', '--help'], ['check', '-h']]) {
+    const res = cli(args);
+    assert.equal(res.status, 0, `${args.join(' ')}: ${res.stderr}`);
+    assert.match(res.stdout, /^coreforge - the struct-family site shell/, args.join(' '));
+    assert.match(res.stdout, /Usage:/, args.join(' '));
+    assert.doesNotMatch(res.stdout, /: (PASS|FAIL) /, `${args.join(' ')} ran a gate instead of printing help`);
+  }
+});
+
 test('create refuses a missing answer set (no name/url/repo)', () => {
   const dir = tmp();
   try {

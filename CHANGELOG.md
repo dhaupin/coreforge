@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `--help` is a question, and the census reads the identity's filename as a hardcode (#316, #308)
+
+- **`coreforge check --help` ran the whole battery and exited 0** (#316). The help block keyed on the first argument only, so every verb swallowed the flag: `sync --help` wrote, `build --help` built, `doctor --help` ran the truth battery - and because they exited 0, the flag looked understood. One guard now sits before the dispatch (including `publish`, which dispatches earlier), and `tests/cli.test.cjs` walks six verb/flag pairs asserting help on stdout and no `: PASS`/`: FAIL` line.
+- **`BRAND-CENSUS` refused the identity file's own import** (#308). A site whose name is `site.config` - the filename the shell itself chose - tripped the gate on `import site from './site.config.js'` in the three adapters, and no rewrite of the site's prose could fix it. The census now masks the module specifier before scanning and leaves everything else alone: a title or a heading that says the name is still a hardcode. Two tests hold both halves, with the config renamed to `site.config`.
+
 ### Added: the legacy inventory is a gate, and four of its claims were wrong (#310, closes #300)
 
 - **`back.json` + `bin/backstruct.mjs` (vendored verbatim from dhaupin/backstruct @ 1c1c39c) + `tests/backstruct.test.cjs`.** Seven entries now carry a `BACKSTRUCT: <id>` annotation at the code that keeps them true, and the battery refuses a stale annotation or an undeclared one. `npm run back` runs it by hand; `npm test` runs it always. A second case builds an entry-free registry with one annotated file and asserts the refusal, so the PASS cannot become a slogan.

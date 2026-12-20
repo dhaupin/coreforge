@@ -94,6 +94,11 @@ create also selects the site-owned layers, and vendors a pack the site keeps:
 `
 
 const [cmd, ...rest] = process.argv.slice(2)
+// `--help` is a question, not an argument. A verb that swallows it answers with
+// work: `check --help` ran the whole battery over the tree and exited 0, which
+// reads as "the flag was understood" (issue #316). Answer it before any verb -
+// including `publish` - can see it.
+if (rest.includes('--help') || rest.includes('-h')) { console.log(Help); process.exit(0) }
 if (cmd === 'publish') {
   const sub = rest[0]
   if (sub !== 'declare') {
