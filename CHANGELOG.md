@@ -11,6 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 A relative `--pack` path failed the consumer install: the path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (#356).
 
 A `404` for the package was reported as `registry unreachable`, which sends the reader to the network - the one cause a re-run cannot fix - and hides the finding: nothing was ever published under that name. The two are now different sentences, and the verdict repeats the reason it skipped (`... does not serve <name> at all (HTTP 404) - nothing was published under this name; no --pack target given, nothing verified`). The propagation retry also names its knobs (`VERIFY_RELEASE_ATTEMPTS` / `VERIFY_RELEASE_DELAY_MS`), so a cut that never landed does not cost six minutes to find out (#356).
+### Fixed: the stamped lane derives `--allow` from the tree, not from a hand-kept list
+
+The lane `publish declare` renders for an adopter passed `--allow "web/,docs/,.github/"` - the shell's site shape, kept by hand - while the shell's own lane passes `--allow auto` and derives the prefixes from `files`. A package-shaped adopter (`files: ["bin","examples"]`) was therefore refused on `examples/` by its own verify leg **after the cut had already landed**, and the documented remedy (edit the lane) is discarded by the next `publish declare`, so the tree went back to red on the next cut with nothing recording why (#355).
+
+The stamped lane now passes `--allow auto` too: the derivation is the tree's own declaration, which is the property the shell's lane already relies on. A tree with no `files` list gets a named refusal from the ladder (declare what ships) instead of a silently wrong list. The receipt pins both - the stamped lane says `auto`, and the hand-kept list is gone - so a future render cannot quietly restore it.
 
 ### Fixed: the CLI refuses a path it cannot read, and `-h` is help
 
