@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a shell doc that claims a served destination is staged, not added (#335)
+
+`update` called every shell file missing from the tree "added", and for three of the four docs a 1.9 stamp had never taken that was true - but `docs/shell-cli.md` declares `permalink: shell-cli/`, and backstruct's own `docs/cli.md` claims that path as a `redirect_from:` (the site renamed the page and kept the old URL). Taking the update would have written a second Jekyll page to one destination: a build warning at best, the wrong page served at worst. The lane reads both sides now - the incoming file's `permalink:`/`redirect_from:` against every destination the site's pages under `docs/` already serve - and a collision is staged in `.coreforge/updates/` and named (`conflicts: docs/shell-cli.md (claims shell-cli/, already served by docs/cli.md)`), leaving the site's page untouched. A doc nothing claims is still added, which keeps the promise the lane already made: a site's decision is never clobbered.
+
 ## [1.10.0] - 2026-12-19
 
 Three additions and two bugs they exposed, then four more fixes that every one of them earned. **A preset is a pack** (`create --preset <name>`), so a site's switches are data that a pack can own and a shell pack cannot invent. **A test file no runner reaches** is a gate now - mycelium's 1,271-line sidecar suite had been collecting zero tests behind `testpaths = ["tests"]`. **Task keys** are the family protocol, transcribed from mycelium's reference allocator with one fix it never needed. The bugs: a subpath-only `exports` map made the release ladder's consumer probe fail on a package that never claimed a root surface, and `check-prose` was grading whatever a local `pytest` run left in the cache. Three sibling-tree findings joined them the same day: `doctor --resolve` asks whether `docs.url` serves anything (#322), `check-shipped` arms the prose pack once when a site names it too (#323), and a nested release carries its own notes (#326).

@@ -647,3 +647,33 @@ test('update still seeds packs/public/.gitkeep when the slot is empty', () => {
   assert.equal(existsSync(join(dir, 'packs', 'public', '.gitkeep')), true, 'an empty slot still needs its placeholder')
   rmSync(dir, { recursive: true, force: true })
 })
+
+test('a new shell doc that claims a destination the site already serves is a conflict, not an addition', () => {
+  const dir = tmp('coreforge-upd-permalink-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'collideforge')
+    // The site renamed the shell's page and kept the old path as a redirect -
+    // backstruct's `cli-page-rename`, the shape issue #335 was filed on.
+    rmSync(join(dir, 'docs', 'shell-cli.md'))
+    writeFileSync(join(dir, 'docs', 'cli.md'), '---\ntitle: CLI\npermalink: cli/\nredirect_from:\n  - shell-cli/\n---\n\nThe site\'s own CLI page.\n')
+    writeFileSync(join(nt.templates, 'site', 'docs', 'shell-cli.md'), '---\ntitle: Shell CLI\npermalink: shell-cli/\n---\n\nThe shell\'s new page.\n')
+    writeFileSync(join(nt.templates, 'site', 'docs', 'extra.md'), '---\ntitle: Extra\npermalink: extra/\n---\n\nA page nothing serves yet.\n')
+
+    const check = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
+    assert.equal(check.status, 1, check.stdout + check.stderr)
+    assert.match(check.stdout, /conflicts: docs\/shell-cli\.md \(claims shell-cli\/, already served by docs\/cli\.md\)/)
+    assert.match(check.stdout, /added: docs\/extra\.md/)
+    assert.ok(!existsSync(join(dir, 'docs', 'shell-cli.md')), '--check must not write')
+
+    const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    assert.match(up.stdout, /conflicts: docs\/shell-cli\.md \(claims shell-cli\/, already served by docs\/cli\.md\)/)
+    assert.ok(!existsSync(join(dir, 'docs', 'shell-cli.md')), 'the site\'s redirect owns shell-cli/ - the shell must not add a page there')
+    assert.ok(existsSync(join(dir, '.coreforge', 'updates', 'docs', 'shell-cli.md')), 'the offer is staged for a human')
+    assert.ok(existsSync(join(dir, 'docs', 'extra.md')), 'a doc nothing claims is still added')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
