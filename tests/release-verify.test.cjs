@@ -21,7 +21,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { spawnSync } = require('node:child_process')
+const { spawnSync, execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -47,14 +47,7 @@ function packTree(dest) {
   return tgz
 }
 
-// `npm publish --dry-run` exports npm_config_dry_run=true into the lifecycle
-// env; a nested `npm pack` would then write no tarball. Strip it so a
-// rehearsal verdict equals a real-publish verdict.
-function packEnv() {
-  const env = { ...process.env }
-  delete env.npm_config_dry_run
-  return env
-}
+const { npmChildEnv: packEnv } = require('./npm-env.cjs')
 
 test('the pack ladder verifies real npm pack output (contents + identity + consumer install)', () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-verify-'))
@@ -414,7 +407,44 @@ test('a served set that drifts from the tree names the tree it packed', () => {
   const r = spawnSync('node', [script, '--pack', doctored, '--version', pkg.version, '--allow', allow], { cwd: root, encoding: 'utf8', timeout: 300000 })
   const out = `${r.stdout}\n${r.stderr}`
   assert.equal(r.status, 1, `a drifted set must fail:\n${out}`)
-  assert.match(out, /served set != pack set of this tree \(packed HEAD [0-9a-f]+, tree version [\d.]+\)/, out)
+  // The HEAD label is a claim about a git tree; a zip-extracted tree (the phone
+  // lane's own input) has none to claim, and the refusal must not invent one.
+  const inGit = spawnSync('git', ['rev-parse', '--git-dir'], { cwd: root }).status === 0
+  assert.match(out, inGit
+    ? /served set != pack set of this tree \(packed HEAD [0-9a-f]+, tree version [\d.]+\)/
+    : /served set != pack set of this tree - missing:/, out)
+  assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
+  fs.rmSync(work, { recursive: true, force: true })
+})
+
+// scripts/ship-from-download.cjs stages a GitHub zip: no .git, so `git
+// rev-parse HEAD` cannot answer. The drift refusal still has to name the
+// difference - and it must not print a HEAD it does not have (found by running
+// the phone lane against the current tree, #313).
+test('a tree with no .git names the drift and claims no HEAD', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-nogit-'))
+  const tree = path.join(work, 'tree')
+  fs.mkdirSync(tree)
+  // The fixture cannot use `git archive`: this test has to run in the tree the
+  // lane stages, which has no .git. Copy the source tree minus the two dirs a
+  // zip never carries.
+  fs.cpSync(root, tree, {
+    recursive: true,
+    filter: (src) => !/[\\/](node_modules|\.git)$/.test(src),
+  })
+  const tgz = execFileSync('npm', ['pack', '--pack-destination', work, '--silent'], { cwd: tree, encoding: 'utf8' }).trim()
+  const doctored = path.join(work, 'doctored.tgz')
+  const extra = path.join(work, 'extra')
+  fs.mkdirSync(extra, { recursive: true })
+  fs.writeFileSync(path.join(extra, 'NOTES-EXTRA.md'), 'shipped but not packed\n')
+  execFileSync('tar', ['-xzf', path.join(work, tgz.split('\n').pop()), '-C', extra])
+  execFileSync('tar', ['-czf', doctored, '-C', extra, 'package', 'NOTES-EXTRA.md'])
+
+  const r = spawnSync('node', [path.join(tree, 'lib/verify-release.cjs'), '--pack', doctored, '--version', pkg.version, '--allow', allow], { cwd: tree, encoding: 'utf8', timeout: 300000 })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.equal(r.status, 1, `a drifted set must fail:\n${out}`)
+  assert.match(out, /served set != pack set of this tree - missing:/, out)
+  assert.doesNotMatch(out, /packed HEAD/, out)
   assert.match(out, /extra: \[[^\]]*"NOTES-EXTRA\.md"/, out)
   fs.rmSync(work, { recursive: true, force: true })
 })
@@ -437,7 +467,7 @@ test('a flag is never a value, and a bin that cannot answer --version says so', 
     name: 'fake-cli', version: '1.0.0', files: ['cli.js'], bin: { 'fake-cli': 'cli.js' },
   }, null, 2))
   fs.writeFileSync(path.join(work, 'cli.js'), '#!/usr/bin/env node\nprocess.exit(2)\n')
-  const packed = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000 })
+  const packed = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000, env: packEnv() })
   assert.equal(packed.status, 0, packed.stderr)
   const tgz = path.join(work, 'fake-cli-1.0.0.tgz')
   assert.ok(fs.existsSync(tgz), packed.stdout)
@@ -516,5 +546,32 @@ test('the docker ladder compares the digest the registry serves to the one the c
     assert.match(unserved.stderr, /the tag is not served/)
   } finally {
     server.close()
+  }
+})
+
+// A rehearsal has to reach the same verdict as the real thing. `npm publish
+// --dry-run` exports npm_config_dry_run=true into every lifecycle child, so a
+// nested `npm pack` under prepublishOnly printed the tarball name and wrote no
+// file - and the test that asserted it existed failed ONLY in the rehearsal.
+// Found by running scripts/ship-from-download.cjs against the v1.9.0 release
+// tree (#313): the lane staged, installed, and then died in the tree's own
+// gate for a reason that had nothing to do with the tree.
+test('a nested npm pack ignores an inherited npm_config_dry_run', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-pack-dryrun-'))
+  try {
+    fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'dryrun-probe', version: '1.0.0', files: ['cli.js'] }))
+    fs.writeFileSync(path.join(work, 'cli.js'), '#!/usr/bin/env node\n')
+    const dry = { npm_config_dry_run: 'true' }
+
+    const rehearse = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000, env: { ...process.env, ...dry } })
+    assert.equal(rehearse.status, 0, rehearse.stderr)
+    assert.equal(fs.existsSync(path.join(work, 'dryrun-probe-1.0.0.tgz')), false,
+      'the raw env is a rehearsal: this is the shape the helper exists to prevent')
+
+    const real = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000, env: packEnv(dry) })
+    assert.equal(real.status, 0, real.stderr)
+    assert.ok(fs.existsSync(path.join(work, 'dryrun-probe-1.0.0.tgz')), 'npmPackEnv makes the nested pack write the tarball')
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
   }
 })

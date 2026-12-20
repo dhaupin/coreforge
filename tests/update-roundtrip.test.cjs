@@ -69,9 +69,10 @@ test('update does not rewrite a root-mounted identity, and sync still agrees', (
     assert.equal(readFileSync(join(dir, 'site.config.js'), 'utf8'), before, 'update rewrote site.config.js')
     const sync = spawnSync(process.execPath, [CLI, 'sync', '--check', dir], { cwd: dir, encoding: 'utf8' })
     assert.equal(sync.status, 0, sync.stdout + sync.stderr)
-    // The stamped docs links carry no prefix on a root mount.
+    // The stamped docs links carry no prefix on a root mount: the projection
+    // writes them through the resolver, so the mount is the config's to carry.
     const why = readFileSync(join(dir, 'docs/why.md'), 'utf8')
-    assert.match(why, /\]\(\/what\/\)/, why)
+    assert.match(why, /\]\(\{\{ '\/what\/' \| relative_url \}\}\)/, why)
     assert.doesNotMatch(why, /\/qasite\//, 'a root-mounted link grew the site name')
   } finally {
     rmSync(join(dir, '..'), { recursive: true, force: true })
@@ -84,8 +85,12 @@ test('update on a deploy-path stamp keeps the prefix in its links', () => {
     assert.equal(res.status, 0, res.stdout + res.stderr)
     const run = update(dir)
     assert.equal(run.status, 0, run.stdout + run.stderr)
+    // The mount lives in the identity, and the link resolves through it - so a
+    // deploy-path stamp keeps its prefix without baking it into the page.
     const why = readFileSync(join(dir, 'docs/why.md'), 'utf8')
-    assert.match(why, /\]\(\/docs\/what\/\)/, why)
+    assert.match(why, /\]\(\{\{ '\/what\/' \| relative_url \}\}\)/, why)
+    const cfg = readFileSync(join(dir, 'site.config.js'), 'utf8')
+    assert.match(cfg, /baseurl: '\/docs'/, 'update kept the deploy path in the identity')
   } finally {
     rmSync(join(dir, '..'), { recursive: true, force: true })
   }

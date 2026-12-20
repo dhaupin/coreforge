@@ -16,6 +16,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync, execFileSync } = require('node:child_process')
+require('./npm-env.cjs')
 
 const REPO = path.join(__dirname, '..')
 const GATE = path.join('lib', 'gates', 'check-release-lane.cjs')

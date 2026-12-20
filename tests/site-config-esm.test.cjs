@@ -12,6 +12,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync, spawnSync } = require('node:child_process')
+require('./npm-env.cjs') // a nested npm must not inherit a rehearsal
 
 const REPO = path.join(__dirname, '..')
 const ANSWERS = ['--name', 'acme', '--url', 'https://acme.example.com', '--repo', 'https://github.com/acme/acme']
