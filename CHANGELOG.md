@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a scoped package publishes public, an org can own the image, and the declared environment renders
+
+Three defects from the publish lane's own issue queue (#346, #347, #348), all of them invisible until a cut.
+
+npm publishes a scoped name **restricted** unless it is told otherwise: it fails outright on a free plan, and on a paid one it ships a package `npm install @scope/pkg` cannot fetch. The adopter lane now derives `--access public` from the name it already resolves, so no package has to remember `publishConfig.access` (#346).
+
+A Docker Hub organization owns the repository while a *user* authenticates to it (`docker login -u dhaupin` then `docker push creadev/<repo>`), and one variable was doing both jobs - the only way to reach an org namespace was to set `DOCKERHUB_USERNAME` to the org, which then failed the login. The namespace is now `DOCKERHUB_ORG` when that repository variable is set and the account otherwise, so a user-owned repository renders exactly as before. The lane gate checks `vars.` against the connectors' declarations the way it already checked `secrets.`, so a typo is refused instead of resolving to an empty string at cut time (#347).
+
+`pypi` and `crates` declared a trusted-publisher environment the lane never rendered unless `release.environments` turned it on, and the token exchange sends the job's environment: a registration that names one (`crates-io`, not the registry id `crates`) refused a job that had none. A declared environment now renders on its own, the tree's `environments` map still overrides the name, and the dry-run leg still rides `dry-run`. A tree that relied on the old `crates` default and registered under it sets `release.environments: { crates: 'crates' }` to keep it (#348).
+
+The connector's `trustedPublisher.human` hint also gained what the lane needs and nobody said: `--allow-publish` (a registration created after 2026-09-03 only stages by default), the package-must-exist and npm >= 11.15.0 / 2FA prerequisites, and the warning that npm does not verify the configuration when it saves - the same words are in DEPLOY.md now, where a human actually reads them (#348).
+
 ### Fixed: a package dir the lane cannot express, a root package that refused the tree, and a gate that graded the wrong tree
 
 Five defects from a hardening pass over the surfaces 1.10.0 ships, each one silent before it was loud.

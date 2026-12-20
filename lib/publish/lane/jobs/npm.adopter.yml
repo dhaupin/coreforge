@@ -78,10 +78,17 @@
           # verify-release reads the same tag back.
           DIST_TAG=latest
           case "$LOCAL" in *-*) DIST_TAG=next ;; esac
+          # npm publishes a scoped name (@scope/pkg) RESTRICTED unless it is
+          # told otherwise: it fails outright on a free plan, and on a paid one
+          # it quietly ships a package `npm install @scope/pkg` cannot fetch.
+          # Derived from the name the lane already reads, so no package has to
+          # remember `publishConfig.access`.
+          ACCESS=''
+          case "$NAME" in @*) ACCESS='--access public' ;; esac
           if [ "$REMOTE" = "$LOCAL" ]; then
             echo "$NAME@$LOCAL already on the registry -- skipping publish"
           else
-            npm publish --provenance --tag "$DIST_TAG"
+            npm publish --provenance $ACCESS --tag "$DIST_TAG"
           fi
           echo "npm: $NAME@$LOCAL -> dist-tag $DIST_TAG"
 
