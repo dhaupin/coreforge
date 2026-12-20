@@ -1601,3 +1601,7 @@ Receipts: `node --test tests/doctor-resolve.test.cjs` 3 pass / 0 fail.
 - **The root rule is untouched.** `top` is the first dated heading with no `@` in it, so a tree with no `release.packages` keeps its verdict byte for byte, and a nested heading can never be mistaken for the root's release.
 
 Receipts: `node --test tests/changelog-packages.test.cjs` 4 pass / 0 fail (missing nested log fails by path, a matching log passes, a root `name@version` heading is refused, a no-packages tree keeps today's verdict); `node lib/gates/check-changelog.cjs` PASS on the dogfood.
+
+### Correction (T280-CORE-9PW3D): the stale ref was local, not remote
+
+The first push of this session's `T280` commit was rejected with "remote contains work you do not have", and the local `origin/staging` then read as an older ancestor of `main` - which looked like a concurrent force-push. It was not: this clone's fetch refspec is `+refs/heads/main:refs/remotes/origin/main` only, so `origin/staging` never moves on `git fetch` and `git log origin/staging` reads a snapshot from clone time. `git ls-remote origin refs/heads/staging` is the only honest read here. (The rebase that followed replayed a dozen unrelated commits for the same reason - a stale base - and was aborted; the commit was cherry-picked onto `origin/main` instead.) Worth remembering: in a shallow clone, distrust every local `origin/*` ref except `main`.
