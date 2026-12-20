@@ -16,6 +16,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync, execFileSync } = require('node:child_process')
+const { npmPackEnv } = require('./pack-env.cjs')
 
 const REPO = path.join(__dirname, '..')
 const GATE = path.join('lib', 'gates', 'check-release-lane.cjs')
@@ -31,7 +32,7 @@ test.after(() => {
 
 function unpackedPackage() {
   const packDir = tmp()
-  execFileSync('npm', ['pack', '--pack-destination', packDir, '--silent'], { cwd: REPO, stdio: 'pipe' })
+  execFileSync('npm', ['pack', '--pack-destination', packDir, '--silent'], { cwd: REPO, stdio: 'pipe', env: npmPackEnv() })
   const tgz = fs.readdirSync(packDir).find((f) => f.endsWith('.tgz'))
   assert.ok(tgz, 'npm pack must mint a tarball')
   const pkg = path.join(tmp(), 'coreforge')

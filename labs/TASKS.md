@@ -1551,3 +1551,14 @@ Backstruct stamped on 1.9.0, moved its docs to the root of its own host, and wen
 - **Tests.** `tests/template.test.cjs` stamps a site at `/moveforge`, rewrites the identity to a root mount, runs `sync`, and requires `DOCS LINKS: PASS`; a second case walks `templates/site/docs/` and refuses any link that starts with the baseurl token. `tests/shared-content.test.cjs` and `tests/update-roundtrip.test.cjs` were asserting the old prefix and now assert the resolver form (the deploy-path leg additionally checks the mount survived in `site.config.js`, which is the property it was really guarding).
 
 Receipts: `npm test` 724 pass / 0 fail (727 run, 3 skipped); `npm run check` all gates PASS including `DOCS LINKS` (36 files) and `PROSE` (65 files); `node lib/template.mjs --check` 75 files current.
+
+## T276-CORE-EK925 2026-12-19 - a rehearsal that could never pass (#313)
+
+The #313 receipt asked for `scripts/ship-from-download.cjs` to be run once against a real release tree, not a fixture. It was - and the run found a defect the fixtures could not.
+
+- **The run.** `curl` the `v1.9.0` tag tarball from GitHub, `ship-from-download.cjs --target <tree> --root <staged> --dry-run`: steps 1-5 clean (package tree accepted, root staged, `npm ci` green), step 6 `npm publish --dry-run` ran the tree's own `prepublishOnly` and died at `tests/release-verify.test.cjs:443`.
+- **The cause.** `npm publish --dry-run` exports `npm_config_dry_run=true` into every lifecycle child. The nested `npm pack` inside the test was therefore a rehearsal: exit 0, the tarball name on stdout, **no file written**, and the `existsSync` assertion failed. The real publish would have passed - the rehearsal is what broke, which is exactly backwards for the run the release lane uses to rehearse. `tests/release-verify.test.cjs` already carried a `packEnv()` helper and the comment explaining this, applied at three of its four pack sites; three other test files packed with the raw env and would fail the same way.
+- **The fix.** `tests/pack-env.cjs` exports `npmPackEnv()` (the process env minus `npm_config_dry_run`), every packing test takes its env from it, and the local helper is gone. A regression test proves both halves: the raw env writes no tarball, the helper writes it.
+- **Why this was invisible.** CI never runs `npm publish --dry-run` on a push - `prepublishOnly` runs on a real publish, where the variable is absent. So the one path that rehearses the release was the one path nobody had executed.
+
+Receipts: `npm_config_dry_run=true node --test tests/release-verify.test.cjs` 18 pass / 0 fail (was 17/1).

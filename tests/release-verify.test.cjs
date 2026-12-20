@@ -47,14 +47,7 @@ function packTree(dest) {
   return tgz
 }
 
-// `npm publish --dry-run` exports npm_config_dry_run=true into the lifecycle
-// env; a nested `npm pack` would then write no tarball. Strip it so a
-// rehearsal verdict equals a real-publish verdict.
-function packEnv() {
-  const env = { ...process.env }
-  delete env.npm_config_dry_run
-  return env
-}
+const { npmPackEnv: packEnv } = require('./pack-env.cjs')
 
 test('the pack ladder verifies real npm pack output (contents + identity + consumer install)', () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-release-verify-'))
@@ -437,7 +430,7 @@ test('a flag is never a value, and a bin that cannot answer --version says so', 
     name: 'fake-cli', version: '1.0.0', files: ['cli.js'], bin: { 'fake-cli': 'cli.js' },
   }, null, 2))
   fs.writeFileSync(path.join(work, 'cli.js'), '#!/usr/bin/env node\nprocess.exit(2)\n')
-  const packed = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000 })
+  const packed = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000, env: packEnv() })
   assert.equal(packed.status, 0, packed.stderr)
   const tgz = path.join(work, 'fake-cli-1.0.0.tgz')
   assert.ok(fs.existsSync(tgz), packed.stdout)
@@ -516,5 +509,32 @@ test('the docker ladder compares the digest the registry serves to the one the c
     assert.match(unserved.stderr, /the tag is not served/)
   } finally {
     server.close()
+  }
+})
+
+// A rehearsal has to reach the same verdict as the real thing. `npm publish
+// --dry-run` exports npm_config_dry_run=true into every lifecycle child, so a
+// nested `npm pack` under prepublishOnly printed the tarball name and wrote no
+// file - and the test that asserted it existed failed ONLY in the rehearsal.
+// Found by running scripts/ship-from-download.cjs against the v1.9.0 release
+// tree (#313): the lane staged, installed, and then died in the tree's own
+// gate for a reason that had nothing to do with the tree.
+test('a nested npm pack ignores an inherited npm_config_dry_run', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-pack-dryrun-'))
+  try {
+    fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'dryrun-probe', version: '1.0.0', files: ['cli.js'] }))
+    fs.writeFileSync(path.join(work, 'cli.js'), '#!/usr/bin/env node\n')
+    const dry = { npm_config_dry_run: 'true' }
+
+    const rehearse = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000, env: { ...process.env, ...dry } })
+    assert.equal(rehearse.status, 0, rehearse.stderr)
+    assert.equal(fs.existsSync(path.join(work, 'dryrun-probe-1.0.0.tgz')), false,
+      'the raw env is a rehearsal: this is the shape the helper exists to prevent')
+
+    const real = spawnSync('npm', ['pack', '--pack-destination', work], { cwd: work, encoding: 'utf8', timeout: 180000, env: packEnv(dry) })
+    assert.equal(real.status, 0, real.stderr)
+    assert.ok(fs.existsSync(path.join(work, 'dryrun-probe-1.0.0.tgz')), 'npmPackEnv makes the nested pack write the tarball')
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true })
   }
 })
