@@ -1591,3 +1591,13 @@ Backstruct declared a docs host that answers 404 on every path and shipped it in
 - **The test serves its own host.** `tests/doctor-resolve.test.cjs` stamps a docs-only site against a local `node:http` server (200 and 404 cases) and spawns the CLI asynchronously - `spawnSync` would block the event loop that accepts the connection and the probe would time out against its own test.
 
 Receipts: `node --test tests/doctor-resolve.test.cjs` 3 pass / 0 fail.
+
+## T280-CORE-9PW3D 2026-12-19 - #326: a nested release carries its own notes (#326)
+
+`check-changelog` graded the root package only, so on a tree with `release.packages` a nested cut shipped with no notes and the gate stayed green - and the workaround, bumping the root version, reddened a tree whose root had not changed.
+
+- **The receipt is the file the lane already reads.** The rendered notes job runs `release-notes --root <pkg dir>`, so a nested package's receipt is `<dir>/CHANGELOG.md` with a top dated heading naming `<dir>/package.json`'s version. The gate reads exactly that; a missing file fails by path (`packages/dashboard/CHANGELOG.md: no changelog for @acme/dashboard@1.4.0 - the notes job reads this file`), a heading that disagrees names both sides.
+- **One form, refused by name.** A `## [<name>@<version>]` heading in the root changelog is a FAIL, because nothing would read it - the same "one receipt, one reader" rule as the stamp receipt.
+- **The root rule is untouched.** `top` is the first dated heading with no `@` in it, so a tree with no `release.packages` keeps its verdict byte for byte, and a nested heading can never be mistaken for the root's release.
+
+Receipts: `node --test tests/changelog-packages.test.cjs` 4 pass / 0 fail (missing nested log fails by path, a matching log passes, a root `name@version` heading is refused, a no-packages tree keeps today's verdict); `node lib/gates/check-changelog.cjs` PASS on the dogfood.
