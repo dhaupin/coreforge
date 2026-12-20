@@ -57,3 +57,16 @@ test('identity: a contract refusal is a shell refusal', async () => {
     assert.notDeepEqual(shellRefusals(site), [], `the shell must refuse ${label}`)
   }
 })
+
+test('identity: the shared fields are refused in the contract\'s own words', async () => {
+  const { identity, contract } = await load()
+  const { validateIdentity } = require('../lib/identity.mjs')
+  const broken = {
+    ...identity,
+    docs: { ...identity.docs, host: identity.docs.host.replace(/^https?:\/\//, '') },
+  }
+  // The shell delegates the base contract, so its first complaint is the
+  // package's sentence verbatim. A hand-rolled check coming back shows up here
+  // as two different sentences for one fact.
+  assert.equal(validateIdentity(broken)[0], contract.validateSite(broken)[0])
+})

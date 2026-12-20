@@ -172,7 +172,7 @@ test('create refuses a scheme-less docsHost (the docs-link trap)', () => {
     }));
     const res = cli(['create', dir]);
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /docs\.host must be an absolute http\(s\) origin/);
+    assert.match(res.stderr, /docs\.host: must carry a scheme/);
     // The refusal lands before the stamp: no half-written tree is left behind.
     assert.ok(!existsSync(join(dir, 'site.config.js')), 'a rejected identity must not stamp a tree');
   } finally {
@@ -244,7 +244,7 @@ test('sync refuses a scheme-less docs.host in the committed config', () => {
     writeFileSync(cfg, text);
     const res = cli(['sync', dir]);
     assert.equal(res.status, 1);
-    assert.match(res.stderr, /docs\.host must be an absolute http\(s\) origin/);
+    assert.match(res.stderr, /docs\.host: must carry a scheme/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

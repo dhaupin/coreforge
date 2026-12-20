@@ -28,7 +28,7 @@ import { join, dirname, relative, resolve } from 'node:path'
 import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { validateIdentity, validateAnswers } from '../lib/identity.mjs'
+import { validateIdentity, validateMount, validateAnswers } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
@@ -565,7 +565,9 @@ async function create(root) {
   // stamps 96 files and dies in the derived-surface pass, leaving a tree whose
   // own doctor fails.
   const identityErrors = [
-    ...validateIdentity({
+    // Answers are not an identity yet (no name, and their own rules), so the
+    // contract's url/docs subset is what applies here.
+    ...validateMount({
       url: site.url,
       docs: { host: site.docsHost, url: site.docsUrl, baseurl: site.docsBaseurl },
     }),

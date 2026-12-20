@@ -72,12 +72,12 @@
     "coreforge": "bin/coreforge.mjs"
   },
   "dependencies": {
-    "js-yaml": "^5.5.0"
+    "js-yaml": "^5.5.0",
+    "site-identity": "1.0.0"
   },
   "devDependencies": {
     "packstruct": "1.1.5",
-    "poststruct": "1.6.0",
-    "site-identity": "1.0.0"
+    "poststruct": "1.6.0"
   },
   "exports": {
     "./presets": "./lib/presets.mjs",
