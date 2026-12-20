@@ -6,6 +6,26 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the CLI refuses a path it cannot read, and `-h` is help
+
+`check /nope` ran the gate battery into an `ENOENT` stack thrown from inside a gate, and `doctor /nope` reported "no site.config.js" as if the tree were merely unstamped. Both are usage errors: `check`, `sync`, `build`, and `doctor` now name the path and exit 2 before any gate runs (`coreforge check: FAIL (no such directory: /nope)`). `create` stays exempt - a directory that does not exist yet is exactly what it is asked to make (#350).
+
+`sync` had the mirror-image shape: a directory where a derived surface belongs (`mkdir docs/what.md`, the state a bad merge leaves) was read to compare before writing, so it threw `EISDIR` out of the writer. A pre-pass now refuses before anything is written and names every offending path, because a half-written tree is worse than a refused run (#350).
+
+`coreforge -h` was an unknown verb: the guard that answers `--help`/`-h` sat on the *rest* of the argv, so a flag in the verb's position never reached it. `-h` and `--help` in either position print the table and exit 0 (#354).
+
+The command the tool prints for a tree with no lane - `coreforge publish declare npm` - was not the syntax the tool accepts (`publish declare --publishes <list> [dir]`), so following the advice failed with a message about a directory. It now prints the real form, in `create`, in DEPLOY.md, and in the CHANGELOG entry that documented it (#352).
+
+### Changed: the stamped battery compiles the packages and rehearses the cut
+
+A tree with packages under `lib/` was green while its code did not typecheck: vitest strips types without checking them, and the only `tsc` in the tree ran in `prepublishOnly` - on the tag, inside `npm publish`, on the runner. The stamped `test.yml` now carries two arms, gated on `lib/*/package.json` so a tree without packages keeps a green battery: `npm run build:lib`, and the release rehearsal the tree already owns (`npm run release:check` - receipts, dist, tarball). appstruct had both by hand; a stamp should not require knowing to (#349).
+
+The lane's own `mode: dry-run` stays a manual pre-cut step, and DEPLOY.md now says why: its resolve leg needs a tag or a declared package, and on `pull_request` `github.ref_name` is `123/merge`, so the resolve refuses before the dry-run branch is reached. DEPLOY.md also records what a dry-run cannot prove - auth, a taken version, and whether the tarball installs - so nobody oversells it (#349).
+
+### Docs: the battery is the receipt, and the PR is where it is earned
+
+`test.yml` runs on every pull request (no branch filter), so a change merged to `staging` should carry a green `battery` check on its own PR; AGENTS.md house rule 12 says a missing run is a missing receipt rather than a pass, which is the lesson of #339 (three PRs merged in one session with only `Cloudflare Pages` on them, and the first CI grade any of them got was the promotion to `main`).
+
 ### Fixed: a scoped package publishes public, an org can own the image, and the declared environment renders
 
 Three defects from the publish lane's own issue queue (#346, #347, #348), all of them invisible until a cut.
@@ -187,7 +207,7 @@ Backstruct was stamped on 1.9.0, then moved its docs to the root of its own host
 
 ### Changed: the release lane is a switch, not a default
 
-- **A stamp with no `--publishes` ships no `publish.yml`.** The CLI's own refusal already said "drop `--publishes` to stamp without a lane", and the template shipped one anyway: an npm lane, to a `"private": true` package, in every three-page site. The declaration and the workflow now agree on "none" - `release: { publishers: [] }`, no lane, `create: no release lane (no publishers declared)` on stdout, and `coreforge publish declare npm` renders the lane later when the tree decides to cut. The other lanes (test, docs-deploy, staging fast-forward) still stamp.
+- **A stamp with no `--publishes` ships no `publish.yml`.** The CLI's own refusal already said "drop `--publishes` to stamp without a lane", and the template shipped one anyway: an npm lane, to a `"private": true` package, in every three-page site. The declaration and the workflow now agree on "none" - `release: { publishers: [] }`, no lane, `create: no release lane (no publishers declared)` on stdout, and `coreforge publish declare --publishes npm` renders the lane later when the tree decides to cut. The other lanes (test, docs-deploy, staging fast-forward) still stamp.
 - **The release line is a token in the template, not the dogfood's value.** `lib/template.mjs` tokenizes `release.publishers` into `__PUBLISHERS__`, so a stamp carries the set it was made with (or `[]`) instead of inheriting `['npm']` from the shell's own config. `siteFromConfig` reads the declaration back, so a re-render round-trips it.
 - **`doctor` says "none" instead of failing to render.** A tree that declares no publishers printed `LANE: could not render this tree's lane (no publishers ...)` - a render error for a deliberate state. It now prints `LANE: none (no publishers declared)` and the new `declaresPublishers(root)` reads the raw declaration, since `declaredRelease` refuses an empty set by design.
 
