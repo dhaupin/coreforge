@@ -6,6 +6,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.3] - 2026-12-21
+
+### Fixed: the lane that cuts a package in a packages tree
+
+Six failures in cuts of `@creadev.org/api@0.3.3`, each of which reddened a
+tarball that was correct:
+
+- A workspace member's `npm install` installs that member alone, so its siblings
+  were absent and the build resolved nothing. The install runs at the tree root,
+  and a member tree is detected from `workspaces`.
+- `--allow auto` read a `files` glob as a literal prefix (`docs/**/*.md`), which
+  matches no tarball path; it now reads the glob's static head (`docs/`).
+- A version the registry already holds is an answer, not a failure: a re-run of
+  a lane whose publish landed now reports it and moves on.
+- The verify job packed a fresh checkout where nothing had built, so a package
+  whose `dist/` is built packed an empty one and the served tarball's own
+  `dist/` came back as extra. The leg now runs the pre-pack hook the publish ran
+  (`prepublishOnly`), in the package, after the install at the root.
+- A scoped tag (`@scope/name@1.2.3`) never fired the lane: the trigger's `*`
+  stops at `/`. A packages tree now triggers on `**@*` as well as `v*`.
+- The release leg compared GitHub's source tarball to `git archive` of the
+  release commit while standing in `lib/<name>`: one listing was package-rooted
+  and the other repository-rooted. It runs from the root now, and the tarball is
+  narrowed to `git rev-parse --show-prefix` for anyone who runs it elsewhere.
+- The asset check asked the registry about the checkout's own `package.json` -
+  the monorepo's `appstruct@1.0.0` - instead of the package being cut. `--name`
+  states the package, and the lane passes it with `--version`.
+
 ## [1.10.2] - 2026-12-21
 
 ### Fixed: a packages tree renders a lane GitHub accepts
