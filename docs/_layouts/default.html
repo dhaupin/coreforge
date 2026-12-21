@@ -17,7 +17,7 @@
 # freestruct's own adapted default.html @ 4e1facc, same-day fix.)
 ---
 <!DOCTYPE html>
-<html lang="en" data-theme="{{ site.default_mode | default: 'light' }}" data-scheme="{{ site.default_scheme | default: 'petrol' }}" data-schemes="{{ site.schemes | join: ' ' }}">
+<html lang="en"{% if page.section %} data-section="{{ page.section }}"{% endif %} data-theme="{{ site.default_mode | default: 'light' }}" data-scheme="{{ site.default_scheme | default: 'petrol' }}" data-schemes="{{ site.schemes | join: ' ' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -1765,3 +1765,11 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - `npm run template` moved the two shell files into `templates/site/`, which is what `template:check` wanted.
 - Receipts: `npm run check` 0 (31 gates), `npm run lint:docs` clean, 768 tests / 765 pass / 0 fail.
 
+### T299-CORE-M8X2F 2026-12-21 - a section hook, and the launcher's other half (#371, #370)
+
+- **#371 shipped as a derived attribute.** `packageProjection` writes `section: <mount>` (the declared `mount`, else the dir name) and the layout renders `data-section` on `<html>`. Nothing is authored: a package declares `dir` and `mount` in `site.config.js`, and the section follows. `docs/theme.md` gains the section that tells a site how to use it, with a token-only example - the hook is only worth having if the next reader can find it.
+- **The test pins the pair**, because a frontmatter key nothing reads is drift waiting to happen: the projection carries `section: alpha` (and `beta-docs` for the declared mount), and the stamped layout carries `data-section="{{ page.section }}"`. The existing exact-frontmatter assertion moved with the new line.
+- **#370 was already fixed** in `c9450c2` (T285): `pruneOrphans` deletes a banner-marked page sync would not write today, `--check` reports it, and `tests/docs-packages.test.cjs` covers a deleted page, a renamed mount and the live projection surviving both. Closed as stale, with the receipt.
+- **#32 closed**: the graduation premise landed. `site-identity` 1.0.1 is published and consumed by coreforge, prestruct and freestruct.
+- Receipts: 769 tests, `npm run check` 0, `npm run lint:docs` clean, `npm run template` re-stamped 75 files.
+

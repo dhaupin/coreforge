@@ -49,7 +49,7 @@ test('the configured theme defaults reach both surfaces', async () => {
   for (const s of docs) {
     assert.match(s, /site\.default_scheme/)
     assert.match(s, /site\.default_mode/)
-    assert.match(s, /<html lang="en" data-theme="\{\{ site\.default_mode \| default: 'light' \}\}" data-scheme="\{\{ site\.default_scheme \| default: 'petrol' \}\}" data-schemes="\{\{ site\.schemes \| join: ' ' \}\}">/)
+    assert.match(s, /<html lang="en"\{% if page\.section %\} data-section="\{\{ page\.section \}\}"\{% endif %\} data-theme="\{\{ site\.default_mode \| default: 'light' \}\}" data-scheme="\{\{ site\.default_scheme \| default: 'petrol' \}\}" data-schemes="\{\{ site\.schemes \| join: ' ' \}\}">/)
     assert.match(s, /\{% for scheme in site\.schemes %\}<option value="\{\{ scheme \}\}">/)
     assert.doesNotMatch(s, /<option value="golden">/, 'the docs scheme list is generated, not hardcoded')
   }

@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: a projected package section has a hook to style itself (#371)
+
+A projected section is part of the one docs site and rides the site's single pack, which is what keeps the brand census possible - but it had no way to differ at all: no class, no attribute, nothing a section-scoped rule could key on. `sync` now writes the mount onto every page it projects as `section:`, and the layout turns that into `<html data-section="<mount>">`, so `docs/assets/site.css` can scope a rule to one package with the pack's tokens like any other rule. The attribute is derived from `site.config.js` (the package's `dir` or its declared `mount`), never authored; a page the site writes itself has no `section` and the attribute is simply absent.
+
+### Fixed: the suite launcher closes on Escape and on an outside click (#374)
+
+The docs launcher is a native `<details>`, which gives away opening (Enter/Space on the summary) and neither closing affordance - the pane stayed open on Escape or a click elsewhere, while the landing's Popover, the same component's other surface, closed on an outside click. `docs/_layouts/default.html` now carries both listeners beside the search-modal handler, transcribed from the adopter trees where the port already shipped them. The include's comment records the CSS decision the issue raised: the shell's `apps-menu.css` is token-only on purpose, and an adopter whose docs theme carries colour tokens only keeps literal rhythm values in its own site-owned copy.
+
 ### Fixed: the identity's origin grammar is the package's again (#376)
 
 `lib/identity.mjs` carried its own `isOrigin` regex because `site-identity` 1.0.0 only refused a *scheme-less* host - so a `docs.host` of `https://u:p@docs.example` passed every check and landed verbatim in `docs/_config.yml`'s `url:`, publishing credentials in every canonical link, `og:url` and sitemap entry. `site-identity` 1.0.1 refuses credentials, a query, a fragment and a path in `url` and `docs.host` itself, one sentence per shape, so the shell's copy is gone: the pin moves `1.0.0` -> `1.0.1`, `mountArithmetic` keeps only a `looksHttp` guard (a malformed value must not be re-reported by a rule about arithmetic), and `tests/identity-contract.test.cjs` now asserts the shell's first error IS the package's, byte for byte, for all four shapes - a second implementation cannot grow back unnoticed.
