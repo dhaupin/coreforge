@@ -1866,3 +1866,13 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - **The index was hand-kept and unchecked.** Four rows still read `this cut`/a bare date after #390's two-form rule, the tail ran `1.0.0, 1.0.2, 1.0.1`, and 1.8.3 had no row. All three are now gate legs in `check-discussion`: post -> row, row -> post, version column vs the linked file, the two live forms, and newest-first order. The row legs run whenever posts exist, so a tree between releases is still graded.
 - **`nav_order:` left the 27 posts** - #396 took it off the pages and left it where the gate used to require it.
 - **Receipts:** `node --test tests/release-docs.test.cjs` 21/21 (6 new refusal legs); `npm run lint:docs` clean; `check-discussion` PASS with 28 posts listed; `check-changelog` PASS.
+
+### T312-CORE-MTZFF 2026-12-21 - the reference pages name the verbs the tool ships
+
+- **`--help` never listed `publish declare`** - reachable since 1.0.0, documented in DEPLOY.md, absent from the table that jumps `doctor` -> `verify-release`. Found by reading the dispatch (line 1127-1136) against the Help string.
+- **`docs/shell-cli.md` had no `publish` row** and claimed "six site verbs" for seven. The page's `description:` also named five of its seven verbs.
+- **`--help`'s doctor entry was two sentences spliced** ("probes docs.url over the network" + "derived freshness, then check").
+- **`MANIFEST.md` counted `bin/backstruct.mjs` as "six gates, six verbs"**; the vendored header says seven gates and the dispatch handles eight verbs (`check plan trace retire page drift fixtures release`), with 15 `add()` gate ids across `back-*`, `drift-*`, `release-*`. The row names the verbs and families instead of a count.
+- **The 1.10.0 post overstated `update`'s reach over `version:`.** `update` replaces a shell page the site never edited (which is where the field comes from) and leaves a site-written page alone; the post and the gate's finding say so now.
+- **Receipts:** two new tests in `tests/cli.test.cjs` read the dispatcher and refuse help/`docs/shell-cli.md` that omit a verb (23/23 in that file); `npm test` 803 / 0 fail; `npm run check` 0; `npm run lint:docs` clean; `npm run template` rewrote the template's `shell-cli.md`.
+- **Not gated, on purpose:** the CLI page's parity is a test (the shell's own file), not a `check-*` gate - an adopter may rewrite that page, and a gate would red them for their own edit.

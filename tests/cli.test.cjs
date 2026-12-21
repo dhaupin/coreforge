@@ -37,6 +37,29 @@ test('every verb answers --help with help instead of work (issue #316)', () => {
   }
 });
 
+test('the help table names every verb the dispatcher handles', () => {
+  // `publish declare` shipped in 1.4 and the help table never learned it: the
+  // verb was reachable, documented in DEPLOY.md, and absent from the one place
+  // a reader looks for the verb list. Read the dispatch, not a hand-kept list.
+  const src = readFileSync(CLI, 'utf8');
+  const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');
+  assert.ok(dispatched.includes('publish'), 'the dispatcher still handles publish');
+  const res = cli(['--help']);
+  assert.equal(res.status, 0, res.stderr);
+  for (const verb of dispatched) {
+    assert.match(res.stdout, new RegExp(`coreforge ${verb}\\b`), `--help does not name \`coreforge ${verb}\``);
+  }
+});
+
+test('the CLI reference has a row for every verb the dispatcher handles', () => {
+  const src = readFileSync(CLI, 'utf8');
+  const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');
+  const page = readFileSync(join(REPO_ROOT, 'docs', 'shell-cli.md'), 'utf8');
+  for (const verb of dispatched) {
+    assert.match(page, new RegExp(`\\| \`coreforge ${verb}\\b`), `docs/shell-cli.md has no row for \`coreforge ${verb}\``);
+  }
+});
+
 test('create refuses a missing answer set (no name/url/repo)', () => {
   const dir = tmp();
   try {

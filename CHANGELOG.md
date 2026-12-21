@@ -9,6 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the reference pages name the verbs and the receipt the tool actually ships (T312-CORE-MTZFF)
+
+A pass over the two places a reader looks for the verb list, checked against the dispatcher instead of against each other.
+
+- **`--help` never listed `publish declare`.** The verb has been reachable since 1.0.0, is documented in DEPLOY.md and is the one that renders the lane a tag publishes from - and the help table jumped from `doctor` to `verify-release`. It is in the table now, and a test reads the dispatch (`cmd === '<verb>'`) and refuses help that does not name every verb it finds, so the next verb cannot ship unlisted.
+- **The CLI reference had no `publish` row either**, and its count sentence said "six site verbs" for a command with seven. `docs/shell-cli.md` gains the row and the count, its `description:` names the verbs it documents, and its `doctor` row names the lane and the receipt that the corrected help line names.
+- **`--help`'s `doctor` line was two sentences spliced** ("...probes docs.url over the network" + "derived freshness, then check") - the residue of an edit nobody read back.
+- **`MANIFEST.md` counted `bin/backstruct.mjs` as "six gates, six verbs"** while the vendored file's own header says seven gates and its dispatch handles eight verbs. The row lists the eight and the gate families now instead of a count that was wrong in two directions.
+- **The 1.10.0 post overstated what `update` does to `version:`.** It rewrites the field on a shell page the site never edited - that is where the field comes from - and leaves a page the site wrote to the site. The post and `check-docs-frontmatter`'s finding say that now; the actionable half (the field is optional, and dropping it is a fix) was already true.
+
 ### Fixed: the release trail matches the registry, and a gate reads the index (T311-CORE-TWA73)
 
 Three gaps in the trail a reader uses to check what shipped, all found by reading it against the registry instead of against itself.
