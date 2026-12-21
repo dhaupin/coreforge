@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the post-publish ladder outlasts npm's processing, not just its CDN
+
+`v1.10.0` published, created its GitHub release, and then failed `verify` after
+60 polls over 354s - the registry indexed the version about eleven minutes
+after `npm publish` reported success. The packument budget now defaults to 150
+polls (15 minutes) and the tarball's to 80 (8 minutes, matching the CDN window
+the code already documented). Both stay overridable, and the failure message
+still names the knobs.
 
 ## [1.10.0] - 2026-12-21
 
