@@ -43,7 +43,7 @@ The receipt is your product, rendered in the shell's voice and palette, with no 
 npx __COREFORGE_CLI__ check && npx __COREFORGE_CLI__ doctor
 ```
 
-`check` runs the gates over the tree; it is the verb CI calls. `doctor` adds the truth battery in front of it: the config parses, no placeholder residue survives, the derived surfaces are current, and then the gates. Both answer in JSON, and both name a file and a line when they refuse.
+`check` runs the gates over the tree; it is the verb CI calls. `doctor` adds the truth battery in front of it: the config parses, no placeholder residue survives, the derived surfaces are current, and then the gates. Each gate prints one line - PASS, FAIL, or SKIP with the reason - and a refusal names a file and a line.
 
 The receipt is `doctor: 0 fail(s) - PASS`. Nothing in the gate set is advisory: doctor exits zero only when nothing failed.
 

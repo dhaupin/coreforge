@@ -9,6 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the argument pages stop claiming a JSON output that does not exist (T314-CORE-Q77QS)
+
+The two pages that argue for the shell - `why` and `how` - both told the reader the verbs answer in JSON. None of them does: `check`, `doctor`, `sync` and `update` print human lines, `--json` is ignored where it is not implemented, and the only JSON surfaces are `packstruct`'s lint and `verify-release`'s registry reads. A reader wiring CI to the promise would have found out at the first parse.
+
+- **`why.md`** now says what the verbs actually give a CI job: an exit code, and one line per file or gate touched.
+- **`how.md`** says what a gate prints - PASS, FAIL, or SKIP with the reason - and that a refusal names a file and a line.
+- **`what.md`'s generated-set table** listed nine of the twelve surfaces `sync` writes. `docs/assets/site.css`, `docs/assets/apps-menu.css` and `docs/_data/nav_packages.yml` (written only when `docs.packages` is declared, now linked to the new page) are in it, with the publish lane called out as the same kind of surface with a different owner (`publish declare` renders it).
+- **A shared page cannot link to a docs-only page.** The first draft of that link was a `{{ '/packages/' | relative_url }}` filter, which the landing's dependency-free renderer prints literally - `SHIPPED` refused a leaked mustache in `what/index.html`, and a root-relative `/packages/` was then refused as an internal link with no target on the landing, which has no such route. The page now names the reference instead of linking it, and AGENTS.md rule 11 carries the rule.
+- **`what.md`'s gate table** read as the whole gate set. It is the ones a new site meets first; `coreforge check` runs the set and `MANIFEST.md` carries the table, and the page says so.
+
 ### Docs: the monorepo axis gets a reference page, and the map gets current (T313-CORE-237ZK)
 
 `docs.packages` is the headline site feature of this release and it shipped with no reference page: the argument lived in the release post and the rules lived in `lib/identity.mjs`. A reader who wanted the config shape had to read the source.
