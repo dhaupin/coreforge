@@ -37,6 +37,64 @@ test('every verb answers --help with help instead of work (issue #316)', () => {
   }
 });
 
+test('an unknown flag is refused by name, for every verb (issue #404)', () => {
+  // `create` refused one; every other verb took the typo and exited 0, which
+  // reads as "the flag was understood" - the one input where the exit code lies
+  // for an agent driving the tool. One guard, before the dispatch, reading one
+  // table; the verb list is the dispatcher's, so a new verb cannot skip it.
+  const src = readFileSync(CLI, 'utf8');
+  const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');
+  const dir = tmp();
+  try {
+    for (const verb of dispatched) {
+      const args = verb === 'publish' ? ['publish', 'declare', '--nope'] : [verb, '--nope'];
+      const res = cli(args, { cwd: dir });
+      assert.equal(res.status, 2, `${args.join(' ')}: ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, new RegExp(`coreforge ${verb}: FAIL \\(unknown flag: --nope\\)`), verb);
+      assert.match(res.stderr, /the flags are: --/, `${verb} did not name the flags it takes`);
+      assert.doesNotMatch(res.stderr, /node:internal/, `${verb} leaked a stack trace`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('a known flag still reaches its verb (the guard is a gate, not a wall)', () => {
+  // Run in an empty tree: the verb then fails for its own reason (no tree, no
+  // args). The point is which sentence answers - a refusal from the guard means
+  // a legitimate flag was refused.
+  const known = {
+    check: ['--all'],
+    doctor: ['--resolve'],
+    sync: ['--check'],
+    build: ['--root', '.'],
+    update: ['--check'],
+    create: ['--name'],
+    publish: ['declare', '--check'],
+    'verify-release': ['--npm'],
+    'release-notes': ['--root'],
+    'lint-packs': ['--deep'],
+    prose: ['--check'],
+  };
+  const src = readFileSync(CLI, 'utf8');
+  const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');
+  for (const verb of dispatched) {
+    assert.ok(known[verb], `no known-flag leg for \`coreforge ${verb}\` - add one beside the verb`);
+  }
+  const dir = tmp();
+  try {
+    for (const [verb, flags] of Object.entries(known)) {
+      const res = cli([verb, ...flags], { cwd: dir, timeout: 120000 });
+      assert.doesNotMatch(res.stderr, /unknown flag/, `${verb} ${flags.join(' ')} was refused: ${res.stderr}`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('`--` ends the flags, so a forwarded argument is not read as one', () => {
+  // `npm run x -- --check` forwards `--check`, and a caller may forward a path
+  // that starts with a dash. Everything after `--` is positional.
+  const res = cli(['prose', '--', '--nope']);
+  assert.doesNotMatch(res.stderr, /unknown flag/, res.stderr);
+});
+
 test('the help table names every verb the dispatcher handles', () => {
   // `publish declare` shipped in 1.4 and the help table never learned it: the
   // verb was reachable, documented in DEPLOY.md, and absent from the one place
