@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the CLI page's exit code and doctor's list of failures (T319-CORE-KW4AP)
+
+Two checkable claims in `docs/shell-cli.md` did not survive being run.
+
+- `publish declare --check` was documented as exiting 2 when the lane differs. It exits **1** (`process.exit(1)` on the first differing line, which it names); 2 is the other refusal - a declaration the renderer cannot read (an unknown registry, no publishers). A script branching on the documented code branched wrong.
+- `doctor`'s "It fails on any of these" listed four things; the help text and the code carry six. The publish lane (`LANE:`) and the stamp receipt (`check-stamp-receipt`) were missing from the list, so a red doctor had two causes the page never mentioned.
+- The table above it was headed "The release verbs (called by the stamped `publish.yml`)" while carrying `prose`, whose own row says "Not called by a lane". It is "The release verbs, and the prose tool" now.
+
 ### Docs: `release-lanes` says the lane is one file before it describes two (T318-CORE-6THSC)
 
 The page opens "Two workflow names, two jobs, no overlap. `publish.yml` is the only file that publishes ... `release.yml` runs after it" - and then, forty lines down, admits the shell's lane is the combined shape. A stamped tree has one `publish.yml` with `publish`, `release` and `verify` chained by `needs:`, and `check-release-lane`'s own comment says it assumes that shape. An adopter reading the top went looking for a `release.yml` no stamp writes.

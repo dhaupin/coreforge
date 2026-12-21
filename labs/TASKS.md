@@ -1927,3 +1927,12 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - Closing paragraph: "The connector work splits it in two; when that lands..." conflated the connector work (landed: `lib/publish/`, `render.cjs`, `publish declare`) with the file split (not landed). Reworded.
 - Verified and left alone: `--pypi --name x` prints `--pypi expects a value, got --name` (ran it), and `release.binProbe: false` renders `--no-bin-probe` (`lib/verify-release.cjs:378`).
 - **Receipts:** `npm run template` PASS; `npm run check` 0 (43 gates); `npm run lint:docs` 8/8; `task keys ok (62 rows, max T318)`.
+
+### T319-CORE-KW4AP 2026-12-21 - shell-cli's exit code and doctor's failure list
+
+- `publish declare --check` exits **1** on a differing lane (`bin/coreforge.mjs:175`, `process.exit(1)`), not 2 - 2 is `laneFor` throwing (unknown registry) or "declares no publishers" (`:157`, `:161`). The page said "exits 2 when they differ"; fixed with both codes named.
+- `doctor`'s failure list on the page had four entries; the help text (`bin/coreforge.mjs:64-65`) and the code carry six - the publish lane (`LANE:` at `:1090`) and the stamp receipt (`check-stamp-receipt`, registered at `:457`) were missing. Added, with the receipt's nuance (absence is a notice, a wrong version is a failure).
+- Table heading: "The release verbs (called by the stamped `publish.yml`)" carried `prose`, whose row says "Not called by a lane". Retitled.
+- Left alone on purpose: "`check` ... is the same gate set coreforge runs on itself" - that is #403's subject, and #403 says the sentence should be re-read once the verb and the battery cover the same set.
+- Verified and left alone: `create --docs-baseurl` really refuses with the near-miss hint the page shows (`--docs-baseurl -> did you mean --docsBaseurl?`), `--max-warnings` is real (`lib/gates/check-shipped.cjs:115`), and `update --check` exits 1 on drift.
+- **Receipts:** `npm run template` PASS; `npm run check` 0 (43 gates); `npm run lint:docs` 8/8; `npm test` 803 / 803; `task keys ok (63 rows, max T319)`.
