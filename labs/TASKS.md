@@ -1728,3 +1728,9 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **Recursive by construction:** `docsNavItems` walks whatever shape the menu takes (groups, items, nested children), so a deeper menu does not silently escape the gate.
 - **Receipt:** `tests/check-nav.test.cjs` plants a dead entry (names label and target) and a `items: [` file (names the parse failure) on a real stamp; the fresh stamp still passes, now counting 14 links instead of 7.
 
+### T294-CORE-CH1TC 2026-12-20 - the changelog gate's contract is written down (#334)
+
+- **The docblock was the bug.** `check-changelog.cjs` still listed "`Unreleased` is EMPTY when the packaged version is dated" and "every entry under a `### Fixed` heading links an issue" as its rules; #331 had removed both and left in-code comments where each used to be. A comment at the top of a gate is the law for whoever reads it next, so the file was claiming two refusals it no longer made.
+- **Decision: they stay retired, not scoped.** Unreleased-empty is redundant with the top-release finding (a version whose notes sit in Unreleased has no dated heading). Fixed-names-issue would have to red *shipped* notes to be satisfiable (creadev-security, creadev-qos), and a gate may not ask a tree to rewrite what it already shipped. The issue offered "scope them or say so in a Changed entry"; this is the second, with the reasoning in both places a reader looks.
+- **Both behaviours are already pinned** by `tests/release-docs.test.cjs` ("an Unreleased block with entries passes...", "a bare Fixed section is accepted"), so the retired rules cannot return by editing the gate alone - the docblock now points there.
+

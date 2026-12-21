@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: two `check-changelog` rules were retired, and the gate says so
+
+Two rules this gate enforced until 1.9.x stopped being enforced when #331 extended it to `release.packages` entries - `Unreleased` had to be empty once the packaged version was dated, and every `### Fixed` entry had to link an issue - and the removal was folded into a `### Fixed:` entry, where nobody scanning the changelog for a contract change would find it. This is that entry (#334).
+
+Neither is coming back. Unreleased-empty was redundant: a version whose notes sit in Unreleased has no dated heading, and the top-release finding already fires. Fixed-names-issue forced the family's own sites to rewrite **released** notes - `creadev-security` and `creadev-qos` ship textbook Keep a Changelog with a bare `### Fixed` - and asking a tree to rewrite what it already shipped is the one thing a gate must not do. Traceability belongs in review, where a human can see the diff.
+
+The gate's own docblock listed both rules as if they were live, so the next person reading `check-changelog` would have believed the law was what the comment said. It now states the four rules that do hold, names the two that were retired, and points at `tests/release-docs.test.cjs`, where both behaviours are pinned - so neither can come back by editing the gate alone.
+
 ### Fixed: the NAV gate reads the docs menu too
 
 The docs menu renders on every docs page from `site.data.nav`, and nothing read `docs/_data/nav.yml`: an entry pointing at a page that no longer existed passed `check`, `sync --check`, and `doctor`, and so did a file that does not parse at all - the docs build then failed in Jekyll on a `Psych::SyntaxError` while the truth battery said PASS (#351). The landing vocabulary was gated precisely because "a nav entry with no route is a 404 repeated site-wide"; the docs menu is the same link in the other menu, and it was the uncovered one.
