@@ -16,14 +16,14 @@ Prose on these pages flows - paragraphs keep their natural length, and nothing i
 - **One file per release, named after it.** `announcing-vX.Y.Z.md`, matching the npm version on the day the post is drafted. Never reuse a filename; if a release gets a retry, fold the delta into the same post instead.
 - **Frontmatter contract.** Same four required fields every docs page gates on (`permalink`, `layout`, `title`, `description`) plus `version`. The permalink is `discussions/announcing-vX.Y.Z/` - the trailing slash matters: a dotted, slashless slug makes Jekyll emit an extensionless file that freestruct's scanner never sees, dropping the post from the sitemap.
 - **Voice and facts.** The same rules every page here gates on (the style/voice checker plus the fiction-signature scanner): no marketing language, and every number and claim verified against the shipped artifact before it lands. If you cannot run it, do not write it.
-- **Timing.** Draft the post against the released version, not the dev tree: cite what shipped in the npm tarball, and keep unreleased changelog rows out of it. A post describing a version that is not on npm yet is fiction by promotion. A post staged before its publish lands as a draft publicly marked "2026-12-03 on npm" in this index, and the draft marker comes off in the same commit that first serves the version - never earlier.
+- **Timing.** Draft the post against the released version, not the dev tree: cite what shipped in the npm tarball, and keep unreleased changelog rows out of it. A post describing a version that is not on npm yet is fiction by promotion. The index's `live` column is where that claim lives, so it carries one of two forms and nothing else: `staged - not on npm yet` while the version is prepared, then `<date> on npm` in the same commit that first serves it - never earlier. A staged row that keeps a date is a release the registry never made.
 - **Gates.** `npm run lint:docs` runs on these files like everything else - frontmatter, heading levels, the dash and cliche scans, fiction signatures, and the Jekyll filter trap.
 
 ## The index
 
 | post | version | live |
 | --- | --- | --- |
-| [Announcing coreforge v1.10.0](/coreforge/discussions/announcing-v1.10.0/) | 1.10.0 | 2026-12-19, this cut |
+| [Announcing coreforge v1.10.0](/coreforge/discussions/announcing-v1.10.0/) | 1.10.0 | staged - not on npm yet |
 | [Announcing coreforge v1.9.0](/coreforge/discussions/announcing-v1.9.0/) | 1.9.0 | 2026-12-19 |
 | [Announcing coreforge v1.8.2](/coreforge/discussions/announcing-v1.8.2/) | 1.8.2 | 2026-12-05, this cut |
 | [Announcing coreforge v1.8.1](/coreforge/discussions/announcing-v1.8.1/) | 1.8.1 | 2026-12-05, this cut |
