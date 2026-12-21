@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a packages tree renders a lane GitHub accepts
+
+`release.packages` put the package directory in the publish job's
+`defaults.run`, read from `steps.resolve`. A job default may not read a step's
+output, so GitHub refused the whole file ("Unrecognized named-value: 'steps'")
+and the lane never ran - not on a tag, not by dispatch. The directory now rides
+each step that runs a command, which is where the context exists; the step that
+reads every `package.json` stays at the root.
+
 ## [1.10.1] - 2026-12-21
 
 ### Fixed: the post-publish ladder outlasts npm's processing, not just its CDN
