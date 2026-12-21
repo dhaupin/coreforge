@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the web lockfile is a version surface too (T302-CORE-C3Z9P)
+
+The 1.10.0 bump moved `package.json` and `web/package.json` and left `web/package-lock.json` claiming `1.9.0` in both of its own `version` fields. Nothing noticed: the version-truth census held the two manifests equal, and the lock's fields are outside npm's install graph, so only an `npm install --prefix web` ever rewrites them. The census now carries a third leg - `version` and `packages[""].version` must equal the root - and the lock is corrected with it, so the release fold no longer has to remember a surface no gate reads.
+
 ### Fixed: a package's docs link to each other the way their author writes them (T301-CORE-AQVB1)
 
 `docs.packages` projects a package's pages under its mount, and the projection only rewrote links that were already root-absolute. An author writing where the page lives - `[the guide](guide.md)`, the natural thing in a package's own `docs/` - got a link that resolved against the SERVED URL and 404'd, with a gate finding that pointed at the generated copy the banner forbids editing. `siblingLinks` resolves a filename against the page's own directory and, when it names a page of the same package, rewrites it to that page's permalink, so `guide.md`, `./deep/page.md#top` and `../guide.md` all serve.
