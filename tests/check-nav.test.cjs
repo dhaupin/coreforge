@@ -67,3 +67,31 @@ test('a footer link with no route fails too (footerExtras render on every page)'
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a docs nav entry with no page fails, naming the label and the target (#351)', () => {
+  // The docs menu renders on every docs page from site.data.nav, and nothing
+  // read docs/_data/nav.yml: a dead entry passed check, sync:check, and doctor,
+  // and an unparseable one passed them too while Jekyll refused the build.
+  const dir = stamp();
+  try {
+    const file = join(dir, 'docs', '_data', 'nav.yml');
+    writeFileSync(file, readFileSync(file, 'utf8') + '\n- title: Ghost\n  items:\n  - title: Dropped\n    url: /no-such-page/\n');
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /docs nav: "Dropped" -> \/no-such-page\/ has no page in docs\//);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a docs nav.yml that does not parse fails instead of passing the battery (#351)', () => {
+  const dir = stamp();
+  try {
+    writeFileSync(join(dir, 'docs', '_data', 'nav.yml'), 'items: [\n');
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /docs\/_data\/nav\.yml does not parse/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

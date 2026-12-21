@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the NAV gate reads the docs menu too
+
+The docs menu renders on every docs page from `site.data.nav`, and nothing read `docs/_data/nav.yml`: an entry pointing at a page that no longer existed passed `check`, `sync --check`, and `doctor`, and so did a file that does not parse at all - the docs build then failed in Jekyll on a `Psych::SyntaxError` while the truth battery said PASS (#351). The landing vocabulary was gated precisely because "a nav entry with no route is a 404 repeated site-wide"; the docs menu is the same link in the other menu, and it was the uncovered one.
+
+The NAV gate now loads the file with the YAML loader the docs rig already depends on and resolves every baseurl-relative `url` against the permalinks in `docs/`. Both findings name the file, the label, and the target: `docs nav: "Dropped" -> /no-such-page/ has no page in docs/ (docs/_data/nav.yml)`, and a file that does not parse says so instead of passing.
+
 ### Added: `check-docs-style` refuses a table a paragraph split in two
 
 The gate checked row *shape* - a line starting with `|` must end with `|`, a heading may not carry a pipe - and never that a table was a table. A sentence dropped into the middle of a pipe table passed every gate and rendered as two tables, with the first data row as the second one's header: backstruct shipped that in `docs/cli.md` and `docs/gates.md`, and `check-docs-style` was green on both files the whole time (#363).
