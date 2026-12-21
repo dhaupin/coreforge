@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: `check-docs-style` refuses a table a paragraph split in two
+
+The gate checked row *shape* - a line starting with `|` must end with `|`, a heading may not carry a pipe - and never that a table was a table. A sentence dropped into the middle of a pipe table passed every gate and rendered as two tables, with the first data row as the second one's header: backstruct shipped that in `docs/cli.md` and `docs/gates.md`, and `check-docs-style` was green on both files the whole time (#363).
+
+A contiguous run of `|` rows is now one table: a run of two or more must carry a separator row at index 1, and a run without one is refused at the row that became a header (`docs/cli.md:10 table has no header row (a paragraph split it?)`). Fenced content is literal data and a lone `|` line is not a table, so neither fires. An adopter's next `update` may surface tables that were already broken - that is the refusal doing its job, and the message names the line.
+
 ### Fixed: `verify-release` names the right cause
 
 A relative `--pack` path failed the consumer install: the path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (#356).

@@ -1714,3 +1714,10 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **The shape:** `--allow auto` in `publish.adopter.yml.tmpl`, matching the shell. A tree without `files` gets the ladder's named refusal ("declare what ships, or pass --allow p1/,p2/"), which is the right red - npm publishes from `files`, so a tree that has not declared it has not decided what ships.
 - **Regenerated, not hand-edited:** `node lib/publish/render.cjs` rewrote `templates/adopter/.github/workflows/publish.yml`; the byte-for-byte test in `tests/publish-render.test.cjs` proves the stamp and the renderer agree.
 
+### T292-CORE-70F7Y 2026-12-20 - a table with no header row is refused (#363)
+
+- **The hole was structural, not cosmetic.** `check-docs-style` validated each `|` line in isolation, so it could prove every row ended with `|` while the block they formed was two tables. kramdown ends a table at a paragraph; the next `|` line starts a new table and its first row becomes the header, so a reader sees the flags table headed `--state`.
+- **The rule:** collect contiguous `|` runs, and a run of two or more must match `/^\|[\s:|-]+\|$/` at index 1. Refusal names `file:line` of the row that became a header, so the fix is obvious.
+- **Not a false-positive machine:** a fenced block is flushed and skipped (literal data), and a lone `|` line is not a run. Ran over the shell's own 36 docs pages - PASS, no new findings.
+- **Receipt:** `tests/docs-style-table.test.cjs` - the split table (the backstruct shape), the healthy table plus a fenced table plus a lone `|` line, and a two-row block with no separator.
+
