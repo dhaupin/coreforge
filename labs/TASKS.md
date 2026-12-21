@@ -1950,3 +1950,10 @@ Read `docs/discussions/announcing-v1.10.0.md` against the code before the cut, s
 - Not re-verified (code-level, the other lane): the `exports` map's `"."` probe, `--pack` path resolution, `--allow auto`, `--access public`, the environment rendering, the identity-origin grammar in `site-identity@1.0.1`.
 
 This is an audit note, not a release entry: no versioned surface moved.
+
+### T321-CORE-0Z1S9 2026-12-21 - the release pages stop describing what is missing
+
+- Maintainer direction before the 1.10.0 cut: no shipped doc says "not shipped yet" / "when it lands" / "the PRD's target". A doc that hedges has to be edited on release day and reads as an apology until then.
+- `docs/connectors.md`: removed "A connector the shell does not ship" (T317's replacement section). The four curated connectors and the add-a-connector flow carry the page; the render-time refusal moved into the Maven section as behavior ("an id the registry does not carry is refused with the list it knows"), which is the useful half. "**Status.** Shipped today:" -> "**What this page describes.**"; "the render is shell-only for now" -> the shipped truth (`sync` renders the shell's own lane; a stamped site's comes from `create`/`stamp`, and `publish declare` re-renders it).
+- `docs/release-lanes.md`: opening now states the stamped layout (`publish` -> `release` -> `verify` in one `publish.yml`, `needs:`-chained); sections renamed `## publish: the cut` / `## release: the mirror`; the trigger bullet says `needs: [publish]`; the re-run paragraph describes a dispatched re-run of the lane; the closing paragraph states the shape the gate reads; the frontmatter description drops the `release.yml` name.
+- Verified after: `npm run template` PASS, `npm run check` 0 (43 gates), `npm run lint:docs` 8/8, `npm test` 803 / 803, `task keys ok (65 rows, max T321)`.
