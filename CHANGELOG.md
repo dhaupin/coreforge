@@ -9,6 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the release pages describe what ships, not what is missing (T321-CORE-0Z1S9)
+
+A page that says "not shipped yet" is a page that has to be edited on release day, and until then it reads as an apology. Both release pages now state the shipped behavior in one voice.
+
+- `docs/connectors.md`: the "Local connectors" section is gone (the shell curates four connectors; a fifth is a module in `lib/publish/`). The refusal it carried is a behavior worth knowing, so it moved into the add-a-connector flow - an uncurated id is refused at render time with the list the registry knows, which is what names a typo. The "**Status.** Shipped today:" paragraph is now "**What this page describes.**", and the one "for now" in it is gone.
+- `docs/release-lanes.md`: the opening states the layout the stamp writes - `publish`, `release` and `verify` in one `publish.yml`, chained with `needs:` - instead of naming a `release.yml` that a fresh tree does not have. The two sections are `## publish: the cut` and `## release: the mirror`, the re-run paragraph describes a dispatched re-run of the lane (the publish job skips a served version, the mirror re-attaches), and the closing paragraph states the shape the gate reads rather than a split that "lands" later. The frontmatter description loses the `release.yml` name with it.
+
 ### Docs: the CLI page's exit code and doctor's list of failures (T319-CORE-KW4AP)
 
 Two checkable claims in `docs/shell-cli.md` did not survive being run.
