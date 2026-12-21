@@ -6,6 +6,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a docs page's `version:` was a claim nothing read, so it aged unopposed (#384, T304-CORE-A9VCJ)
+
+Three pages in one stamped site said `version: 0.2.5` while the tree was at 0.9.0, and nothing noticed: `docs/_layouts/default.html` renders nothing from `page.version`, no gate compared it to anything, and the only signal was `update --check` reporting file drift and exiting 0. The template stamped the value, which is how it started. A field no reader reads and no gate checks is a claim that drifts by definition.
+
+It is gone from the stamped pages, the tokenizer pass that kept it in step with the site's version is gone with it, and `check-docs-frontmatter` now refuses `version:` on any page outside `docs/discussions/` - naming the line and the fix. A release post is the one page type whose version means something: it is the receipt for the release it announces, and `check-discussion` holds it to that release. A site's own version lives once, in `package.json`, where the census holds it.
+
+An adopter stamped before this cut carries the line on three pages (`theme.md`, `connectors.md`, `release-lanes.md`). Delete it from each; the gate names them.
+
+### Fixed: `check-discussion` required `nav_order`, which nothing read (T304-CORE-A9VCJ)
+
+The gate demanded five frontmatter fields on a release post, one of them `nav_order` - and the docs sidebar is `docs/_data/nav.yml`-driven, so nothing in the lane read it. The template's own instructions never told an author to write it either, which made an adopter's first cut red for a field the tool had just told them to skip. The four docs-lane fields plus the post's own `version:` are the contract now; a post that still carries `nav_order` is accepted, because the field is inert rather than refused. Its one reader is `navPackages`, which sorts a package's projected pages.
+
 ### Fixed: the web lockfile is a version surface too (T302-CORE-C3Z9P)
 
 The 1.10.0 bump moved `package.json` and `web/package.json` and left `web/package-lock.json` claiming `1.9.0` in both of its own `version` fields. Nothing noticed: the version-truth census held the two manifests equal, and the lock's fields are outside npm's install graph, so only an `npm install --prefix web` ever rewrites them. The census now carries a third leg - `version` and `packages[""].version` must equal the root - and the lock is corrected with it, so the release fold no longer has to remember a surface no gate reads.

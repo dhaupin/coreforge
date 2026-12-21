@@ -4,7 +4,6 @@ layout: default
 title: The theme and its primitives
 description: The token scales, the primitives that consume them, and the gates that refuse a literal.
 nav_order: 3
-version: __SITE_VERSION__
 ---
 
 # The theme and its primitives

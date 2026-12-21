@@ -4,7 +4,6 @@ layout: default
 title: Connectors, one per registry
 description: A publish endpoint is a descriptor, not a fork of the lane - the vant connector model applied to releases.
 nav_order: 8
-version: 1.9.0
 ---
 
 # Connectors, one per registry

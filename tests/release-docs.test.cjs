@@ -43,13 +43,15 @@ function tree({ version = '1.10.0', changelog = GOOD_CHANGELOG, files = ['CHANGE
   return root
 }
 
+// The four docs-lane fields plus the post's own version. `nav_order:` is NOT
+// here on purpose: the template's instructions never asked for it, nothing in
+// the lane reads it, and requiring it made an adopter's first cut red.
 const GOOD_POST = `---
 permalink: discussions/announcing-v1.10.0/
 layout: default
 title: Announcing v1.10.0
 description: one sentence.
 version: 1.10.0
-nav_order: 1
 ---
 
 # Announcing v1.10.0
@@ -114,6 +116,17 @@ test('discussion: a post announcing another version is refused by line', () => {
   const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST.replace('version: 1.10.0', 'version: 1.9.0') }))
   assert.equal(r.code, 1, r.out)
   assert.match(r.out, /announcing-v1\.10\.0\.md:6: version: 1\.9\.0, but package\.json says 1\.10\.0/)
+})
+
+test('discussion: a post without nav_order passes - the field is inert, not required', () => {
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST }))
+  assert.equal(r.code, 0, r.out)
+  assert.doesNotMatch(r.out, /nav_order/)
+})
+
+test('discussion: a post that still carries nav_order passes too', () => {
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST.replace('version: 1.10.0\n', 'version: 1.10.0\nnav_order: 1\n') }))
+  assert.equal(r.code, 0, r.out)
 })
 
 test('discussion: a post missing its version receipt is refused', () => {

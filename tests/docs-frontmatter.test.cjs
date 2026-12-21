@@ -172,3 +172,37 @@ test('two pages claiming one permalink fail, and the message names both', () => 
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+// `version:` is a claim the docs lane renders nowhere and no gate read (#384):
+// three pages in a stamped site said 0.2.5 while the tree was at 0.9.0, and
+// FRONTMATTER, `check` and `doctor` were all green. The template no longer
+// stamps it, and the gate refuses it so the claim cannot come back unread. A
+// release post is the one page type whose version means something - it is the
+// receipt for the release it announces, and check-discussion holds it to that.
+test('a site page carrying version: is refused by line, naming the fix', () => {
+  const root = fixture(`${CLEAN}\nversion: 0.2.5`)
+  try {
+    const r = run(root)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /docs\/index\.md:6: frontmatter carries "version:"/)
+    assert.match(r.out, /the tree's version lives in package\.json/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a release post keeps its version: - the receipt is the one page type that means it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-fm-post-'))
+  try {
+    fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
+    fs.writeFileSync(
+      path.join(root, 'docs', 'discussions', 'announcing-v1.0.0.md'),
+      '---\npermalink: discussions/announcing-v1.0.0/\nlayout: default\ntitle: "Announcing v1.0.0"\ndescription: "one sentence"\nversion: 1.0.0\n---\n\n# Announcing v1.0.0\n',
+    )
+    const r = run(root)
+    assert.equal(r.code, 0, r.out)
+    assert.match(r.out, /FRONTMATTER: PASS/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
