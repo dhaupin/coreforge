@@ -15,6 +15,16 @@ polls (15 minutes) and the tarball's to 80 (8 minutes, matching the CDN window
 the code already documented). Both stay overridable, and the failure message
 still names the knobs.
 
+### Fixed: a description with a colon-space broke the projected page's YAML
+
+`docs-packages` and the shared-page projection carried an older `yamlStr` - the
+one that only quoted when a value failed a permissive character class, so
+`description: Paths, headers, and the WAF: what each returns` went out unquoted
+and YAML read the `: ` as a nested mapping. The page then failed the frontmatter
+gate with no way to fix it: it is generated. All three writers (`sync`,
+`shared-pages`, `docs-packages`) now share the hardened scalar writer `sync`
+already had.
+
 ## [1.10.0] - 2026-12-21
 
 ### Docs: DEPLOY's two-lane paragraph matches the lane it describes (T322-CORE-VT5VK)
