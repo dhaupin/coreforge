@@ -154,7 +154,7 @@ test('the lane triggers on both tag shapes, puts the package dir on every run st
   const dir = tree()
   try {
     const { doc } = lane(dir)
-    assert.deepEqual(doc.on.push.tags, ['v*', '*@*'])
+    assert.deepEqual(doc.on.push.tags, ['v*', '**@*'])
     // A job's `defaults` may not read `steps.resolve`: GitHub refuses the whole
     // file ("Unrecognized named-value: 'steps'") and the lane never runs. The dir
     // rides each step that runs a command instead, and the step that reads every
