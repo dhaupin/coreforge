@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the landing's verb table gains `update`, and stops counting four (T316-CORE-V7FBT)
+
+The landing page that sells the shell to "an agent asked to ship a site" said **four verbs**, then rendered five rows, and `update` - the verb that keeps a stamped tree current, and the fifth step of the docs' own adoption path - was in neither. The identity's app-roster blurb carried the same count.
+
+- `web/src/pages/Home.jsx` renders six site verbs now: `create`, `sync`, `build`, `update`, `check`, `doctor`, with `update`'s row naming `--check` (report) and `--adopt` (record the receipt). The prose says "a verb set and a JSON answer file" - the answer file is the only JSON in that sentence, and it really is JSON.
+- `site.config.js`'s roster blurb says "six verbs" rather than four, so the family apps menu and the landing agree with the dispatcher.
+- The template's landing is hand-kept (`HANDKEPT` in `lib/template.mjs`) and carries no verb table, so a stamped site inherits nothing stale here.
+
 ### Docs: the two receipts the docs pass invalidated (T315-CORE-4EN93)
 
 `MANIFEST.md` is a table of receipts, and two of them described pages this release changed. A receipt that describes a page nobody can find any more is the same failure as a stale doc, one layer down.
