@@ -298,6 +298,35 @@ const passthrough = (rel, args, cwd) =>
 if (!cmd || cmd === 'help' || cmd === '--help') { console.log(Help); process.exit(0) }
 if (cmd === '--version') { console.log(pkg.version); process.exit(0) }
 
+// One refusal, then stop. Every verb that loads the identity at a top level
+// reports it in the same shape - `verb: FAIL (code: message)` - so a broken
+// site.config.js reads the same whatever the reader ran, and `doctor` stops
+// before printing advice ("run `coreforge sync`") that the broken config makes
+// impossible (house rule 3).
+async function siteRefusal(root, { validate = false } = {}) {
+  if (!existsSync(join(root, 'site.config.js'))) return null
+  let site
+  try {
+    site = await loadSiteConfig(root)
+  } catch (e) {
+    return e && e.message ? e.message : String(e)
+  }
+  // A config that parses but is incomplete is `check`'s verdict to give: a
+  // quarter of the family's trees carry a hand-written identity that only the
+  // field a verb reads, and telling `build` that `docs` is required refuses a
+  // tree that builds (tests/build-from-tarball pins that shape).
+  if (!validate) return null
+  const errors = [...validateIdentity(site), ...validateRenderable(site)]
+  if (!errors.length) return null
+  return `site.config.js is invalid (${errors.length} error(s)) - the site gates cannot run\n  ` + errors.join('\n  ')
+}
+
+function printRefusal(verb, refusal) {
+  const [first, ...rest] = String(refusal).split('\n')
+  console.error(`${verb}: FAIL (${first})`)
+  for (const line of rest) console.error(line)
+}
+
 // --- check: the gates over a tree -----------------------------------------
 // Each gate is a child run with --root <dir>; we keep going and report the
 // tally so one run names every failure (CI reads the exit code).
@@ -318,6 +347,15 @@ async function checkTree(root, opts = {}) {
   // question - its receipt is the evidence that it should have an identity, so a
   // vanished site.config.js still reds.
   const needsSite = existsSync(siteCfg) || has('.coreforge/stamp.json')
+  // A broken identity answers every gate's question with a stack trace, and the
+  // reader fixes thirteen symptoms one run at a time. One refusal, then stop.
+  if (needsSite) {
+    const refusal = await siteRefusal(root, { validate: true })
+    if (refusal) {
+      printRefusal('check', refusal)
+      return 1
+    }
+  }
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   const web = has('web/src') && !docsOnly
   const dist = has('web/dist')
@@ -333,7 +371,7 @@ async function checkTree(root, opts = {}) {
   try {
     docsOff = await docsDisabled(root)
   } catch (e) {
-    console.error(e && e.stack ? e.stack : String(e))
+    printRefusal('check', e && e.message ? e.message : String(e))
     return 1
   }
   const docs = !docsOff && (has('docs/_config.yml') || has('docs/index.md'))
@@ -429,21 +467,6 @@ async function checkTree(root, opts = {}) {
   // (`DOCS URL: FAIL (docs.url is empty)`) and the next report another - the
   // reader fixes thirteen things one run at a time, and the thirteen real
   // errors `sync` prints never appear. One refusal, then the battery.
-  if (needsSite) {
-    let site
-    try {
-      site = await loadSiteConfig(root)
-    } catch (e) {
-      console.error(`coreforge check: ${e && e.message ? e.message : e}`)
-      return 1
-    }
-    const identityErrors = [...validateIdentity(site), ...validateRenderable(site)]
-    if (identityErrors.length) {
-      console.error(`coreforge check: site.config.js is invalid (${identityErrors.length} error(s)) - the site gates cannot run:`)
-      for (const e of identityErrors) console.error('  ' + e)
-      return 1
-    }
-  }
   if (!needsSite) console.log('coreforge check: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)')
   let failed = 0
   for (const [rel, name] of active) {
@@ -465,12 +488,17 @@ function syncTree(root, check) {
 // The site's engine runs inside the shell's lifecycle (lib/build.mjs): the
 // site's prebuild, then the web build, then its own check/verify when asked.
 // A docs-only shell has no web build.
-function buildTree(root, argv = []) {
+async function buildTree(root, argv = []) {
   const siteCfg = join(root, 'site.config.js')
+  const refusal = await siteRefusal(root)
+  if (refusal) {
+    printRefusal('build', refusal)
+    return 1
+  }
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
-  if (docsOnly) { console.log('coreforge build: docs-only shell - no web build'); return 0 }
+  if (docsOnly) { console.log('build: docs-only shell - no web build'); return 0 }
   if (!existsSync(join(root, 'web', 'package.json'))) {
-    console.error(`coreforge build: ${root}/web has no package.json - is this a stamped site?`)
+    console.error(`build: FAIL (${root}/web has no package.json - is this a stamped site?)`)
     return 1
   }
   if (!existsSync(join(root, 'web', 'node_modules'))) {
@@ -983,6 +1011,12 @@ async function doctor(root, opts = {}) {
   const findings = []
   if (!existsSync(join(root, 'site.config.js'))) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
+  } else {
+    const refusal = await siteRefusal(root)
+    if (refusal) {
+      printRefusal('doctor', refusal)
+      return 1
+    }
   }
   // Placeholder residue anywhere in the shipped tree (the FORGE-TODO law).
   const residueRe = /__(?!FUNCTION__|FILE__|LINE__|DIR__|CLASS__|METHOD__|NAMESPACE__|TRAIT__|COMPILER_HALT_OFFSET__)[A-Z][A-Z_]*__|FORGE-TODO|YOUR-NAME|YOURNAME/
@@ -1092,7 +1126,7 @@ async function doctor(root, opts = {}) {
 let code = 0
 if (cmd === 'check') code = (await checkTree(dir, { all: rest.includes('--all') })) ? 1 : 0
 else if (cmd === 'sync') code = syncTree(dir, rest.includes('--check'))
-else if (cmd === 'build') code = buildTree(dir, rest)
+else if (cmd === 'build') code = await buildTree(dir, rest)
 else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
 else if (cmd === 'doctor') code = await doctor(dir, { resolve: rest.includes('--resolve') })
