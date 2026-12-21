@@ -240,3 +240,45 @@ test('the root package contributes no docs section, and does not refuse the tree
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a sibling link written as a filename is served at its permalink', () => {
+  // A package author writes docs where they live, so `guide.md` is the natural
+  // link. Left as written it resolves against the SERVED url and 404s, and the
+  // generated copy is not editable (the banner forbids it), so the projection
+  // rewrites a link that names a page of the SAME package. A fence is an
+  // example, not prose: it stays exactly as the author wrote it.
+  const dir = tmp('coreforge-pkgs-links-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, `    packages: [{ dir: 'packages/alpha' }],\n`)
+    page(dir, 'packages/alpha/package.json', JSON.stringify({ name: '@mono/alpha' }))
+    page(dir, 'packages/alpha/docs/index.md',
+      '---\ntitle: Alpha\ndescription: Alpha at a glance.\n---\n\nSee [the guide](guide.md).\n\n```md\n[the guide](guide.md)\n```\n\nSee [deep](./deep/page.md#top).\n')
+    page(dir, 'packages/alpha/docs/guide.md',
+      '---\ntitle: Guide\ndescription: How alpha works.\n---\n\nBack to [the index](index.md).\n')
+    page(dir, 'packages/alpha/docs/deep/page.md',
+      '---\ntitle: Deep\ndescription: A nested page.\n---\n\nBack to [the guide](../guide.md).\n')
+
+    const sync = cli(['sync', dir])
+    assert.equal(sync.status, 0, sync.stdout + sync.stderr)
+
+    const index = readFileSync(join(dir, 'docs', 'alpha', 'index.md'), 'utf8')
+    assert.match(index, /See \[the guide\]\(\{\{ '\/alpha\/guide\/' \| relative_url \}\}\)\./)
+    assert.match(index, /See \[deep\]\(\{\{ '\/alpha\/deep\/page\/' \| relative_url \}\}#top\)\./)
+    assert.match(index, /```md\n\[the guide\]\(guide\.md\)\n```/)
+    assert.match(
+      readFileSync(join(dir, 'docs', 'alpha', 'guide.md'), 'utf8'),
+      /Back to \[the index\]\(\{\{ '\/alpha\/' \| relative_url \}\}\)\./,
+    )
+    assert.match(
+      readFileSync(join(dir, 'docs', 'alpha', 'deep', 'page.md'), 'utf8'),
+      /Back to \[the guide\]\(\{\{ '\/alpha\/guide\/' \| relative_url \}\}\)\./,
+    )
+
+    // The point of the rewrite: the tree's own link gate is green.
+    const links = spawnSync(process.execPath, [join(REPO_ROOT, 'lib', 'gates', 'check-docs-links.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(links.status, 0, links.stdout + links.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

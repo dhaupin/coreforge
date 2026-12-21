@@ -58,6 +58,13 @@ TASK_ROW = re.compile(
     re.IGNORECASE,
 )
 NONCE_SUFFIX = re.compile(rf"-{NONCE_PATTERN}$", re.IGNORECASE)
+# Git history is a second ledger. A key ships in a commit subject long before
+# anything reads it back, and a receipt row that never landed is invisible to
+# every scan `next` does today: T300-CORE-N7Q2V shipped in #380 and
+# labs/TASKS.md never named it, so `next` handed T300 out again and the next
+# task would have shared its base. `check` deliberately stays off this ledger -
+# CI checks out shallow, where the only commit it can see is its own.
+GIT_KEY = re.compile(rf"\bT(\d{{3}})-([A-Z][A-Z0-9]*)-({NONCE_PATTERN})\b")
 REPORT_ID = re.compile(r"^T(\d{3})")
 DATA_ID = re.compile(r"(?:^|[_-])t(\d{3})(?:[_.-]|$)", re.IGNORECASE)
 ARTIFACT_DIRS = ("labs/reports/", "labs/data/")
@@ -185,6 +192,29 @@ def collect_local(
                     state, path.relative_to(root), int(match.group(1))
                 )
     return state
+
+
+def collect_git(root: Path = ROOT) -> tuple[set[int], set[str]]:
+    """The keys and ids that shipped in commit subjects, so a merged task keeps
+    its base even when its receipt row never landed. Silent on a tree with no
+    git, no history, or a shallow checkout - this is an allocator input, not a
+    gate, and a missing ledger must never be an error."""
+    try:
+        output = subprocess.check_output(
+            ["git", "log", "--all", "--format=%s%n%b", "-n", "3000"],
+            cwd=root,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return set(), set()
+    ids: set[int] = set()
+    keys: set[str] = set()
+    for match in GIT_KEY.finditer(output):
+        ids.add(int(match.group(1)))
+        keys.add(match.group(0))
+    return ids, keys
 
 
 def collect_github(
@@ -427,6 +457,10 @@ def main(argv: list[str] | None = None) -> int:
     if tasks_path is not None and not tasks_path.is_absolute():
         tasks_path = args.root / tasks_path
     state = collect_local(args.root, artifact_dirs, tasks_path)
+    if args.command in {"next", "used"}:
+        git_ids, git_keys = collect_git(args.root)
+        state.ids.update(git_ids)
+        state.keys.update(git_keys)
 
     if args.command == "next":
         warnings: list[str] = []

@@ -92,3 +92,21 @@ test('a tree stamped before the shared pages existed is told what it lacks', () 
     fs.rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('the projection rewrites prose links, never the examples inside a fence', async () => {
+  const { sharedPages, docsProjection, relativeLinks } = await shared()
+  const { loadSiteConfig } = await import('../lib/root.mjs')
+  const site = await loadSiteConfig(REPO)
+  const page = sharedPages(REPO).find((p) => p.name === 'why')
+  const body = 'Prose [what](/what/) and [anchor](/what/#top).\n\nInline `[kit](/kit/)` stays.\n\n```md\n[how](/how/)\n```\n'
+  const out = docsProjection({ ...page, body }, site)
+  assert.match(out, /Prose \[what\]\(\{\{ '\/what\/' \| relative_url \}\}\) and \[anchor\]\(\{\{ '\/what\/' \| relative_url \}\}#top\)\./)
+  assert.match(out, /Inline `\[kit\]\(\/kit\/\)` stays\./)
+  assert.match(out, /```md\n\[how\]\(\/how\/\)\n```/)
+  // Every fenced page in the tree keeps its examples verbatim.
+  for (const p of sharedPages(REPO)) {
+    for (const fence of p.body.matchAll(/```[^\n]*\n[\s\S]*?```/g)) {
+      assert.ok(relativeLinks(fence[0]).includes(fence[0]), `${p.file} fence was rewritten`)
+    }
+  }
+})
