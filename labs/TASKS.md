@@ -1828,3 +1828,10 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - **Data fixed too**: the three pages now say 1.10.0, the stale `.coreforge/updates/docs/` proposals are gone (they were byte-identical to the tree once fixed), and `doctor` prints no UPDATE line.
 - New legs: `tests/docs-frontmatter.test.cjs` (stale version refused with both numbers; matching version passes; an announcement under `docs/discussions/` passes).
 - Receipts: `npm test` 789 / 0 fail; `npm run check` 0 (46 gates, 1 skipped); `npm run lint:docs` clean; `doctor` 0 fail(s).
+
+### T307-CORE-AZ1J0 2026-12-21 - AGENTS.md house rules renumbered, three stale claims corrected
+
+- **The numbering was broken.** The list read 1..8, 10, 9, 11, 12, 12: two rules claimed `12`, and `9` came after `10`. That matters because the numbers are a citation contract - `lib/gates/check-prose.cjs:4` says "AGENTS.md house rule 9", `labs/TASKS.md` cites rule 10 (atomic plant) and rule 12 (the battery/PR receipt) twice each.
+- **Renumbered 1..13 with every citation preserved**: prose flow stays 9, atomic plant stays 10, the battery stays 12 (the monorepo projection moves 12 -> 13, the only rule no file cites by number).
+- **Three stale claims in the same file**: the `docs/` layout line listed six pages (the rig serves nine - connectors, release-lanes and discussions/ were missing); the `_data/nav.yml` line did not say every page needs an entry, which `check-docs-links` now refuses (T306); and the command block called `npm run check` "the five gates" when it runs the full battery (39 PASS lines, 4 SKIP).
+- **Receipts:** `npm run check` 0 (`PROSE`, `LANGUAGE`, `CHANGELOG` all PASS); `npm run lint:docs` 0. No code changed.
