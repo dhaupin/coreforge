@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Fixed: the release index claimed a version npm was not serving (T309-CORE-VJJYP)
+
+`docs/discussions/index.md` listed 1.10.0 with a date and "this cut" while `npm view coreforge version` answered 1.9.0 and no `v1.10.0` tag existed - a live docs page announcing a release the registry had never made, which is the "fiction by promotion" the index's own Timing rule forbids. The `live` column now has two forms and nothing else: `staged - not on npm yet` while a version is prepared, `<date> on npm` once it is served, and the flip belongs in the commit that first serves it. `DEPLOY.md`'s release sequence says the same thing at the step that writes the row, because the ritual and the convention are the same rule in two files.
+
+The 1.10.0 post also gained the work that landed after it was drafted: a package's docs projected under their own mount (#325), the docs-lane fields and gates that were not reading what they claimed, and the publish/release ladder's own refusals (`--pack`, `--allow auto`, `--access public`, a directory it cannot read). Its Upgrading section states the frontmatter rule the shell enforces now: `version:` is optional, held to the tree's packaged version when a page carries one, and `update` rewrites it.
+
 ### Fixed: a docs page the menu does not reach is refused by name (T310-CORE-BM7FS)
 
 The docs menu is the only way into most pages, and nothing proved a page was in it. The starter nav linked 3 of the 8 pages the template ships, so every fresh stamp served six pages that were in the sitemap and reachable only by typing the URL; the dogfood's own menu had dropped `connectors` and `release-lanes` the same way. The two linked each other, so "somebody links it" would have called both found - the rule is menu membership, not reachability.

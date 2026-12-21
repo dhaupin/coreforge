@@ -228,7 +228,7 @@ node lib/verify-release.cjs --gh --tag vX.Y.Z --asset coreforge-X.Y.Z.tgz
 
 `--allow auto` derives the prefix exemptions from `package.json`'s `files`, which is what makes a hand-run agree with the lane (the lane passes the same flag). Before that, the list lived only inside the workflow's `run:` block: a hand-run without it reported this shell's own `packs/` as forbidden, and the copy in the lane had drifted to name five directories the tarball has never carried.
 
-Two traps this sequence exists to close. **The announcement row's "live" column** is a claim about npm, so write the date only after step 8 confirms the version, or leave it numberless - a row saying "staged for npm" outlives the staging and then lies. **The sign-off after a cut** is the byte-identical comparison `verify-release` does (`--npm` against `--gh --tag`), because two tarballs that merely both install are not the same tarball.
+Two traps this sequence exists to close. **The announcement row's "live" column** is a claim about npm, so it reads `staged - not on npm yet` until step 8 confirms the version and `<date> on npm` after - the flip belongs in the same commit that first serves the version, because a marker left behind outlives the staging and then lies (the 1.10.0 row said `2026-12-19, this cut` while npm still served 1.9.0). **The sign-off after a cut** is the byte-identical comparison `verify-release` does (`--npm` against `--gh --tag`), because two tarballs that merely both install are not the same tarball.
 
 - The workflow cuts the GitHub release from the tag itself: the body is extracted from the changelog's `[version]` section (an empty extraction refuses), and the asset is the tarball the publish job packed.
 
