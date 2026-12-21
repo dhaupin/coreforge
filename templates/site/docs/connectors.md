@@ -18,7 +18,7 @@ A registry is not a special case of npm. It has its own version file, its own ar
 
 One module per registry at `lib/publish/<id>.cjs`, exporting a descriptor:
 
-- `id` and `registry` - `npm`, `pypi`, `crates`.
+- `id` and `registry` - the four ids are `npm`, `pypi`, `crates` and `docker`, and `registry` is the index's own name for it (`crates.io`, `docker.io`).
 - `version(tree)` - where this ecosystem keeps its version, read from the source rather than a copied number.
 - `artifacts(tree)` - what the lane builds or expects: an npm tarball; an sdist plus wheels; a `.crate`.
 - `publish` - the steps that push to the registry. OIDC only, idempotent, and the tree's own checks must run before it can mint anything.
@@ -40,11 +40,11 @@ release: {
 
 `__COREFORGE_CLI__ sync` renders `publish.yml` from the declared connectors the way it renders the theme surfaces, so the lane is a generated file with `sync --check` proving it current and the pins-never-float guard holding every Action SHA. `__COREFORGE_CLI__ create --publishes npm,pypi,crates` writes the declaration.
 
-The rendered lane keeps one stage per role: one `publish-<id>` job per connector, one `release` job for the GitHub mirror, one `verify` job running every connector's leg plus the release truth check.
+The rendered lane keeps one stage per role: a `publish` job for the first connector and `publish-<id>` for each one after it (a three-registry tree renders `publish`, `publish-pypi`, `publish-crates`), one `release` job for the GitHub mirror, one `verify` job running every connector's leg plus the release truth check.
 
 ## Adding a language's OIDC flow
 
-Take Maven Central as the worked example, since its trusted publishing is OIDC and its artifacts are not npm's. The connector would declare:
+Take Maven Central as the worked example, since its trusted publishing is OIDC and its artifacts are not npm's. A connector for it lands in the shell (`lib/publish/maven.cjs`) and declares:
 
 - `version` reads the version from `pom.xml` (or `gradle.properties`), and the lane refuses a cut when it disagrees with the tag.
 - `artifacts` names the jar and its sources jar, built by the tree's own build step.
@@ -64,9 +64,15 @@ None of that touches the lane's stages, the release object, or another connector
 
 A dry run still builds the image (under a local `dry-run/` name) and never logs in, pushes, or proves, because the point of a dry run is the build.
 
-## Local connectors
+## A connector the shell does not ship
 
-A tree can ship `publish/<id>.cjs` in its own repo for an ecosystem the shell does not curate. `sync` renders it like a built-in and the same gate holds it to the same contract. A connector without a verify leg is refused at render time rather than discovered on release day, because a publish without proof is the one failure a lane cannot take back.
+The shell curates four, and a fifth is a change to the shell rather than to your tree: the descriptor lives in `lib/publish/<id>.cjs`, and both the registry and the lane composer read that directory and nothing else. An id they do not find is refused at render time with the list they do know:
+
+```text
+maven: no connector in lib/publish (known: npm, pypi, crates, docker)
+```
+
+A tree-local `publish/<id>.cjs` is the shape the PRD asks for (`labs/prd-multi-registry-release-lanes.md`, "the mechanism underneath") and is **not** loaded today: declaring an id the registry does not carry fails the same way whether or not that file exists. Until it lands, a tree that publishes somewhere uncurated either sends the connector upstream as a shell change or moves that job out of the lane.
 
 ## Where the model comes from
 
