@@ -41,13 +41,13 @@ Status: **1.10.0, a preset is a pack and a test nobody runs is a failure.** `cre
 ## Verify before shipping (the same gates the family runs)
 
 ```bash
-npm ci                                   # hermetic - js-yaml (the birth-gate parser) is the one runtime dep; packstruct + poststruct are the devDeps the battery runs
-npm test                                 # version-truth census + ship-lane behavior tests
-npm run check                            # node --check the gates + birth-gate + sync:check + template:check + brand census + packstruct lint
+npm ci                                   # hermetic - two runtime deps (js-yaml for the birth-gate parser, site-identity for the identity contract); packstruct + poststruct are the devDeps the battery runs
+npm test                                 # the node:test spine: the gates' refusals, the create/update/doctor round trip, the release ladder
+npm run check                            # every gate check runs - syntax, docs lane, theme, shipped tree, the receipts - plus sync:check, template:check and the pack lint
 npm run lint:docs                        # frontmatter, links, style, fiction signatures, liquid trap, theme parity
 npm run template                         # rebuild templates/site/ after a shell change (never hand-edit it)
 npm run lint:packs                       # packstruct over packs/ on its own (already in `check`; exit 2 names the fix when the devDep is missing)
-npm install --prefix web && npm run build --prefix web   # 3/3 prerender is healthy
+npm install --prefix web && npm run build --prefix web   # "N/N pages rendered" is healthy - every route prerendered
 ```
 
 Docs deploy lives in CI (Jekyll is too much runtime to demand locally); the workflow self-verifies: gates -> jekyll -> freestruct --strict -> pagefind -> Pages. The `prepublishOnly` gate runs `npm test && npm run check && npm run lint:docs` on every `npm publish`, so a red battery cannot mint a tarball on any machine.

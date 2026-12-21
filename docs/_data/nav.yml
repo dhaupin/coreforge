@@ -36,6 +36,8 @@
     url: /connectors/
   - title: Publish and release
     url: /release-lanes/
+  - title: A monorepo's docs
+    url: /packages/
   - title: Release Posts
     url: /discussions/
 
