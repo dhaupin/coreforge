@@ -1701,3 +1701,42 @@ Four from the same class: the tool is asked something it cannot answer, and the 
 
 Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no stack; `create` still scaffolds; a directory surface refuses `sync`; `-h`/`--help` in both positions). Branch `core/t289-cli-refusals`.
 
+### T290-CORE-FT3VG 2026-12-20 - verify-release names the right cause (#356)
+
+- **Part 1, the relative `--pack` path.** Handed to a consumer install that runs in a temp dir, so `--pack out.tgz` failed with npm's own ENOENT for a file the tool had just staged. Resolved once, where the flag is read. The receipt packs a package-shaped fixture (a `main`), which is why the shell's own tarball could never have caught it - it declares no entry point and takes the named skip.
+- **Part 2, the 404.** `npmLadder` caught every read error as "registry unreachable". A 404 is an answer: the registry served a response and said the name does not exist. The skip reason is now built once (`npmSkipReason`) and the verdict repeats it, so a person reads "does not serve <name> at all (HTTP 404) - nothing was published under this name" instead of being pointed at the network.
+- **The six-minute wait names its knob.** The propagation retry line ends with `VERIFY_RELEASE_ATTEMPTS / VERIFY_RELEASE_DELAY_MS shorten this wait` - the override existed in the source and was documented nowhere.
+- **Receipt:** `tests/release-verify.test.cjs` runs the CLI against a local HTTP server that answers 404 (real HTTP, no mocks), asserts exit 1, the package named, and the word "unreachable" absent.
+### T291-CORE-CTFTC 2026-12-20 - the adopter lane derives --allow (#355)
+
+- **The bug is a shape mismatch, not a typo.** The shell ships a site-shaped tarball (`web/`, `docs/`, `packs/`), so the shell's lane uses `--allow auto` and reads `files`. The adopter lane carried the shell's site list by hand, which is wrong for the half of the family that is a *package* (backstruct: `files: ["bin","SPEC.md","README.md","CHANGELOG.md","examples"]`). `examples/` is in `FORBIDDEN_PREFIXES`, so the adopter's own verify leg refused a tarball npm had just published - after the cut landed.
+- **Why "narrow the list" was not a fix.** The lane's header says `publish declare` owns the file and re-renders it, so a hand edit is lost on the next declare (or on the next `site.config.js` edit that re-renders). The fix has to be in the fragment.
+- **The shape:** `--allow auto` in `publish.adopter.yml.tmpl`, matching the shell. A tree without `files` gets the ladder's named refusal ("declare what ships, or pass --allow p1/,p2/"), which is the right red - npm publishes from `files`, so a tree that has not declared it has not decided what ships.
+- **Regenerated, not hand-edited:** `node lib/publish/render.cjs` rewrote `templates/adopter/.github/workflows/publish.yml`; the byte-for-byte test in `tests/publish-render.test.cjs` proves the stamp and the renderer agree.
+
+### T292-CORE-70F7Y 2026-12-20 - a table with no header row is refused (#363)
+
+- **The hole was structural, not cosmetic.** `check-docs-style` validated each `|` line in isolation, so it could prove every row ended with `|` while the block they formed was two tables. kramdown ends a table at a paragraph; the next `|` line starts a new table and its first row becomes the header, so a reader sees the flags table headed `--state`.
+- **The rule:** collect contiguous `|` runs, and a run of two or more must match `/^\|[\s:|-]+\|$/` at index 1. Refusal names `file:line` of the row that became a header, so the fix is obvious.
+- **Not a false-positive machine:** a fenced block is flushed and skipped (literal data), and a lone `|` line is not a run. Ran over the shell's own 36 docs pages - PASS, no new findings.
+- **Receipt:** `tests/docs-style-table.test.cjs` - the split table (the backstruct shape), the healthy table plus a fenced table plus a lone `|` line, and a two-row block with no separator.
+
+### T293-CORE-GB636 2026-12-20 - the NAV gate reads the docs menu (#351)
+
+- **One menu was gated, the other was not.** `check-nav` proves `site.config.nav`/`footerExtras`/`apps` resolve to declared routes, and its own header says why ("a nav entry with no route is a 404 repeated site-wide"). `docs/_layouts/default.html` renders a second menu from `site.data.nav` - a hand-maintained `docs/_data/nav.yml` - and no gate read it, so a dropped page left a site-wide 404 and an unparseable file left the battery green while Jekyll refused the build.
+- **The two vocabularies differ:** a permalink is baseurl-relative without a leading slash (`why/`), a nav url is baseurl-relative with one (`/why/`). Both normalize to a bare path, so the comparison is one set lookup.
+- **Recursive by construction:** `docsNavItems` walks whatever shape the menu takes (groups, items, nested children), so a deeper menu does not silently escape the gate.
+- **Receipt:** `tests/check-nav.test.cjs` plants a dead entry (names label and target) and a `items: [` file (names the parse failure) on a real stamp; the fresh stamp still passes, now counting 14 links instead of 7.
+
+### T294-CORE-CH1TC 2026-12-20 - the changelog gate's contract is written down (#334)
+
+- **The docblock was the bug.** `check-changelog.cjs` still listed "`Unreleased` is EMPTY when the packaged version is dated" and "every entry under a `### Fixed` heading links an issue" as its rules; #331 had removed both and left in-code comments where each used to be. A comment at the top of a gate is the law for whoever reads it next, so the file was claiming two refusals it no longer made.
+- **Decision: they stay retired, not scoped.** Unreleased-empty is redundant with the top-release finding (a version whose notes sit in Unreleased has no dated heading). Fixed-names-issue would have to red *shipped* notes to be satisfiable (creadev-security, creadev-qos), and a gate may not ask a tree to rewrite what it already shipped. The issue offered "scope them or say so in a Changed entry"; this is the second, with the reasoning in both places a reader looks.
+- **Both behaviours are already pinned** by `tests/release-docs.test.cjs` ("an Unreleased block with entries passes...", "a bare Fixed section is accepted"), so the retired rules cannot return by editing the gate alone - the docblock now points there.
+
+### T295-CORE-8J1SW 2026-12-20 - `Closes` never fires here, so the queue lies
+
+- **What happened.** Five issues (#356, #355, #363, #351, #334) were fixed, merged to `staging`, and still reported OPEN - and #325 had been open for days after #340 shipped its first slice. Every PR in this rig targets `staging`; GitHub honours a closing keyword only when the PR targets the repository's default branch (`main`).
+- **The cost is a lying queue.** The next session reads the issue list as the work list, so done work reads as pending and gets re-implemented or re-investigated. That is exactly the "the log is the memory" failure house rule 8 names.
+- **Fix:** AGENTS.md house rule 12 now says the keyword is inert here and the issue is closed by hand on merge, naming the PR and the task key. Done for all five above (with an AI-disclosure line and the reason), and for #325 against #340.
+

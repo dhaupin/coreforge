@@ -22,6 +22,16 @@ test('an npm-only adopter render is the stamped template, byte for byte', () => 
   assert.equal(rendered, readFileSync(join(ROOT, 'templates/adopter/.github/workflows/publish.yml'), 'utf8'))
 })
 
+test('the stamped lane derives --allow from `files`, not from a hand-kept list (#355)', () => {
+  // A package-shaped adopter (`files: ["bin","examples"]`) was refused on
+  // examples/ AFTER its cut had landed, because the stamped lane carried the
+  // shell's site-shaped list by hand. The documented remedy - edit the lane -
+  // is discarded by the next `publish declare`, so the lane has to derive.
+  const lane = readFileSync(join(ROOT, 'templates/adopter/.github/workflows/publish.yml'), 'utf8')
+  assert.match(lane, /verify-release --npm --version "\$V" --allow auto/)
+  assert.doesNotMatch(lane, /ALLOW="web\/,docs\//, 'the hand-kept list is what rots against the tarball')
+})
+
 test('no declaration still means npm', () => {
   assert.equal(
     renderPublishLane({ flavor: 'shell' }),
@@ -591,7 +601,7 @@ test('release.binProbe: false declares the opt-out the lane cannot be hand-edite
   // an adopter whose CLI answers no `--version` (mycelium 0.3.0) needs a knob,
   // not a flag they add themselves.
   const withFlag = renderPublishLane({ flavor: 'adopter', publishers: ['npm'], binProbe: false })
-  assert.match(withFlag, /verify-release --npm --version "\$V" --allow "\$ALLOW" --no-bin-probe/)
+  assert.match(withFlag, /verify-release --npm --version "\$V" --allow auto --no-bin-probe/)
   const without = renderPublishLane({ flavor: 'adopter', publishers: ['npm'] })
   assert.ok(!without.includes('--no-bin-probe'), 'the default lane must not opt out')
 

@@ -6,6 +6,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Changed: two `check-changelog` rules were retired, and the gate says so
+
+Two rules this gate enforced until 1.9.x stopped being enforced when #331 extended it to `release.packages` entries - `Unreleased` had to be empty once the packaged version was dated, and every `### Fixed` entry had to link an issue - and the removal was folded into a `### Fixed:` entry, where nobody scanning the changelog for a contract change would find it. This is that entry (#334).
+
+Neither is coming back. Unreleased-empty was redundant: a version whose notes sit in Unreleased has no dated heading, and the top-release finding already fires. Fixed-names-issue forced the family's own sites to rewrite **released** notes - `creadev-security` and `creadev-qos` ship textbook Keep a Changelog with a bare `### Fixed` - and asking a tree to rewrite what it already shipped is the one thing a gate must not do. Traceability belongs in review, where a human can see the diff.
+
+The gate's own docblock listed both rules as if they were live, so the next person reading `check-changelog` would have believed the law was what the comment said. It now states the four rules that do hold, names the two that were retired, and points at `tests/release-docs.test.cjs`, where both behaviours are pinned - so neither can come back by editing the gate alone.
+
+### Fixed: the NAV gate reads the docs menu too
+
+The docs menu renders on every docs page from `site.data.nav`, and nothing read `docs/_data/nav.yml`: an entry pointing at a page that no longer existed passed `check`, `sync --check`, and `doctor`, and so did a file that does not parse at all - the docs build then failed in Jekyll on a `Psych::SyntaxError` while the truth battery said PASS (#351). The landing vocabulary was gated precisely because "a nav entry with no route is a 404 repeated site-wide"; the docs menu is the same link in the other menu, and it was the uncovered one.
+
+The NAV gate now loads the file with the YAML loader the docs rig already depends on and resolves every baseurl-relative `url` against the permalinks in `docs/`. Both findings name the file, the label, and the target: `docs nav: "Dropped" -> /no-such-page/ has no page in docs/ (docs/_data/nav.yml)`, and a file that does not parse says so instead of passing.
+
+### Added: `check-docs-style` refuses a table a paragraph split in two
+
+The gate checked row *shape* - a line starting with `|` must end with `|`, a heading may not carry a pipe - and never that a table was a table. A sentence dropped into the middle of a pipe table passed every gate and rendered as two tables, with the first data row as the second one's header: backstruct shipped that in `docs/cli.md` and `docs/gates.md`, and `check-docs-style` was green on both files the whole time (#363).
+
+A contiguous run of `|` rows is now one table: a run of two or more must carry a separator row at index 1, and a run without one is refused at the row that became a header (`docs/cli.md:10 table has no header row (a paragraph split it?)`). Fenced content is literal data and a lone `|` line is not a table, so neither fires. An adopter's next `update` may surface tables that were already broken - that is the refusal doing its job, and the message names the line.
+
+### Fixed: `verify-release` names the right cause
+
+A relative `--pack` path failed the consumer install: the path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (#356).
+
+A `404` for the package was reported as `registry unreachable`, which sends the reader to the network - the one cause a re-run cannot fix - and hides the finding: nothing was ever published under that name. The two are now different sentences, and the verdict repeats the reason it skipped (`... does not serve <name> at all (HTTP 404) - nothing was published under this name; no --pack target given, nothing verified`). The propagation retry also names its knobs (`VERIFY_RELEASE_ATTEMPTS` / `VERIFY_RELEASE_DELAY_MS`), so a cut that never landed does not cost six minutes to find out (#356).
+### Fixed: the stamped lane derives `--allow` from the tree, not from a hand-kept list
+
+The lane `publish declare` renders for an adopter passed `--allow "web/,docs/,.github/"` - the shell's site shape, kept by hand - while the shell's own lane passes `--allow auto` and derives the prefixes from `files`. A package-shaped adopter (`files: ["bin","examples"]`) was therefore refused on `examples/` by its own verify leg **after the cut had already landed**, and the documented remedy (edit the lane) is discarded by the next `publish declare`, so the tree went back to red on the next cut with nothing recording why (#355).
+
+The stamped lane now passes `--allow auto` too: the derivation is the tree's own declaration, which is the property the shell's lane already relies on. A tree with no `files` list gets a named refusal from the ladder (declare what ships) instead of a silently wrong list. The receipt pins both - the stamped lane says `auto`, and the hand-kept list is gone - so a future render cannot quietly restore it.
+
 ### Fixed: the CLI refuses a path it cannot read, and `-h` is help
 
 `check /nope` ran the gate battery into an `ENOENT` stack thrown from inside a gate, and `doctor /nope` reported "no site.config.js" as if the tree were merely unstamped. Both are usage errors: `check`, `sync`, `build`, and `doctor` now name the path and exit 2 before any gate runs (`coreforge check: FAIL (no such directory: /nope)`). `create` stays exempt - a directory that does not exist yet is exactly what it is asked to make (#350).
@@ -37,6 +68,10 @@ A Docker Hub organization owns the repository while a *user* authenticates to it
 `pypi` and `crates` declared a trusted-publisher environment the lane never rendered unless `release.environments` turned it on, and the token exchange sends the job's environment: a registration that names one (`crates-io`, not the registry id `crates`) refused a job that had none. A declared environment now renders on its own, the tree's `environments` map still overrides the name, and the dry-run leg still rides `dry-run`. A tree that relied on the old `crates` default and registered under it sets `release.environments: { crates: 'crates' }` to keep it (#348).
 
 The connector's `trustedPublisher.human` hint also gained what the lane needs and nobody said: `--allow-publish` (a registration created after 2026-09-03 only stages by default), the package-must-exist and npm >= 11.15.0 / 2FA prerequisites, and the warning that npm does not verify the configuration when it saves - the same words are in DEPLOY.md now, where a human actually reads them (#348).
+
+### Fixed: `verify-release --pack` takes the path you typed
+
+- **A relative `--pack` path failed the consumer install.** The path was handed to an install that runs in a temp dir, so `--pack out.tgz` failed with npm's own `ENOENT` for a file the tool had just staged - the offline ladder could not pass from a checkout unless the path was spelled absolute. It is resolved once, where the flag is read (coreforge#356).
 
 ### Fixed: a package dir the lane cannot express, a root package that refused the tree, and a gate that graded the wrong tree
 
