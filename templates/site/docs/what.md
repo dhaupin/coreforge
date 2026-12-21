@@ -31,8 +31,13 @@ The bundle imports it directly. The three surfaces that cannot import JavaScript
 | `web/public/site.webmanifest` | the install name, colours, and icons |
 | `docs/assets/content.css` | the prose surface the docs and the landing share |
 | `docs/assets/docs-theme.css` | the docs palette, generated from the pack |
+| `docs/assets/site.css` | the docs chrome: header, sidebar, search modal |
+| `docs/assets/apps-menu.css` | the app roster's menu, in the pack's tokens |
+| `docs/_data/nav_packages.yml` | a package's section, written only when `docs.packages` is declared |
 
-Two of those carry a rule worth knowing. The boot owns the `theme-color` meta: a static one in `index.html` cannot follow a pack swap, so the theme boot gate fails a tree that ships both. And the manifest takes its colours from the pack's pre-paint paper, because the browser reads it before any stylesheet parses.
+A tree that shares its docs between packages gets one more generated surface per package: [a monorepo's docs]({{ '/packages/' | relative_url }}) is the page for that axis.
+
+Two of those carry a rule worth knowing. The boot owns the `theme-color` meta: a static one in `index.html` cannot follow a pack swap, so the theme boot gate fails a tree that ships both. And the manifest takes its colours from the pack's pre-paint paper, because the browser reads it before any stylesheet parses. The publish lane is the same kind of surface with a different owner: `__COREFORGE_CLI__ publish declare` renders it from the tree's `release:` line, and `publish declare --check` refuses a lane that disagrees with the declaration.
 
 ## The theme
 
@@ -46,7 +51,7 @@ A scheme is a block in the pack, not a fork of the stylesheet. Adding one is a b
 
 ## The gates
 
-Each gate names the file and the line, and the flow stops at the first refusal, so a red is one fix rather than a list.
+Each gate names the file and the line, and the flow stops at the first refusal, so a red is one fix rather than a list. These are the ones a new site meets first; `__COREFORGE_CLI__ check` runs the whole set, and `MANIFEST.md` at the repo root carries the full table.
 
 | Gate | What it refuses |
 | --- | --- |

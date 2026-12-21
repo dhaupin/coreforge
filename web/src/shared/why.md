@@ -27,7 +27,7 @@ The failures are ordinary, which is why they keep happening.
 
 **Gates that fail at cause.** A gate names the file and the line. Contrast is measured against the pairs the pack ships; a hardcoded scale value is refused by name with the token it wanted. The head is read back out of the built HTML, and the shipped tree is audited after the build rather than before.
 
-**A verb set, not a wiki.** `create` stamps a real tree, `sync` regenerates, `check` gates, `doctor` proves, and `update` moves a site forward without clobbering it. Each verb answers in JSON, so a CI job or an agent reads the result without parsing prose.
+**A verb set, not a wiki.** `create` stamps a real tree, `sync` regenerates, `check` gates, `doctor` proves, and `update` moves a site forward without clobbering it. Each verb answers with an exit code and one line per file or gate it touched, so a CI job reads the result without parsing prose.
 
 ## What it does not do
 
