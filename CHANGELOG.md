@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-21
+
 ### Fixed: a packages tree renders a lane GitHub accepts
 
 `release.packages` put the package directory in the publish job's
