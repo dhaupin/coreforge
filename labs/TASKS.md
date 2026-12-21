@@ -1814,3 +1814,9 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - **Two trap notes from writing them**: `resolveRoot()` falls back to the gate's OWN tree when `--root` is absent (so a fixture must pass it, or the gate audits the shell and passes trivially), and `mount: { path: '/acme/' }` alone is normalized to root - the subpath shape is `mount: { path, mode: 'path' }`.
 - **The census**: `tests/gate-reach.test.cjs` refuses a gate whose name appears in no test file that spawns a process, with an ALLOW map that fails when an allowed gate later grows a test. Proved by moving `tests/mount-gate.test.cjs` aside: 1 fail naming `check-mount.cjs`; restored, 2 pass.
 - Receipts: `npm test` 786 / 0 fail (11 new legs); `npm run check` 0; `npm run lint:docs` clean; `sync --check` PASS.
+
+### T305-CORE-4NZ8R 2026-12-21 - the 1.10.0 notes fold (there is no 1.11.0)
+
+- **Maintainer decision, 2026-12-21**: everything lands in 1.10.0; there is no 1.11.0 to fold a later date into. `[Unreleased]` held T301-T304 plus the notes the earlier 1.10.0 cut never claimed, so the tagged release had no dated notes for them and `release-notes` (#382) had nothing to hand the GH release body.
+- **The fold**: every `[Unreleased]` section moved under `## [1.10.0] - 2026-12-21` (newest first), `[Unreleased]` left empty for the next cut. `check-changelog` PASS - `[1.10.0] - 2026-12-21 is the top release`; `node lib/release-notes.cjs 1.10.0` now emits 269 lines where the body was empty.
+- **Receipts**: `npm test` 786 / 0 fail; `npm run lint:docs` clean; `npm run check` 0.
