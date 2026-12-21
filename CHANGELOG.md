@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: `check` runs the two gates that lived beside the table (T324-CORE-HK67J)
+
+`coreforge check` is documented as "the verb CI calls", but its gate table only globbed `lib/gates/`: `lib/check-action-pins.cjs` (a floating GitHub Action ref) and `lib/check-prestruct-pins.cjs` (a prestruct pin below the family floor) never ran through the verb. A tree with a floating `uses:` ref passed `coreforge check` and failed `npm run check`, so an adopter who wired CI to the documented verb got a green check on a tree the battery refuses. Both are now tier-3 rows, which is where the receipts live: `check --all` runs 48 gates and the sets agree.
+
+The prestruct gate also read `argv[2]` blindly, so the `--root <tree>` that `check` passes resolved to a path named `--root` - the walk found nothing and it passed with 0 declarations on a tree it never opened (the same wrong-tree class as `check-prose`). It takes `--root <dir>` now, refuses a missing value, and refuses a path that is not there. A new leg in `tests/cli.test.cjs` fails when a `check-*.cjs` on disk is missing from the table, so a gate cannot be added without the verb seeing it.
+
 ### Fixed: a flag a verb does not take is refused, not ignored (T323-CORE-YX5H4)
 
 `create` refused a flag it did not know, by name, with the list it does know. Every other verb took the typo and exited 0, which reads as "the flag was understood" - `check --strict` ran the whole battery, `sync --dry-run` rewrote the derived surfaces, `update --write` drifted the tree, and all three reported success. For an agent driving the tool the exit code is the answer, so this was the one input where it lied. One guard now sits before the dispatch and reads one table of the flags each verb takes - parsed by the verb, forwarded to a lib script, or read by a gate it runs - and answers `coreforge <verb>: FAIL (unknown flag: --strict)` with a near-miss hint and the flags that verb does take, exit 2 like every other usage error. `create`'s richer refusal is now that same guard (its flag table is also its parser's answer map, so the two cannot disagree). `--` ends the flags, which also fixed `prose`: `unwrap-prose` read a forwarded `--` as an unknown flag and refused a legitimate call.
