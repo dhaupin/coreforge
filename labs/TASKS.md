@@ -1910,3 +1910,11 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - `site.config.js` app-roster blurb: "four verbs" -> "six verbs" (synced into `web/src/site.config.js` and `docs/_config.yml`).
 - The template's `Home.jsx` is in `lib/template.mjs`'s `HANDKEPT` set and is a neutral placeholder with no verb table, so no template change: verified by `grep "update \[dir\]" templates/site/web/src/pages/Home.jsx` returning nothing both before and after.
 - **Receipts:** build 7/7 + `check-shipped` PASS; `npm test` 803 / 803; `npm run check` 0; `npm run lint:docs` 8/8; `npm run template` PASS (adopter lane up to date); `task keys ok (60 rows, max T316)`.
+
+### T317-CORE-8659V 2026-12-21 - connectors.md promised a tree-local connector that is not loaded
+
+- `docs/connectors.md`'s "Local connectors" section said "a tree can ship `publish/<id>.cjs` ... `sync` renders it like a built-in". Verified false by running the renderer: `declaredRelease` on a tree with `release.config.json` `{publishers:["npm","maven"]}` and `publish/maven.cjs` present answers `REFUSED: maven: no connector in lib/publish (known: npm, pypi, crates, docker)`. `index.cjs` exports the four built-ins and `render.cjs` reads that list only; no code anywhere reads `<root>/publish/*.cjs`.
+- Section rewritten as "A connector the shell does not ship" - the four curated ids, the refusal verbatim, and the tree-local shape attributed to the PRD instead of described as behavior.
+- Two smaller corrections on the same page: the contract bullet named three ids (`npm`, `pypi`, `crates`) while the page documents four (docker is the fourth, and `registry` is `crates.io`/`docker.io`); and the lane's jobs are `publish` + `publish-<id>` for the rest, verified by rendering a three-publisher lane (`publish | publish-pypi | publish-crates | release | verify`).
+- Follow-up filed for the code side: #405.
+- **Receipts:** `npm run template` PASS (adopter copy regenerated); `npm run check` 0 (43 gates); `npm run lint:docs` 8/8; `npm test` 803 / 803; `task keys ok (61 rows, max T317)`.

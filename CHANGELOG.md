@@ -9,6 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: `connectors` stops promising a tree-local connector (T317-CORE-8659V)
+
+The page's "Local connectors" section described a feature as shipped: "a tree can ship `publish/<id>.cjs` ... `sync` renders it like a built-in". It cannot. `lib/publish/index.cjs` exports four built-in descriptors and `render.cjs` reads that list and nothing else, so a declared id it does not carry is refused - with or without the file.
+
+- The section is now "A connector the shell does not ship": the four the shell curates, the exact refusal (`maven: no connector in lib/publish (known: npm, pypi, crates, docker)`), and the tree-local shape named as the PRD's plan rather than a behavior.
+- The contract's `id`/`registry` bullet named three registries while the page documents four; it names `npm`, `pypi`, `crates`, `docker` now, and says `registry` is the index's own name (`crates.io`, `docker.io`).
+- "one `publish-<id>` job per connector" was wrong for the first one: a rendered lane names it `publish` and only the connectors after it carry the suffix (`publish`, `publish-pypi`, `publish-crates`), which is what `renderPublishLane` emits.
+
 ### Docs: the landing's verb table gains `update`, and stops counting four (T316-CORE-V7FBT)
 
 The landing page that sells the shell to "an agent asked to ship a site" said **four verbs**, then rendered five rows, and `update` - the verb that keeps a stamped tree current, and the fifth step of the docs' own adoption path - was in neither. The identity's app-roster blurb carried the same count.
