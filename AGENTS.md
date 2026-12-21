@@ -58,7 +58,9 @@ scripts/                the family-canon tools that travel by COPY, not import
 templates/site/         the copy source `coreforge create` stamps (GENERATED - npm run template):
                         web/ + docs/ + site.config.js + .gitignore + packs/ + the standalone CI
                         (docs lane, its caller, the staging fast-forward); the tool-coupled
-                        publish.yml + test.yml are excluded until `create` stamps an adopter's own
+                        publish.yml + test.yml are excluded until `create` stamps an adopter's own.
+                        `.github/workflows/docs-deploy.yml` is in `lib/template.mjs`'s HANDKEPT set:
+                        it is NOT copied, so an edit to the dogfood's copy has to be made twice
 templates/adopter/      the CI lanes `create` stamps INTO an adopter (test.yml, plus publish.yml
                         only when the stamp declares a publisher), wired to the installed
                         `coreforge` package (not the dogfood's lib/)
@@ -120,6 +122,8 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 ## Posting to GitHub from here
 
 Issue comments and PR bodies carry the attribution line (above). Pass the body as a FILE (`gh issue comment N --body-file /tmp/c.md`, `gh pr create --body-file ...`), never as an inline string: a backtick in an inline `--comment` body is command substitution, and the shell eats it - a comment posted that way arrives with holes where every identifier used to be, and a second `$(...)`-shaped fragment can drop the body entirely. Both happened in one session (T297/T299).
+
+**A PR merged into `staging` does not close its issue.** GitHub only fires `Closes #N` when the PR merges into the default branch, and the family flow is staging -> main with a fast-forward, so close the issue by hand with the merged PR number and the promote SHA in the comment - the same receipt a keyword would have left.
 
 ## Task keys (the family protocol)
 
