@@ -1990,3 +1990,11 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Docs**: PRD line 39 rewritten (a shell change, and why); `docs/connectors.md` gained one sentence at the render-refusal paragraph. `npm run sync` + `npm run template` in this commit.
 - **Legs**: `tests/publish-registry.test.cjs` - a fixture tree with `publish/maven.cjs` gets the named refusal, a path with no such tree gets the shell-path refusal (proved by disabling the branch).
 - **Receipts**: `npm test` 811 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T326-CORE-SJG5P 2026-12-21 - a staging promotion PR no longer runs the battery twice
+
+- **The bug (#383)**: #339 added `pull_request:` so PRs got a battery receipt, but the family flow is staging -> main, so the PR head IS staging - already covered by `push.branches: [main, staging]`. One commit produced four runs (two events x battery + docs), and the check list showed every job twice. `concurrency` cannot help: different events, not a retry.
+- **The shape**: the job-level guard from the issue, on every job that runs on a pull request - `github.event_name == 'push' || !(head.repo.full_name == github.repository && head.ref == 'staging')`. The repo half keeps a fork's `staging` branch running. The push run for the same SHA is the receipt branch protection sees.
+- **Files**: `.github/workflows/test.yml` (battery), `.github/workflows/docs-deploy.yml` (sync-check + docs), `templates/adopter/.github/workflows/test.yml` (stamped battery), `templates/site/.github/workflows/docs-deploy.yml` (HANDKEPT - `lib/template.mjs` does not copy it, so it needed the same edit by hand and `npm run template` will not carry a dogfood edit into it).
+- **Leg**: `tests/adopter-ci.test.cjs` - every job in the four lanes must carry the guard, must keep `pull_request:` (#339), and must keep the repo half. Proved by deleting the guard from the adopter lane: the leg names it.
+- **Receipts**: `npm test` 812 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0; `npm run lint:pins` PASS (26 refs, 8 workflows).

@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a staging promotion PR no longer runs the battery twice (T326-CORE-SJG5P, #383)
+
+#339 added a bare `pull_request:` trigger so family PRs got a battery receipt, but the family flow is staging -> main: the PR head *is* staging, which the `push` trigger already covers. One promotion commit produced four runs (two events x the battery and the docs lane), and every job appeared twice in the check list.
+
+Every job that runs on a pull request now carries the guard from #383: it skips when the head is *this* repo's `staging`, and keeps running for a fork whose branch happens to be called staging (`head.repo.full_name == github.repository` is part of the test). The push run on staging is the receipt for that commit, so branch protection still sees a `battery` success for the SHA. Applied to the dogfood's `test.yml` and `docs-deploy.yml`, the stamped adopter `test.yml`, and the hand-kept site template `docs-deploy.yml`.
+
 ### Fixed: a tree-local publish connector is refused by name, not promised (T325-CORE-WZYCZ, #405)
 
 `labs/prd-multi-registry-release-lanes.md` said a tree "may ship `publish/<id>.cjs` ... held to the same contract", and `lib/publish/index.cjs` repeated it. Nothing loaded one - not the renderer, not the lane gate - so the promise misled twice. The trust boundary is the reason it stays retired: `check-release-lane` runs in every adopter's checkout, and a gate that `require`s adopter code is a different gate than one that reads files.
