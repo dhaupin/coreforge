@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added: every gate is proven by a test that runs it (T304-CORE-7QK2M)
+
+The battery's discipline is "a bug caught twice becomes a gate", and nothing checked that a gate still fires. `contracts.test.cjs` asserted that `lib/gates/check-mount.cjs` EXISTED - no test ran it, so the rule (a root-absolute asset breaks under a subpath) could have stopped refusing with every leg green - and the version-census wrapper had no test at all (`tests/version-census.test.cjs` proves the library behind it). Both now have behavioural tests through their own exit codes, and `tests/gate-reach.test.cjs` is the census that keeps the family honest: every `lib/gates/check-*` must be named in a test file that spawns a process, with an explicit allow-list whose entries fail once they grow a test. Proved by moving one test file aside: the census names `check-mount.cjs`.
+
 ### Fixed: a broken identity reads the same in every verb (T303-CORE-0H96K)
 
 House rule 3 says a top-level refusal prints `verb: FAIL (code: message)`, and three verbs did not. `check` printed the bare `coreforge_bad_site_config: ...` line with no verb, and only after it had already read the config once for the docs switch; `doctor` printed the same bare line and then carried on into advice (`run coreforge sync`) that a config that cannot parse makes impossible; `build` had a bespoke sentence for a tree with no `web/` and none at all for a broken identity. All five verbs now open with their own name (`check`, `doctor`, `build`, `sync`, `update`), and `doctor` stops at the refusal instead of grading surfaces it cannot read.
