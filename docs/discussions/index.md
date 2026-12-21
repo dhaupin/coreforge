@@ -21,13 +21,16 @@ Prose on these pages flows - paragraphs keep their natural length, and nothing i
 
 ## The index
 
+One row per post, newest first by version. `check-discussion` reads this table: a post with no row, a row with no post, a row whose version column disagrees with the file it links, and a `live` cell outside the two forms are all refused by line.
+
 | post | version | live |
 | --- | --- | --- |
 | [Announcing coreforge v1.10.0](/coreforge/discussions/announcing-v1.10.0/) | 1.10.0 | staged - not on npm yet |
-| [Announcing coreforge v1.9.0](/coreforge/discussions/announcing-v1.9.0/) | 1.9.0 | 2026-12-19 |
-| [Announcing coreforge v1.8.2](/coreforge/discussions/announcing-v1.8.2/) | 1.8.2 | 2026-12-05, this cut |
-| [Announcing coreforge v1.8.1](/coreforge/discussions/announcing-v1.8.1/) | 1.8.1 | 2026-12-05, this cut |
-| [Announcing coreforge v1.8.0](/coreforge/discussions/announcing-v1.8.0/) | 1.8.0 | 2026-12-05, this cut |
+| [Announcing coreforge v1.9.0](/coreforge/discussions/announcing-v1.9.0/) | 1.9.0 | 2026-12-19 on npm |
+| [Announcing coreforge v1.8.3](/coreforge/discussions/announcing-v1.8.3/) | 1.8.3 | 2026-12-16 on npm |
+| [Announcing coreforge v1.8.2](/coreforge/discussions/announcing-v1.8.2/) | 1.8.2 | 2026-12-16 on npm |
+| [Announcing coreforge v1.8.1](/coreforge/discussions/announcing-v1.8.1/) | 1.8.1 | 2026-12-16 on npm |
+| [Announcing coreforge v1.8.0](/coreforge/discussions/announcing-v1.8.0/) | 1.8.0 | 2026-12-16 on npm |
 | [Announcing coreforge v1.7.0](/coreforge/discussions/announcing-v1.7.0/) | 1.7.0 | 2026-12-14 on npm |
 | [Announcing coreforge v1.6.0](/coreforge/discussions/announcing-v1.6.0/) | 1.6.0 | 2026-12-14 on npm |
 | [Announcing coreforge v1.5.1](/coreforge/discussions/announcing-v1.5.1/) | 1.5.1 | 2026-12-14 on npm |
@@ -47,6 +50,6 @@ Prose on these pages flows - paragraphs keep their natural length, and nothing i
 | [Announcing coreforge v1.1.2](/coreforge/discussions/announcing-v1.1.2/) | 1.1.2 | 2026-12-04 on npm |
 | [Announcing coreforge v1.1.1](/coreforge/discussions/announcing-v1.1.1/) | 1.1.1 | 2026-12-03 on npm |
 | [Announcing coreforge v1.1.0](/coreforge/discussions/announcing-v1.1.0/) | 1.1.0 | 2026-12-03 on npm |
-| [Announcing coreforge v1.0.0](/coreforge/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-11-13 on npm |
 | [Announcing coreforge v1.0.2](/coreforge/discussions/announcing-v1.0.2/) | 1.0.2 | 2026-12-03 on npm |
 | [Announcing coreforge v1.0.1](/coreforge/discussions/announcing-v1.0.1/) | 1.0.1 | 2026-12-03 on npm |
+| [Announcing coreforge v1.0.0](/coreforge/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-11-13 on npm |

@@ -9,6 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Fixed: the release trail matches the registry, and a gate reads the index (T311-CORE-TWA73)
+
+Three gaps in the trail a reader uses to check what shipped, all found by reading it against the registry instead of against itself.
+
+- **v1.8.3 shipped with no post.** It is on npm, it has a changelog section, and `docs/discussions/index.md` jumped 1.8.2 -> 1.9.0. `announcing-v1.8.3.md` records what that tag contained, written from the published tarball rather than from memory: the adopter's lane template was missing the `mode: dry-run` its shell sibling had, so the first dry-run against a stamped tree was refused by GitHub before a job started, and the guard test rendered only the flavor that worked.
+- **`## [1.7.1]` was a section for a release that never happened.** No `v1.7.1` tag, no 1.7.1 on npm, and the 1.8.0 tarball's own `CHANGELOG.md` carries those five entries under `[1.8.0]` - which is where they are again. The 1.8.x headings are dated `2026-12-16` (the registry's dates) rather than `12-05`, in the same pass: `check-changelog` cannot see a date, so nothing else would have caught it.
+- **The index's `live` column and its order.** Four rows still said `this cut` or a bare date after the two-form rule landed, the tail ran `1.0.0, 1.0.2, 1.0.1`, and 1.8.3 had no row at all. Every row now carries a registry date, and the table is newest-first.
+
+`check-discussion` reads the index now, which is the part that keeps it true: every post on disk has a row, every row links a post that exists, a row's version column agrees with the file it names, the `live` cell is one of the two forms, and the table runs newest first by version. Each leg fails at `docs/discussions/index.md:LINE`. `nav_order:` also leaves the 27 release posts - #396 took it off the pages and left it in the one place the gate used to demand it.
+
 ### Fixed: the release index claimed a version npm was not serving (T309-CORE-VJJYP)
 
 `docs/discussions/index.md` listed 1.10.0 with a date and "this cut" while `npm view coreforge version` answered 1.9.0 and no `v1.10.0` tag existed - a live docs page announcing a release the registry had never made, which is the "fiction by promotion" the index's own Timing rule forbids. The `live` column now has two forms and nothing else: `staged - not on npm yet` while a version is prepared, `<date> on npm` once it is served, and the flip belongs in the commit that first serves it. `DEPLOY.md`'s release sequence says the same thing at the step that writes the row, because the ritual and the convention are the same rule in two files.
@@ -662,7 +672,7 @@ Two tests prove it: the dry-run check renders **both flavors**, and a new one re
 
 Hand-written guards in the shipped fragments are now redundant. They stay for one release because they document the intent, and because removing them and the renderer's coverage in the same commit would leave nothing to compare against.
 
-## [1.8.3] - 2026-12-05
+## [1.8.3] - 2026-12-16
 
 ### Fixed: the adopter lane missed the third mode
 
@@ -672,7 +682,7 @@ The guard test rendered the shell flavor, so it was green on the half that worke
 
 The same shape of mistake as a floating Action ref: a guard that covers one surface reads as coverage and is not.
 
-## [1.8.2] - 2026-12-05
+## [1.8.2] - 2026-12-16
 
 ### Added: `mode: dry-run`
 
@@ -688,7 +698,7 @@ Proved on a dispatch: the npm job ran green, release and verify skipped.
 
 `docs/release-lanes.md` and `docs/connectors.md` describe the third mode and the composed-guard rule. `DEPLOY.md` names `.coreforge/stamp.json` as a version surface with the bump sequence - the 1.8.1 cut was refused there after the tag was pushed. And `publish declare` says that it writes the config and the lane but not the derived surfaces, which is how a tree's `web/src/site.config.js` drifts until `sync-check` catches it.
 
-## [1.8.1] - 2026-12-05
+## [1.8.1] - 2026-12-16
 
 ### Fixed: everything the first real cut of the lane found
 
@@ -704,7 +714,7 @@ The gh ladder also polls for the release object, the way the npm leg already pol
 
 `pypi:` with nothing after the colon was accepted and written back as a second distribution, which would have rendered a job reading a distribution named `''`. It normalizes to `pypi`. And a qualified entry is validated by its connector (`pypi`), not by its whole string, so `pypi:native` is no longer refused as an unknown registry.
 
-## [1.8.0] - 2026-12-05
+## [1.8.0] - 2026-12-16
 
 ### Changed: the release lane takes what mycelium's had, minus the weight
 
@@ -833,23 +843,6 @@ The profile registry declares `docs` as docs-only, and `create` then demanded `-
 
 `AGENTS.md` opened the version protocol with "1.4.0 today" while `package.json` read 1.8.0 - three releases of drift in the file an agent reads first. The heading is numberless; the tree and the census hold the number, which is the family's own law for a doc that would otherwise drift.
 
-### Added: shared pages, one source for both halves
-
-The why, what, and how pages shipped twice: a JSX page on the landing and a hand-kept docs page, the same argument written out in both, and nothing that noticed when they disagreed.
-
-A page that appears on both halves now lives once, as `web/src/shared/<name>.md`. The landing renders it through `web/src/components/Markdown.jsx`, a dependency-free subset (headings, paragraphs, lists, fenced code, quotes, inline code/bold/italic/links) chosen so the docs lane can render the same source. `coreforge sync` projects that body into `docs/<name>.md` with the frontmatter the docs lane owns (permalink, layout) plus the page's own title, description, and nav_order. Links are written root-relative and the projection prefixes `site.baseurl`, so one body serves a site at the domain root and a site at a project path.
-
-The ownership split is the point of the seam: `web/src/shared/` is site-owned, so `update` never rewrites the words, and `docs/<name>.md` is GENERATED, so a hand edit is drift and `sync --check` refuses it. A tree stamped before the pages existed reports them under `needs:` and `--write-needs` seeds them with the route entry to add. A docs-only tree keeps `web/src/shared/` with the rest of its content, because those pages are prose, not a build surface.
-
-Action item for a site that has edited its own `docs/why.md`, `docs/what.md`, or `docs/how.md`: those files are generated now. Move the prose into `web/src/shared/<name>.md` before the next sync, or the projection will overwrite it.
-
-### Fixed: the dogfood's own theme pack said `__NAME__`
-
-`web/src/themes/default.css` opened with `/* __NAME__ shell theme`, so the pack the shell's own site ships carried the scaffold token. Generated surfaces were never wrong - `sync` fills the token into `active.css` and `docs-theme.css` - but the source pack read as a template on the site that defines the template. The dogfood pack names `coreforge` now, and the token lives only in `templates/site/`, which is where a stamp copies it from. The battery pins both halves: the template still carries the placeholder (the fill stays load-bearing), and the dogfood's pack names the site.
-
-
-## [1.7.1] - 2026-12-05
-
 
 ### Added: a fifth paint scheme, citron
 
@@ -878,6 +871,21 @@ Three pages now carry that, each on both surfaces: `/why/` is the problem and th
 ### Fixed: the webmanifest colour is the pack's paper, not a literal
 
 `sync` wrote `background_color` and `theme_color` as `#edf3f2`, the LIGHT paper of the default pack, into every tree's `site.webmanifest`. On a dark site that is a pale status bar and a pale splash screen before first paint - the one colour the pack cannot reach, because the manifest is read by the browser before any CSS parses. The renderer now reads the default scheme's dark paper from the pack (the same value `theme-boot.js` applies pre-paint), falling back to the shell's built-in pack when a tree's own pack does not resolve. The test asserts the manifest equals the pack's `--paper` and is not the light literal.
+
+### Added: shared pages, one source for both halves
+
+The why, what, and how pages shipped twice: a JSX page on the landing and a hand-kept docs page, the same argument written out in both, and nothing that noticed when they disagreed.
+
+A page that appears on both halves now lives once, as `web/src/shared/<name>.md`. The landing renders it through `web/src/components/Markdown.jsx`, a dependency-free subset (headings, paragraphs, lists, fenced code, quotes, inline code/bold/italic/links) chosen so the docs lane can render the same source. `coreforge sync` projects that body into `docs/<name>.md` with the frontmatter the docs lane owns (permalink, layout) plus the page's own title, description, and nav_order. Links are written root-relative and the projection prefixes `site.baseurl`, so one body serves a site at the domain root and a site at a project path.
+
+The ownership split is the point of the seam: `web/src/shared/` is site-owned, so `update` never rewrites the words, and `docs/<name>.md` is GENERATED, so a hand edit is drift and `sync --check` refuses it. A tree stamped before the pages existed reports them under `needs:` and `--write-needs` seeds them with the route entry to add. A docs-only tree keeps `web/src/shared/` with the rest of its content, because those pages are prose, not a build surface.
+
+Action item for a site that has edited its own `docs/why.md`, `docs/what.md`, or `docs/how.md`: those files are generated now. Move the prose into `web/src/shared/<name>.md` before the next sync, or the projection will overwrite it.
+
+### Fixed: the dogfood's own theme pack said `__NAME__`
+
+`web/src/themes/default.css` opened with `/* __NAME__ shell theme`, so the pack the shell's own site ships carried the scaffold token. Generated surfaces were never wrong - `sync` fills the token into `active.css` and `docs-theme.css` - but the source pack read as a template on the site that defines the template. The dogfood pack names `coreforge` now, and the token lives only in `templates/site/`, which is where a stamp copies it from. The battery pins both halves: the template still carries the placeholder (the fill stays load-bearing), and the dogfood's pack names the site.
+
 
 ## [1.7.0] - 2026-12-14
 

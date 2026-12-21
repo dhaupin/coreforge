@@ -32,15 +32,28 @@ A release.
 - The thing is not broken now.
 `
 
-function tree({ version = '1.10.0', changelog = GOOD_CHANGELOG, files = ['CHANGELOG.md'], post = null } = {}) {
+function tree({ version = '1.10.0', changelog = GOOD_CHANGELOG, files = ['CHANGELOG.md'], post = null, index = 'auto' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-release-'))
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'acme', version, files }, null, 2))
   if (changelog !== null) fs.writeFileSync(path.join(root, 'CHANGELOG.md'), changelog)
   if (post !== null) {
     fs.mkdirSync(path.join(root, 'docs', 'discussions'), { recursive: true })
     fs.writeFileSync(path.join(root, 'docs', 'discussions', `announcing-v${version}.md`), post)
+    if (index !== null) {
+      fs.writeFileSync(path.join(root, 'docs', 'discussions', 'index.md'), index === 'auto' ? indexFor(version) : index)
+    }
   }
   return root
+}
+
+// The index is the way in, so a green fixture carries one row for its post.
+function indexFor(version, live = '2026-12-19 on npm') {
+  return `# Release posts
+
+| post | version | live |
+| --- | --- | --- |
+| [Announcing v${version}](discussions/announcing-v${version}/) | ${version} | ${live} |
+`
 }
 
 // The four docs-lane fields plus the post's own version. `nav_order:` is NOT
@@ -139,6 +152,57 @@ test('discussion: a tree with no docs lane is skipped, not failed', () => {
   const r = run(DISCUSSION_GATE, tree())
   assert.equal(r.code, 0, r.out)
   assert.match(r.out, /DISCUSSION: SKIP/)
+})
+
+// The index is the way in. None of these were refused before #395: a post with
+// no row, a row with no post, a row whose two halves disagree, a live cell in
+// some third form, and a table that is not newest-first.
+
+test('discussion: a post with no row in the index is refused', () => {
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST, index: '# Release posts\n\nNo table yet.\n' }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /announcing-v1\.10\.0\.md: no row in docs\/discussions\/index\.md/)
+})
+
+test('discussion: a post and no index at all is refused', () => {
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST, index: null }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /docs\/discussions\/index\.md: no index - 1 post\(s\) on disk/)
+})
+
+test('discussion: a row linking a post nobody wrote is refused by line', () => {
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST, index: indexFor('1.9.0') }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /index\.md:5: row links discussions\/announcing-v1\.9\.0\/ but docs\/discussions\/announcing-v1\.9\.0\.md does not exist/)
+})
+
+test('discussion: a row whose version column disagrees with its link is refused', () => {
+  const index = indexFor('1.10.0').replace('| 1.10.0 | 2026-12-19 on npm |', '| 1.9.0 | 2026-12-19 on npm |')
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST, index }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /index\.md:5: version column says 1\.9\.0 but the row links 1\.10\.0/)
+})
+
+test('discussion: a live cell in a third form is refused', () => {
+  const r = run(DISCUSSION_GATE, tree({ post: GOOD_POST, index: indexFor('1.10.0', '2026-12-19, this cut') }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /live cell "2026-12-19, this cut" is neither/)
+})
+
+test('discussion: a table that is not newest-first is refused', () => {
+  const root = tree({ post: GOOD_POST, index: indexFor('1.10.0') })
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', 'announcing-v1.9.0.md'), GOOD_POST.replace(/1\.10\.0/g, '1.9.0'))
+  const index = `# Release posts
+
+| post | version | live |
+| --- | --- | --- |
+| [Announcing v1.9.0](discussions/announcing-v1.9.0/) | 1.9.0 | 2026-12-19 on npm |
+| [Announcing v1.10.0](discussions/announcing-v1.10.0/) | 1.10.0 | 2026-12-19 on npm |
+`
+  fs.writeFileSync(path.join(root, 'docs', 'discussions', 'index.md'), index)
+  const r = run(DISCUSSION_GATE, root)
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /1\.9\.0 sits above 1\.10\.0 - the table runs newest first, by version/)
 })
 
 // A stamp ships a starter changelog (`## [Unreleased]` and nothing else) and a

@@ -18,4 +18,10 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 ## The index
 
-Add a row here for each release post as it ships.
+Add a row here for each release post as it ships, newest first by version:
+
+```text
+| [Announcing vX.Y.Z](discussions/announcing-vX.Y.Z/) | X.Y.Z | <date> on npm |
+```
+
+`check-discussion` refuses a post with no row, a row with no post, and a `live` cell that is neither `<date> on npm` nor `staged - not on npm yet`.

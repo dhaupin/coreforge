@@ -1,12 +1,10 @@
 ---
-nav_order: 9
 permalink: discussions/announcing-v1.1.6/
 layout: default
 title: Announcing coreforge v1.1.6
 description: coreforge v1.1.6 - the theme-default patch. The shell honors site.config.js's defaultMode and defaultScheme on both surfaces, and the docs title falls back cleanly.
 version: 1.1.6
 ---
-nav_order: 9
 
 # Announcing coreforge v1.1.6
 
