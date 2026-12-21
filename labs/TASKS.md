@@ -1740,3 +1740,12 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **The cost is a lying queue.** The next session reads the issue list as the work list, so done work reads as pending and gets re-implemented or re-investigated. That is exactly the "the log is the memory" failure house rule 8 names.
 - **Fix:** AGENTS.md house rule 12 now says the keyword is inert here and the issue is closed by hand on merge, naming the PR and the task key. Done for all five above (with an AI-disclosure line and the reason), and for #325 against #340.
 
+### T296-CORE-Q0XYM 2026-12-21 - the identity contract reaches its consumers, and two gates learn to fire
+
+- **The adoption is in 1.10.0 and it holds.** `site-identity` is the exact devDependency, `tests/identity-contract.test.cjs` holds the shipped `site.config.js` to it and reads `web/ssr.config.js` the way prestruct does, and `lib/identity.mjs` composes the shell's stricter config on top of the package's base contract. The package's own hole (a `url` with credentials, a query or a fragment) is fixed at the source in `dhaupin/site-identity#3` rather than papered over here - #376 tracks dropping the duplicate origin regex once a release carries it.
+- **The family picked it up.** prestruct 1.8.0 and freestruct 1.7.0 (both cut, untagged) now hold their identity, engine config and docs-lane `_config.yml` to the one contract, and both docs headers gained the suite launcher (#182 / #102).
+- **`check-docs-style` had a rule that could never fire.** The separator guard read `/^|[\s|:-]*$/` - an empty first alternative, so `!test(line)` was always false - and the row rule reported nothing since it was written (#364). Escaped, it fires, and its first catch was the fixture that had been asserting its silence (#375).
+- **The block rule that was missing** landed in #366 for #363: a contiguous run of `|` rows is one table and needs its separator at index 1, so a paragraph dropped into a table is refused at the row that became a header.
+- Receipts: `npm test` 768 tests / 765 pass / 0 fail; `npm run check` 0; `DOCS STYLE` PASS over `docs/` (36 files) and `templates/site` (9 files).
+- **No tags.** coreforge 1.10.0, prestruct 1.8.0, freestruct 1.7.0 and site-identity 1.0.1 are prepared on `staging`; the tags and the publishes are the maintainer's gate.
+
