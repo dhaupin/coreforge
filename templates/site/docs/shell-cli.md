@@ -21,11 +21,11 @@ The identity lives once, in `site.config.js`. Every other surface derives from i
 | `coreforge check [dir]` | run the gates over the tree. This is the verb CI calls. |
 | `coreforge doctor [dir]` | the truth battery: config, placeholder residue, derived freshness, the lane, the receipt, then every gate. `--resolve` also probes `docs.url` over the network. Exit 0 is PASS only when nothing failed. |
 | `coreforge update [dir]` | move the shell to the installed coreforge without clobbering the site. `--check` reports and exits 1 when behind; `--dry-run` prints; `--adopt` baselines a pre-receipt site; `--write-needs` seeds the site-owned seams the new shell imports. A pin it moves refreshes that package's lockfile in the same run. |
-| `coreforge publish declare` | write `.github/workflows/publish.yml` from the tree's own `release:` declaration. `--publishes npm,pypi,crates` declares the publishers (and creates `release.config.json` in a tree that keeps no `site.config.js`); `--check` compares the lane on disk with the one this tool renders and exits 2 when they differ. |
+| `coreforge publish declare` | write `.github/workflows/publish.yml` from the tree's own `release:` declaration. `--publishes npm,pypi,crates` declares the publishers (and creates `release.config.json` in a tree that keeps no `site.config.js`); `--check` compares the lane on disk with the one this tool renders and exits 1 on a difference, naming the first line that disagrees; exit 2 is the other refusal, a declaration it cannot read (an unknown registry, no publishers). |
 
 Every verb takes `--root <dir>` to act on another tree, which is what the fleet tools use when they walk the family from one checkout; the positional `[dir]` does the same thing.
 
-The release verbs (called by the stamped `publish.yml`):
+The release verbs, and the prose tool:
 
 | verb | what it does |
 | ---- | ------------ |
@@ -78,6 +78,8 @@ A required answer that is missing is refused by name. A token that survives the 
 - no `site.config.js` (the tree is not a stamped site);
 - placeholder residue anywhere in the shipped tree - an unfilled template token, a leftover todo marker, a placeholder name left behind;
 - a stale derived surface (`sync --check` disagrees);
+- a publish lane that is not the lane this coreforge renders (`publish declare --check` disagrees);
+- a stamp receipt that names a version other than the installed one (a stamped tree with no receipt gets a notice rather than a failure, and `update --adopt` records the baseline);
 - a failing gate.
 
 Generated green is never shipped. An unfilled slot is a failure, not a warning.
