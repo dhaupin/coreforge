@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Fixed: a docs page the menu does not reach is refused by name (T310-CORE-BM7FS)
+
+The docs menu is the only way into most pages, and nothing proved a page was in it. The starter nav linked 3 of the 8 pages the template ships, so every fresh stamp served six pages that were in the sitemap and reachable only by typing the URL; the dogfood's own menu had dropped `connectors` and `release-lanes` the same way. The two linked each other, so "somebody links it" would have called both found - the rule is menu membership, not reachability.
+
+`check-docs-links` now refuses a page whose permalink is neither a `docs/_data/nav.yml` entry nor under one (a section index covers its own pages, which is how release posts and a package's projected pages are covered), naming the file and the permalink. `noindex: true` is the escape for a page meant to be served and not surfaced - the layout already renders it as a robots tag. Both menus list every page their tree ships, and a test runs the gate against `templates/site` so a shell page that ships unlisted fails the battery.
+
 ### Fixed: `nav_order:` is gone, because nothing read it (T308-CORE-F0MYZ)
 
 `check-discussion` required five frontmatter fields from a release post and listed `nav_order:` among them, and the eight docs pages carried one too. Nothing in the lane read the field: the sidebar is `docs/_data/nav.yml`-driven, the layout sorts by nothing, and the one reader that does exist - `lib/docs-packages.mjs`, which sorts a package's projected pages - never sees a hand-written page. So it was a second, silently wrong ordering claim sitting beside the nav that actually decides the sidebar, and an adopter following the template's own instructions (which never mentioned it) got a red gate on its first cut.

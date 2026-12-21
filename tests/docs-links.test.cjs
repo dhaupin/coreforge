@@ -28,6 +28,11 @@ function fixture(body, baseurl = '/demo') {
     '---\npermalink: /\nlayout: default\ntitle: "Home"\n---\n\n# Home\n\n' + body + '\n')
   fs.writeFileSync(path.join(root, 'docs', 'guide.md'),
     '---\npermalink: /guide\nlayout: default\ntitle: "Guide"\n---\n\n# Guide\n')
+  // The menu is a required surface: a page it does not reach fails the gate, so
+  // every fixture ships a menu that lists its pages (the rule has its own legs).
+  fs.mkdirSync(path.join(root, 'docs', '_data'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'docs', '_data', 'nav.yml'),
+    '- title: Start\n  items:\n  - title: Home\n    url: /\n  - title: Guide\n    url: /guide\n')
   return root
 }
 
@@ -71,6 +76,8 @@ test('a page under a one-letter prefix is not read as a stripped prefix', () => 
     '---\npermalink: /release-lanes/\nlayout: default\ntitle: "Release"\n---\n\n# Release\n')
   fs.writeFileSync(path.join(root, 'docs', 'index.md'),
     '---\npermalink: /\nlayout: default\ntitle: "Home"\n---\n\n# Home\n\nSee [release](/r/release-lanes/).\n')
+  fs.writeFileSync(path.join(root, 'docs', '_data', 'nav.yml'),
+    '- title: Start\n  items:\n  - title: Home\n    url: /\n  - title: Guide\n    url: /guide\n  - title: Release\n    url: /release-lanes/\n')
   const r = run(root)
   assert.equal(r.code, 0, r.out)
   assert.match(r.out, /DOCS LINKS: PASS/)
@@ -168,4 +175,57 @@ test('a fragment may ride outside the resolver', () => {
   const bad = run(fixture('See [nope]({{ \'/nope\' | relative_url }}#top).'))
   assert.equal(bad.code, 1, bad.out)
   assert.match(bad.out, /bad permalink/)
+})
+
+// The menu is the only way into most docs pages, and nothing proved a page was
+// in it: the starter nav linked 3 of the 8 pages the template ships (six
+// unlisted in every stamp), and the dogfood's own menu had dropped connectors
+// and release-lanes. Those two linked each other, so an inbound-link rule would
+// have called both found - the rule is menu membership, not reachability.
+function addPage(root, rel, permalink, extra = '') {
+  const file = path.join(root, 'docs', rel)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, `---\npermalink: ${permalink}\nlayout: default\ntitle: "T"\ndescription: "d"${extra}\n---\n\n# T\n`)
+}
+
+test('a page the menu does not reach is refused, by file and permalink', () => {
+  const root = fixture('See [guide](/demo/guide).')
+  try {
+    addPage(root, 'extra.md', '/extra')
+    const r = run(root)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /UNLISTED \(no docs\/_data\/nav\.yml entry\) in extra\.md -> \/extra/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a page under a listed section is found through its index', () => {
+  const root = fixture('See [guide](/demo/guide).')
+  try {
+    fs.writeFileSync(path.join(root, 'docs', '_data', 'nav.yml'),
+      '- title: Start\n  items:\n  - title: Home\n    url: /\n  - title: Guide\n    url: /guide\n  - title: Posts\n    url: /posts/\n')
+    addPage(root, 'posts/one.md', '/posts/one/')
+    const r = run(root)
+    assert.equal(r.code, 0, r.out)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('noindex: true is the escape for a page meant to be served and not surfaced', () => {
+  const root = fixture('See [guide](/demo/guide).')
+  try {
+    addPage(root, 'thanks.md', '/thanks/', '\nnoindex: true')
+    const r = run(root)
+    assert.equal(r.code, 0, r.out)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the template tree passes its own gate - every page it ships is in its menu', () => {
+  const r = run(path.join(__dirname, '..', 'templates', 'site'))
+  assert.equal(r.code, 0, r.out)
+  assert.doesNotMatch(r.out, /UNLISTED/)
 })
