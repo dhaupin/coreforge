@@ -644,3 +644,35 @@ test('a nested npm pack ignores an inherited npm_config_dry_run', () => {
     fs.rmSync(work, { recursive: true, force: true })
   }
 })
+
+// ---- the source tarball is read from the same root as the archive ---------
+// `git archive` in a subdirectory lists that subdirectory's paths; GitHub's
+// source tarball always carries the repository root. Comparing them raw
+// reported a package's own src/ as missing and the whole repo as extra, and
+// reddened a cut whose tarball was correct.
+
+test('the GH source listing is narrowed to the archive root before the sets are compared', () => {
+  const { sourceSetDiff } = require(script)
+  const arch = ['src/', 'src/index.ts', 'package.json']
+  const gh = [
+    'appstruct-abc/',
+    'appstruct-abc/lib/',
+    'appstruct-abc/lib/api/',
+    'appstruct-abc/lib/api/src/',
+    'appstruct-abc/lib/api/src/index.ts',
+    'appstruct-abc/lib/api/package.json',
+    'appstruct-abc/.github/',
+    'appstruct-abc/.github/workflows/publish.yml',
+  ]
+  assert.deepEqual(sourceSetDiff(arch, gh, 'lib/api/'), { missing: [], extra: [] })
+  // At the repository root the whole tarball is the tree, as before.
+  assert.deepEqual(sourceSetDiff(['a.ts'], ['r-x/', 'r-x/a.ts'], ''), { missing: [], extra: [] })
+})
+
+test('a real drift under the archive root is still reported, by name', () => {
+  const { sourceSetDiff } = require(script)
+  const arch = ['src/index.ts']
+  const gh = ['r-x/', 'r-x/lib/api/src/index.ts', 'r-x/lib/api/src/extra.ts']
+  const diff = sourceSetDiff(arch, gh, 'lib/api/')
+  assert.deepEqual(diff.extra, ['src/extra.ts'])
+})
