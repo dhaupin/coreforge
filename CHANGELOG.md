@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the house rules are numbered 1..13, and the numbers mean something (T307-CORE-AZ1J0)
+
+`AGENTS.md` numbered its house rules 1, 2, 3, 4, 5, 6, 7, 8, 10, 9, 11, 12, 12 - two rules claiming `12`, and `9` sitting after `10` - while three other files cite them by number (`check-prose.cjs` names rule 9, `labs/TASKS.md` names rule 10 and rule 12 twice). The list is now 1..13 in order, and the citations still point at the rules they name: prose flow stays 9, the atomic-plant rule stays 10, and the battery rule stays 12 because two recorded sessions cite it by that number - the monorepo projection moved to 13.
+
+Three claims in the same file were stale and are corrected: the `docs/` layout line named six pages while the rig serves nine, the `_data/nav.yml` line did not say that every page needs an entry (which `check-docs-links` now refuses), and the command block called `npm run check` "the five gates" when it runs the whole battery.
+
 ### Fixed: a docs page cannot claim a release the tree does not ship (T306-CORE-2WQ4V)
 
 Three docs pages - `theme.md`, `connectors.md`, `release-lanes.md` - still said `version: 1.9.0` on a 1.10.0 tree. The templates carry `version: __SITE_VERSION__`, so the field is stamped at `create` and meant to follow the release, and nothing compared it with `package.json`: the finding surfaced as a conflict file in `.coreforge/updates/` that an `update` proposed and nobody merged, which is the quietest possible way for a page to describe a release that no longer exists. `check-docs-frontmatter` now refuses a `version:` that disagrees with the tree's packaged version, naming both numbers at the page's own path; a page under `docs/discussions/` is exempt because an announcement states the release it announces, and dated history keeps its era wording.
