@@ -9,6 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Fixed: `nav_order:` is gone, because nothing read it (T308-CORE-F0MYZ)
+
+`check-discussion` required five frontmatter fields from a release post and listed `nav_order:` among them, and the eight docs pages carried one too. Nothing in the lane read the field: the sidebar is `docs/_data/nav.yml`-driven, the layout sorts by nothing, and the one reader that does exist - `lib/docs-packages.mjs`, which sorts a package's projected pages - never sees a hand-written page. So it was a second, silently wrong ordering claim sitting beside the nav that actually decides the sidebar, and an adopter following the template's own instructions (which never mentioned it) got a red gate on its first cut.
+
+The field is removed from the eight pages (three of them generated from `web/src/shared/`, so the source moved with them), from their template copies, and from the gate's required list - a tree that still carries one is not refused, it is inert.
+
 ### Docs: the house rules are numbered 1..13, and the numbers mean something (T307-CORE-AZ1J0)
 
 `AGENTS.md` numbered its house rules 1, 2, 3, 4, 5, 6, 7, 8, 10, 9, 11, 12, 12 - two rules claiming `12`, and `9` sitting after `10` - while three other files cite them by number (`check-prose.cjs` names rule 9, `labs/TASKS.md` names rule 10 and rule 12 twice). The list is now 1..13 in order, and the citations still point at the rules they name: prose flow stays 9, the atomic-plant rule stays 10, and the battery rule stays 12 because two recorded sessions cite it by that number - the monorepo projection moved to 13.

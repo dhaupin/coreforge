@@ -3,7 +3,6 @@ permalink: /
 layout: default
 title: __NAME__ docs
 description: The docs for __NAME__. Replace this page with your own.
-nav_order: 1
 ---
 
 # __NAME__ docs

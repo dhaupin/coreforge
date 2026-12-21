@@ -3,7 +3,6 @@ permalink: /
 layout: default
 title: coreforge docs
 description: The docs rig the struct family ships sites from - this page proves the shell builds, searches, and highlights with your brand aboard.
-nav_order: 1
 ---
 
 # coreforge docs

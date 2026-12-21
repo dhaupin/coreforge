@@ -1835,3 +1835,11 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - **Renumbered 1..13 with every citation preserved**: prose flow stays 9, atomic plant stays 10, the battery stays 12 (the monorepo projection moves 12 -> 13, the only rule no file cites by number).
 - **Three stale claims in the same file**: the `docs/` layout line listed six pages (the rig serves nine - connectors, release-lanes and discussions/ were missing); the `_data/nav.yml` line did not say every page needs an entry, which `check-docs-links` now refuses (T306); and the command block called `npm run check` "the five gates" when it runs the full battery (39 PASS lines, 4 SKIP).
 - **Receipts:** `npm run check` 0 (`PROSE`, `LANGUAGE`, `CHANGELOG` all PASS); `npm run lint:docs` 0. No code changed.
+
+### T308-CORE-F0MYZ 2026-12-21 - `nav_order:` was required by a gate and read by nothing
+
+- **The field**: `check-discussion` demanded `nav_order:` from every release post, and the eight docs pages carried it. Nothing in the docs lane reads it - the sidebar is `docs/_data/nav.yml`-driven, and the layout sorts by nothing. Its one reader in the tree is `lib/docs-packages.mjs`, which sorts a package's projected pages and never sees a hand-written page.
+- **Why it mattered**: it was a second ordering claim beside the nav that actually decides the sidebar, so the two could disagree with nothing to fail; and an adopter following the template's instructions (which never mention the field) got a red gate on its first cut.
+- **The change**: removed from the 8 dogfood pages (3 of them generated from `web/src/shared/` by `sync`, so the source moved first) + 8 template copies (`npm run template` re-cut them), dropped from the gate's required list; the gate accepts a post with or without it (inert, not refused) - two new legs in `tests/release-docs.test.cjs` prove both directions.
+- **Scope note**: `version:` in the same frontmatter is a separate question and is NOT touched here.
+- **Receipts**: `npm test` / `npm run check` / `npm run lint:docs` green; `template:check` PASS (both sides edited in step).
