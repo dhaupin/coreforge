@@ -68,3 +68,29 @@ test('the stamped battery compiles the packages and rehearses the cut', () => {
   }
 });
 
+
+// A promotion PR's head IS staging, and the push trigger already runs the same
+// tree - so one commit produced four runs (two events x two lanes) and every
+// job appeared twice in the PR's check list (#383). The guard keeps the PR
+// trigger for real PRs and for a fork whose branch happens to be called
+// staging, which is why the repo half of the test is part of the receipt.
+test('a PR whose head is this repo\'s staging does not run the lane twice (#383)', () => {
+  const lanes = [
+    LANE,
+    join(REPO, '.github/workflows/test.yml'),
+    join(REPO, '.github/workflows/docs-deploy.yml'),
+    join(REPO, 'templates/site/.github/workflows/docs-deploy.yml'),
+  ];
+  for (const lane of lanes) {
+    const doc = yaml.load(readFileSync(lane, 'utf8'));
+    // js-yaml reads the bare key `on:` as boolean true (YAML 1.1).
+    const triggers = doc.on || doc[true] || {};
+    assert.ok('pull_request' in triggers, `${lane} lost its pull_request trigger (#339)`);
+    for (const [id, job] of Object.entries(doc.jobs)) {
+      const cond = String(job.if || '');
+      assert.match(cond, /github\.event_name == 'push'/, `${lane} job ${id} has no dedupe guard`);
+      assert.match(cond, /pull_request\.head\.repo\.full_name == github\.repository/, `${lane} job ${id} would skip a fork's staging PR`);
+      assert.match(cond, /pull_request\.head\.ref == 'staging'/, `${lane} job ${id} does not name the head it dedupes`);
+    }
+  }
+});

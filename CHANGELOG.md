@@ -34,6 +34,28 @@ tarball that was correct:
   the monorepo's `appstruct@1.0.0` - instead of the package being cut. `--name`
   states the package, and the lane passes it with `--version`.
 
+### Fixed: a staging promotion PR no longer runs the battery twice (T326-CORE-SJG5P, #383)
+
+#339 added a bare `pull_request:` trigger so family PRs got a battery receipt, but the family flow is staging -> main: the PR head *is* staging, which the `push` trigger already covers. One promotion commit produced four runs (two events x the battery and the docs lane), and every job appeared twice in the check list.
+
+Every job that runs on a pull request now carries the guard from #383: it skips when the head is *this* repo's `staging`, and keeps running for a fork whose branch happens to be called staging (`head.repo.full_name == github.repository` is part of the test). The push run on staging is the receipt for that commit, so branch protection still sees a `battery` success for the SHA. Applied to the dogfood's `test.yml` and `docs-deploy.yml`, the stamped adopter `test.yml`, and the hand-kept site template `docs-deploy.yml`.
+
+### Fixed: a tree-local publish connector is refused by name, not promised (T325-CORE-WZYCZ, #405)
+
+`labs/prd-multi-registry-release-lanes.md` said a tree "may ship `publish/<id>.cjs` ... held to the same contract", and `lib/publish/index.cjs` repeated it. Nothing loaded one - not the renderer, not the lane gate - so the promise misled twice. The trust boundary is the reason it stays retired: `check-release-lane` runs in every adopter's checkout, and a gate that `require`s adopter code is a different gate than one that reads files.
+
+The refusal now carries the answer. `coverage()` takes the tree, and when `publish/<id>.cjs` exists it names that file as not loaded and points at the shell's own path; without one it names `lib/publish/<id>.cjs` directly. `check-release-lane` passes its root, `docs/connectors.md` says the same where a reader with such a file looks, and the PRD no longer promises a seam that does not exist.
+
+### Fixed: `check` runs the two gates that lived beside the table (T324-CORE-HK67J)
+
+`coreforge check` is documented as "the verb CI calls", but its gate table only globbed `lib/gates/`: `lib/check-action-pins.cjs` (a floating GitHub Action ref) and `lib/check-prestruct-pins.cjs` (a prestruct pin below the family floor) never ran through the verb. A tree with a floating `uses:` ref passed `coreforge check` and failed `npm run check`, so an adopter who wired CI to the documented verb got a green check on a tree the battery refuses. Both are now tier-3 rows, which is where the receipts live: `check --all` runs 48 gates and the sets agree.
+
+The prestruct gate also read `argv[2]` blindly, so the `--root <tree>` that `check` passes resolved to a path named `--root` - the walk found nothing and it passed with 0 declarations on a tree it never opened (the same wrong-tree class as `check-prose`). It takes `--root <dir>` now, refuses a missing value, and refuses a path that is not there. A new leg in `tests/cli.test.cjs` fails when a `check-*.cjs` on disk is missing from the table, so a gate cannot be added without the verb seeing it.
+
+### Fixed: a flag a verb does not take is refused, not ignored (T323-CORE-YX5H4)
+
+`create` refused a flag it did not know, by name, with the list it does know. Every other verb took the typo and exited 0, which reads as "the flag was understood" - `check --strict` ran the whole battery, `sync --dry-run` rewrote the derived surfaces, `update --write` drifted the tree, and all three reported success. For an agent driving the tool the exit code is the answer, so this was the one input where it lied. One guard now sits before the dispatch and reads one table of the flags each verb takes - parsed by the verb, forwarded to a lib script, or read by a gate it runs - and answers `coreforge <verb>: FAIL (unknown flag: --strict)` with a near-miss hint and the flags that verb does take, exit 2 like every other usage error. `create`'s richer refusal is now that same guard (its flag table is also its parser's answer map, so the two cannot disagree). `--` ends the flags, which also fixed `prose`: `unwrap-prose` read a forwarded `--` as an unknown flag and refused a legitimate call.
+
 ## [1.10.2] - 2026-12-21
 
 ### Fixed: a packages tree renders a lane GitHub accepts

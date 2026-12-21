@@ -1963,3 +1963,38 @@ This is an audit note, not a release entry: no versioned surface moved.
 - `DEPLOY.md:315` still said "`release.yml` mirrors what it shipped and can be re-run on its own" - the same file claim T318 fixed in `docs/release-lanes.md`. Now: one `publish.yml`, `publish` -> `release` -> `verify` with `needs:`, and a dispatched re-run re-attaches assets and rewrites notes without minting a version.
 - `### Edge functions: documented, not shipped` -> `### Edge functions: if your project needs one` (same maintainer direction as T321: a heading that announces a gap reads as an apology; the routing facts under it are unchanged).
 - **Receipts:** `npm run check` 0 (43 gates), `npm run lint:docs` 8/8, `task keys ok (66 rows, max T322)`.
+
+### T323-CORE-YX5H4 2026-12-21 - a flag a verb does not take is refused, not ignored
+
+- **The bug (#404)**: `create` refused an unknown flag; `check`, `doctor`, `sync`, `update`, `build` and `publish declare` swallowed it and exited 0. `check --strict` ran 36 gates, `sync --dry-run` rewrote the surfaces, `update --write` drifted the tree - and each said success. For an agent driving the tool, exit 0 is the signal to move on.
+- **The shape**: one guard before the dispatch, one `VERB_FLAGS` table (what each verb parses, forwards, or hands a gate), `coreforge <verb>: FAIL (unknown flag: --strict)`, a near-miss line (`flatFlag`), the flags the verb does take, exit 2 - the code an unknown verb and a path that is not a tree already use. `create`'s block is gone: its `CREATE_FLAGS` table is now the guard's own entry, so the refusal and the parser cannot disagree. `--root`/`--dir` are shared; `--` ends the flags.
+- **Found while proving it**: `unwrap-prose` read a forwarded `--` as an unknown flag (`unwrap-prose: unknown flag --, --nope`), so `coreforge prose -- --check` was refused. It now treats everything after `--` as a path.
+- **Legs**: `tests/cli.test.cjs` - every dispatched verb refuses `--nope` with exit 2, the flag named, the flag list printed, no stack; every dispatched verb must also have a known-flag leg (a new verb cannot skip the test); `--` passes through. Proved by removing the guard: the test fails on `check`.
+- **Docs**: `docs/shell-cli.md` states the law beside the `--root` paragraph. Editing a dogfood page makes `templates/site/` stale in the same commit - CI's `template:check` caught it (the local run had happened before the edit), so `npm run template` is part of this change.
+- **Receipts**: `npm test` 807 / 0 fail; `npm run check` 0 (46 gates, 1 skipped); `npm run lint:docs` 8/8; `npm run lint:pins` PASS.
+
+### T324-CORE-HK67J 2026-12-21 - `check` runs the two gates that lived beside the table
+
+- **The bug (#403)**: the CLI's gate table globbed `lib/gates/` only, so `lib/check-action-pins.cjs` and `lib/check-prestruct-pins.cjs` never ran through `coreforge check`. A tree with a floating `uses:` ref, or a prestruct pin below the floor, passed the verb and failed the battery - and the docs say the verb is the one CI calls.
+- **The shape**: both are tier-3 rows (the receipts' tier), `check --all` runs 48 gates, 1 skipped. No derived table: tiers and `when` are real decisions a directory walk cannot infer, so the rot guard is a test instead.
+- **Found while wiring it**: `check-prestruct-pins.cjs` read `argv[2]` as a path, so the `--root <tree>` that `check` passes became a directory named `--root` - the walk found nothing and the gate passed with `0 declaration(s)` on a tree it never opened. It now takes `--root <dir>` (refusing a missing value and a path that is not there) and keeps the positional its own battery uses. `npm run lint:prestruct-pins` still reports the dogfood's 2 declarations; the verb now agrees.
+- **Legs**: `tests/cli.test.cjs` - every `check-*.cjs`/`.mjs` on disk must be named in the table (proved by deleting the two rows: the leg names both); `tests/check-prestruct-pins.test.cjs` - `--root <fixture>` still fails a below-floor declaration, `--root` bare and `--root /nope` are refusals.
+- **Docs**: `web/src/shared/how.md` (and its generated `docs/how.md`) and `docs/shell-cli.md` now say the tier-3 receipts wait behind `--all`, which is the set the battery runs. `npm run sync` + `npm run template` in this commit.
+- **Receipts**: `npm test` 810 / 0 fail; `npm run check` exit 0 (44 PASS lines, 1 SKIP); `npm run lint:docs` 8/8.
+
+### T325-CORE-WZYCZ 2026-12-21 - a tree-local publish connector is refused by name
+
+- **The bug (#405)**: the PRD and `lib/publish/index.cjs` promised `publish/<id>.cjs` in the tree as a connector seam; nothing loaded one (`grep -rn "'publish/" lib bin` found no reader), and `docs/connectors.md` had already stopped mentioning it. A promise nothing implements is the same class as a gate that grades the wrong tree.
+- **The decision**: retire the seam rather than land it. `check-release-lane` runs in every adopter's checkout, so a gate that `require`s adopter code crosses a trust boundary a file read does not - the issue's own option 3 says this. Landed as a refusal that names the file, not as a feature.
+- **The shape**: `coverage(registries, root)` - with a tree-local `<root>/publish/<id>.cjs` present the refusal says `publish/<id>.cjs is not loaded - a tree-local connector is not a seam; add one to the shell (lib/publish/<id>.cjs), or move the publish job out of this tree`; without one it names `lib/publish/<id>.cjs`. `check-release-lane.cjs:309` passes `ROOT`. `render.cjs`'s render-time refusal gained the same "add one to the shell ... or move the publish job out of this tree" clause (the `publish-lane-invariants` regex is unanchored, so it still pins the old prefix).
+- **Docs**: PRD line 39 rewritten (a shell change, and why); `docs/connectors.md` gained one sentence at the render-refusal paragraph. `npm run sync` + `npm run template` in this commit.
+- **Legs**: `tests/publish-registry.test.cjs` - a fixture tree with `publish/maven.cjs` gets the named refusal, a path with no such tree gets the shell-path refusal (proved by disabling the branch).
+- **Receipts**: `npm test` 811 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T326-CORE-SJG5P 2026-12-21 - a staging promotion PR no longer runs the battery twice
+
+- **The bug (#383)**: #339 added `pull_request:` so PRs got a battery receipt, but the family flow is staging -> main, so the PR head IS staging - already covered by `push.branches: [main, staging]`. One commit produced four runs (two events x battery + docs), and the check list showed every job twice. `concurrency` cannot help: different events, not a retry.
+- **The shape**: the job-level guard from the issue, on every job that runs on a pull request - `github.event_name == 'push' || !(head.repo.full_name == github.repository && head.ref == 'staging')`. The repo half keeps a fork's `staging` branch running. The push run for the same SHA is the receipt branch protection sees.
+- **Files**: `.github/workflows/test.yml` (battery), `.github/workflows/docs-deploy.yml` (sync-check + docs), `templates/adopter/.github/workflows/test.yml` (stamped battery), `templates/site/.github/workflows/docs-deploy.yml` (HANDKEPT - `lib/template.mjs` does not copy it, so it needed the same edit by hand and `npm run template` will not carry a dogfood edit into it).
+- **Leg**: `tests/adopter-ci.test.cjs` - every job in the four lanes must carry the guard, must keep `pull_request:` (#339), and must keep the repo half. Proved by deleting the guard from the adopter lane: the leg names it.
+- **Receipts**: `npm test` 812 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0; `npm run lint:pins` PASS (26 refs, 8 workflows).

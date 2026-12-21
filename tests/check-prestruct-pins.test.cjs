@@ -13,7 +13,7 @@ const { join, dirname, resolve } = require('node:path');
 const REPO_ROOT = resolve(__dirname, '..');
 const GUARD = join(REPO_ROOT, 'lib', 'check-prestruct-pins.cjs');
 
-function runGuard(pkg, lock = null, extra = {}) {
+function runGuard(pkg, lock = null, extra = {}, args = null) {
   const dir = mkdtempSync(join(tmpdir(), 'prestruct-pins-'));
   writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2));
   if (lock) writeFileSync(join(dir, 'package-lock.json'), JSON.stringify(lock, null, 2));
@@ -22,7 +22,7 @@ function runGuard(pkg, lock = null, extra = {}) {
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, JSON.stringify(body, null, 2));
   }
-  const res = spawnSync(process.execPath, [GUARD, dir], { encoding: 'utf8' });
+  const res = spawnSync(process.execPath, [GUARD, ...(args ? args(dir) : [dir])], { encoding: 'utf8' });
   rmSync(dir, { recursive: true, force: true });
   return res;
 }
@@ -97,4 +97,23 @@ test('the repo itself is at or above the family floor', () => {
   const res = spawnSync(process.execPath, [GUARD], { encoding: 'utf8', cwd: REPO_ROOT });
   assert.equal(res.status, 0, res.stderr);
   assert.match(res.stdout, /PRESTRUCT PINS: PASS/);
+});
+
+// `coreforge check` passes `--root <tree>` to every gate. This one read argv[2]
+// blindly, so `--root <tree>` resolved to a path named `--root`: the walk found
+// nothing and the gate passed with 0 declarations on a tree it never opened
+// (#403 - the same wrong-tree class as check-prose).
+test('--root <tree> grades that tree, not a path named --root', () => {
+  const res = runGuard({ devDependencies: { prestruct: '^1.0.0' } }, null, {}, (dir) => ['--root', dir]);
+  assert.equal(res.status, 1, 'a below-floor declaration under --root must still fail');
+  assert.match(res.stderr, /below the family floor/);
+});
+
+test('--root with no value, and --root at a path that is not there, are refusals', () => {
+  const bare = spawnSync(process.execPath, [GUARD, '--root'], { encoding: 'utf8' });
+  assert.equal(bare.status, 2);
+  assert.match(bare.stderr, /--root expects a tree dir/);
+  const missing = spawnSync(process.execPath, [GUARD, '--root', '/nope-not-a-tree'], { encoding: 'utf8' });
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /no such directory: \/nope-not-a-tree/);
 });

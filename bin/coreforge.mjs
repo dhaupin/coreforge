@@ -106,6 +106,89 @@ const [cmd, ...rest] = process.argv.slice(2)
 // reads as "the flag was understood" (issue #316). Answer it before any verb -
 // including `publish` - can see it.
 if (rest.includes('--help') || rest.includes('-h') || cmd === '--help' || cmd === '-h') { console.log(Help); process.exit(0) }
+
+// One table, so a flag cannot be parsed here and rejected there: the old chain
+// accepted `--docsBaseurl` while `--docs-baseurl` was silently dropped, and the
+// site stamped with the fallback baseurl and no complaint.
+const CREATE_FLAGS = {
+  '--name': 'name',
+  '--url': 'url',
+  '--repo': 'repo',
+  '--org': 'org',
+  '--author': 'author',
+  '--npm': 'npm',
+  '--tagline': 'tagline',
+  '--description': 'description',
+  '--keywords': 'keywords',
+  '--badge': 'badge',
+  '--version': 'version',
+  '--publishes': 'publishes',
+  '--docsHost': 'docsHost',
+  '--docsUrl': 'docsUrl',
+  '--docsBaseurl': 'docsBaseurl',
+  '--makerLabel': 'makerLabel',
+  '--orgName': 'orgName',
+  '--wordmarkAccent': 'wordmarkAccent',
+  '--wordmarkRest': 'wordmarkRest',
+  '--theme': 'theme',
+  '--layout': 'layout',
+  '--profile': 'profile',
+  '--preset': 'preset',
+  '--docs-only': 'docsOnly',
+  '--dir': 'dir',
+}
+const flatFlag = (f) => f.replace(/-/g, '').toLowerCase()
+
+// Derived, not repeated: the parser, the positional scan and the unknown-flag
+// refusal read the same table, so a flag cannot be accepted by one and dropped
+// by another (`--docs-baseurl` used to be dropped in silence).
+const VALUE_FLAGS = new Set([...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--root', '--template'])
+
+// --- unknown flags: one guard, one table -----------------------------------
+// A flag the verb does not take is a typo, and an exit code that says otherwise
+// is a lie: `check --strict` ran the whole battery, `sync --dry-run` rewrote the
+// surfaces, and both reported success (#404). `--` ends the flags (npm forwards
+// its own args after it) and `--root`/`--dir` point any verb at another tree.
+// `create`'s table is the one above: it is also the parser's answer map, so the
+// refusal and the parse cannot disagree about what a flag is called.
+const VERB_FLAGS = {
+  check: ['--all'],
+  doctor: ['--resolve'],
+  sync: ['--check'],
+  build: ['--check', '--verify'],
+  update: ['--check', '--dry-run', '--adopt', '--write-needs', '--template', '--version'],
+  create: [...Object.keys(CREATE_FLAGS), '--root', '--template'],
+  publish: ['--publishes', '--check', '--tag-trigger', '--no-tag-trigger', '--environments', '--no-environments'],
+  'verify-release': [
+    '--npm', '--gh', '--pypi', '--crates', '--docker', '--pack', '--digest', '--name',
+    '--version', '--tag', '--asset', '--exports', '--probe', '--forbidden', '--allowed',
+    '--allow', '--no-bin-probe', '--json', '--short',
+  ],
+  'release-notes': [],
+  'lint-packs': ['--deep', '--json'],
+  prose: ['--check'],
+}
+const SHARED_FLAGS = ['--root', '--dir']
+if (VERB_FLAGS[cmd]) {
+  const accepted = VERB_FLAGS[cmd]
+  const known = [...new Set([...accepted, ...SHARED_FLAGS])]
+  const unknown = []
+  for (const a of rest) {
+    if (a === '--') break
+    if (a.startsWith('--') && !known.includes(a)) unknown.push(a)
+  }
+  if (unknown.length) {
+    // A usage error, like an unknown verb or a path that is not a tree: exit 2.
+    console.error(`coreforge ${cmd}: FAIL (unknown flag${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')})`)
+    for (const flag of unknown) {
+      const near = known.find((k) => flatFlag(k) === flatFlag(flag))
+      if (near) console.error(`  ${flag} -> did you mean ${near}?`)
+    }
+    console.error(`  the flags are: ${known.join(' ')}`)
+    process.exit(2)
+  }
+}
+
 if (cmd === 'publish') {
   const sub = rest[0]
   if (sub !== 'declare') {
@@ -223,42 +306,6 @@ if (cmd === 'publish') {
 }
 
 
-// One table, so a flag cannot be parsed here and rejected there: the old chain
-// accepted `--docsBaseurl` while `--docs-baseurl` was silently dropped, and the
-// site stamped with the fallback baseurl and no complaint.
-const CREATE_FLAGS = {
-  '--name': 'name',
-  '--url': 'url',
-  '--repo': 'repo',
-  '--org': 'org',
-  '--author': 'author',
-  '--npm': 'npm',
-  '--tagline': 'tagline',
-  '--description': 'description',
-  '--keywords': 'keywords',
-  '--badge': 'badge',
-  '--version': 'version',
-  '--publishes': 'publishes',
-  '--docsHost': 'docsHost',
-  '--docsUrl': 'docsUrl',
-  '--docsBaseurl': 'docsBaseurl',
-  '--makerLabel': 'makerLabel',
-  '--orgName': 'orgName',
-  '--wordmarkAccent': 'wordmarkAccent',
-  '--wordmarkRest': 'wordmarkRest',
-  '--theme': 'theme',
-  '--layout': 'layout',
-  '--profile': 'profile',
-  '--preset': 'preset',
-  '--docs-only': 'docsOnly',
-  '--dir': 'dir',
-}
-const flatFlag = (f) => f.replace(/-/g, '').toLowerCase()
-
-// Derived, not repeated: the parser, the positional scan and the unknown-flag
-// refusal read the same table, so a flag cannot be accepted by one and dropped
-// by another (`--docs-baseurl` used to be dropped in silence).
-const VALUE_FLAGS = new Set([...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--root', '--template'])
 const positional = []
 for (let i = 0; i < rest.length; i++) {
   if (VALUE_FLAGS.has(rest[i])) { i++; continue }
@@ -453,6 +500,12 @@ async function checkTree(root, opts = {}) {
     ['gates/check-profile.cjs', 'profile', 2, () => needsSite],
     ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
+    // The two receipts that live beside the gates, not in lib/gates: a tree whose
+    // `uses:` ref floats, or whose prestruct pin drifts, passed `coreforge check`
+    // and failed the battery - so an adopter who wired CI to the documented verb
+    // got a green check on a tree the battery refuses (#403).
+    ['check-action-pins.cjs', 'action pins', 3, () => has('.github')],
+    ['check-prestruct-pins.cjs', 'prestruct pins', 3, () => true],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
     ['gates/check-changelog.cjs', 'changelog', 3, () => true],
@@ -594,16 +647,6 @@ async function create(root) {
   if (existsSync(join(root, 'site.config.js')) && !existsSync(join(root, '.coreforge', 'stamp.json'))) {
     console.error(`coreforge create: FAIL (${root} already has a site.config.js - it is a site)`)
     console.error('  to bring it up to date: coreforge update --check, then coreforge update')
-    return 1
-  }
-  const unknown = rest.filter((a) => a.startsWith('--') && !CREATE_FLAGS[a] && !VALUE_FLAGS.has(a))
-  if (unknown.length) {
-    console.error(`coreforge create: FAIL (unknown flag${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')})`)
-    for (const flag of unknown) {
-      const near = [...Object.keys(CREATE_FLAGS), '--root', '--template'].find((k) => flatFlag(k) === flatFlag(flag))
-      if (near) console.error(`  ${flag} -> did you mean ${near}?`)
-    }
-    console.error(`  the flags are: ${[...Object.keys(CREATE_FLAGS), '--root', '--template'].join(' ')}`)
     return 1
   }
   let answers

@@ -36,7 +36,7 @@ Splitting them means a failed mirror never touches a registry, and a re-run mirr
 
 ## The mechanism underneath: connectors
 
-`publish.yml` is composed, not hand-written. One module per registry at `lib/publish/<id>.cjs` describing `version(tree)`, `artifacts(tree)`, `publish` steps, `verify` leg, and `trustedPublisher` (what a human registers, against which filename and environment). Built-ins: `npm`, `pypi`, `crates`. A tree may ship `publish/<id>.cjs` for an ecosystem the shell does not curate, held to the same contract. Connectors that need a stored token are out of scope by construction.
+`publish.yml` is composed, not hand-written. One module per registry at `lib/publish/<id>.cjs` describing `version(tree)`, `artifacts(tree)`, `publish` steps, `verify` leg, and `trustedPublisher` (what a human registers, against which filename and environment). Built-ins: `npm`, `pypi`, `crates`. A registry the shell does not curate is a shell change: a tree-local `publish/<id>.cjs` is not loaded (nothing requires adopter code from a gate, and that trust boundary is the reason), and the refusal names the file when a tree ships one (#405). Connectors that need a stored token are out of scope by construction.
 
 `site.config.js` declares the set (`release: { publishers: ['npm', 'pypi'] }`, npm the default), `sync` renders `publish.yml` from it, `sync --check` proves it current, and the pins-never-float guard holds every Action SHA.
 

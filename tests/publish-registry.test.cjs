@@ -7,7 +7,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, rmSync } = require('node:fs')
+const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
@@ -69,6 +69,27 @@ test('an uncurated registry is refused by name', () => {
   assert.equal(problems.length, 1)
   assert.match(problems[0], /^maven: no connector in lib\/publish/)
 })
+
+test('a tree-local connector is not a seam, and the refusal names the file (#405)', () => {
+  // The PRD promised `publish/<id>.cjs` in the tree and nothing loaded it. The
+  // lane gate runs in every adopter's checkout and does not require adopter
+  // code, so the file cannot be a connector - but a tree that ships one is told
+  // which file is dead, not just which registry is unknown.
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-local-connector-'))
+  try {
+    mkdirSync(join(root, 'publish'), { recursive: true });
+    writeFileSync(join(root, 'publish', 'maven.cjs'), 'module.exports = { id: "maven" }\n');
+    const named = registry.coverage(['npm', 'maven'], root);
+    assert.equal(named.length, 1);
+    assert.match(named[0], /^maven: publish\/maven\.cjs is not loaded/);
+    assert.match(named[0], /add one to the shell \(lib\/publish\/maven\.cjs\)/);
+    const bare = registry.coverage(['npm', 'maven'], root + '-no-such-tree');
+    assert.match(bare[0], /^maven: no connector in lib\/publish/);
+    assert.doesNotMatch(bare[0], /is not loaded/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('a connector whose workflow file is missing is refused', () => {
   const root = mkdtempSync(join(tmpdir(), 'coreforge-connector-'))

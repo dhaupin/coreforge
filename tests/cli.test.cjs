@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync, mkdirSync } = require('node:fs');
+const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync, mkdirSync, readdirSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, dirname, resolve } = require('node:path');
 
@@ -34,6 +34,83 @@ test('every verb answers --help with help instead of work (issue #316)', () => {
     assert.match(res.stdout, /^coreforge - the struct-family site shell/, args.join(' '));
     assert.match(res.stdout, /Usage:/, args.join(' '));
     assert.doesNotMatch(res.stdout, /: (PASS|FAIL) /, `${args.join(' ')} ran a gate instead of printing help`);
+  }
+});
+
+test('an unknown flag is refused by name, for every verb (issue #404)', () => {
+  // `create` refused one; every other verb took the typo and exited 0, which
+  // reads as "the flag was understood" - the one input where the exit code lies
+  // for an agent driving the tool. One guard, before the dispatch, reading one
+  // table; the verb list is the dispatcher's, so a new verb cannot skip it.
+  const src = readFileSync(CLI, 'utf8');
+  const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');
+  const dir = tmp();
+  try {
+    for (const verb of dispatched) {
+      const args = verb === 'publish' ? ['publish', 'declare', '--nope'] : [verb, '--nope'];
+      const res = cli(args, { cwd: dir });
+      assert.equal(res.status, 2, `${args.join(' ')}: ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, new RegExp(`coreforge ${verb}: FAIL \\(unknown flag: --nope\\)`), verb);
+      assert.match(res.stderr, /the flags are: --/, `${verb} did not name the flags it takes`);
+      assert.doesNotMatch(res.stderr, /node:internal/, `${verb} leaked a stack trace`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('a known flag still reaches its verb (the guard is a gate, not a wall)', () => {
+  // Run in an empty tree: the verb then fails for its own reason (no tree, no
+  // args). The point is which sentence answers - a refusal from the guard means
+  // a legitimate flag was refused.
+  const known = {
+    check: ['--all'],
+    doctor: ['--resolve'],
+    sync: ['--check'],
+    build: ['--root', '.'],
+    update: ['--check'],
+    create: ['--name'],
+    publish: ['declare', '--check'],
+    'verify-release': ['--npm'],
+    'release-notes': ['--root'],
+    'lint-packs': ['--deep'],
+    prose: ['--check'],
+  };
+  const src = readFileSync(CLI, 'utf8');
+  const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');
+  for (const verb of dispatched) {
+    assert.ok(known[verb], `no known-flag leg for \`coreforge ${verb}\` - add one beside the verb`);
+  }
+  const dir = tmp();
+  try {
+    for (const [verb, flags] of Object.entries(known)) {
+      const res = cli([verb, ...flags], { cwd: dir, timeout: 120000 });
+      assert.doesNotMatch(res.stderr, /unknown flag/, `${verb} ${flags.join(' ')} was refused: ${res.stderr}`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
+test('`--` ends the flags, so a forwarded argument is not read as one', () => {
+  // `npm run x -- --check` forwards `--check`, and a caller may forward a path
+  // that starts with a dash. Everything after `--` is positional.
+  const res = cli(['prose', '--', '--nope']);
+  assert.doesNotMatch(res.stderr, /unknown flag/, res.stderr);
+});
+
+test('the check table names every gate on disk (issue #403)', () => {
+  // `coreforge check` is documented as "the verb CI calls", but its table only
+  // knew `lib/gates/`: the two receipts beside them (action pins, prestruct
+  // pins) never ran through the verb, so a tree with a floating `uses:` ref
+  // passed `coreforge check` and failed the battery. A gate on disk that the
+  // table does not name is the same bug, so this leg refuses one.
+  const src = readFileSync(CLI, 'utf8');
+  const from = src.indexOf('const legs = [');
+  const table = src.slice(from, src.indexOf('\n  ]', from));
+  const named = new Set([...table.matchAll(/'(?:gates\/)?(check-[a-z0-9-]+\.(?:cjs|mjs))'/g)].map((m) => m[1]));
+  const disk = [join(REPO_ROOT, 'lib', 'gates'), join(REPO_ROOT, 'lib')]
+    .flatMap((d) => readdirSync(d).filter((f) => /^check-.*\.(cjs|mjs)$/.test(f)));
+  const missing = [...new Set(disk)].filter((f) => !named.has(f));
+  assert.deepEqual(missing, [], `coreforge check never runs: ${missing.join(', ')}`);
+  for (const must of ['check-action-pins.cjs', 'check-prestruct-pins.cjs']) {
+    assert.ok(named.has(must), `the table lost ${must}`);
   }
 });
 
