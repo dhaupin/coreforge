@@ -9,6 +9,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: `release-lanes` says the lane is one file before it describes two (T318-CORE-6THSC)
+
+The page opens "Two workflow names, two jobs, no overlap. `publish.yml` is the only file that publishes ... `release.yml` runs after it" - and then, forty lines down, admits the shell's lane is the combined shape. A stamped tree has one `publish.yml` with `publish`, `release` and `verify` chained by `needs:`, and `check-release-lane`'s own comment says it assumes that shape. An adopter reading the top went looking for a `release.yml` no stamp writes.
+
+- The opening now states the shipped shape before the roles: one file, three jobs, chained with `needs:` - the two-file split is the PRD's target.
+- The gate's registry list gained the fourth registry it actually matches: `docker.io` (`REGISTRIES` in `check-release-lane.cjs` carries it; the page named three).
+- The closing paragraph no longer says "the connector work splits it in two" - the connector work landed; what has not is the split into two files, and it now says so.
+
+The rest of the page was checked against the code and holds: `--pypi --name x` really stops with `--pypi expects a value, got --name`, and `release.binProbe: false` really renders `--no-bin-probe` into the verify step.
+
 ### Docs: `connectors` stops promising a tree-local connector (T317-CORE-8659V)
 
 The page's "Local connectors" section described a feature as shipped: "a tree can ship `publish/<id>.cjs` ... `sync` renders it like a built-in". It cannot. `lib/publish/index.cjs` exports four built-in descriptors and `render.cjs` reads that list and nothing else, so a declared id it does not carry is refused - with or without the file.
