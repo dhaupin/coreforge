@@ -23,7 +23,10 @@ And there are no breaks in the sense of rest - there is no between-turns state t
 site.config.js          THE site identity - the ONE file a rebrand edits
 web/src/shared/         the pages both halves render (why/what/how) - one .md per page
 web/src/components/     Markdown.jsx + markdown.js - the shared-page renderer
-bin/coreforge.mjs       the CLI: create / sync / build / update / check / doctor (+ the release verbs)
+bin/coreforge.mjs       the CLI: create / sync / build / update / check / doctor / publish declare
+                        (+ the release verbs: verify-release, release-notes, lint-packs, prose)
+bin/backstruct.mjs      the legacy inventory, vendored verbatim from dhaupin/backstruct - it reads its
+                        registry (`back.json`) and refuses a legacy claim with no annotation
 lib/                    the TOOL (versioned once, imported by adopters)
   gates/                the check-*.cjs family - docs (frontmatter/links/style/packages/fiction/liquid), theme
                         (parity/pack/contrast/tokens/forms/feedback/overlays/a11y/media/icons/tooltip),
@@ -32,6 +35,15 @@ lib/                    the TOOL (versioned once, imported by adopters)
                         presets, test reach). MANIFEST.md has the full table.
   root.cjs / root.mjs   resolve the SITE root (walk up to site.config.js)
   identity.mjs          validates site.config.js's shape (url/docs.host/docs.url/docs.baseurl)
+  ownership.mjs         which files are the shell's, the site's, or generated - update's whole contract
+  shared-pages.mjs      projects web/src/shared/<name>.md into docs/<name>.md (one source, two halves)
+  presets.mjs           the preset frame - a pack narrows routes/docsOnly/hydrate/theme/layout, never widens
+  config-span.mjs       the lexer that finds a config block, so update keeps the site's nav + routes
+  skip-dirs.cjs         the one skip list every walker shares (deps, caches, build output)
+  version-census.cjs    holds every manifest's version equal (package.json, pyproject, Cargo);
+                        tests/census.test.cjs also pins the README's Status line to the root
+  stamp.mjs / needs.mjs / scaffold.mjs   the create -> receipt -> update spine
+  publish/              the lane renderer: render.cjs + lane/, and one module per registry (npm/crates/pypi/docker)
   sync.mjs              fans the identity out to the non-JS surfaces
   docs-packages.mjs     projects a package's docs under its mount (the monorepo axis)
   template.mjs          builds templates/site/ from the dogfood tree
@@ -42,6 +54,7 @@ lib/                    the TOOL (versioned once, imported by adopters)
   check-action-pins.cjs refuses a floating Action ref (pins, never floats)
 scripts/                the family-canon tools that travel by COPY, not import
   ship-from-download.cjs the phone publish lane (Termux recipe, scripted)
+  task_ids.py           the family task-key allocator + checker (mycelium's reference, transcribed)
 templates/site/         the copy source `coreforge create` stamps (GENERATED - npm run template):
                         web/ + docs/ + site.config.js + .gitignore + packs/ + the standalone CI
                         (docs lane, its caller, the staging fast-forward); the tool-coupled

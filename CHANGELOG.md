@@ -9,6 +9,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the monorepo axis gets a reference page, and the map gets current (T313-CORE-237ZK)
+
+`docs.packages` is the headline site feature of this release and it shipped with no reference page: the argument lived in the release post and the rules lived in `lib/identity.mjs`. A reader who wanted the config shape had to read the source.
+
+- **`docs/packages.md`** (served at `/packages/`, linked from the docs index, the sidebar, the release post and the template) covers the config shape, the defaults (`docs.packages` -> `release.packages`, `mount` -> the directory's basename), the two kinds of entry (declared is a promise, inherited may be empty), the mount rules, the projection and its sibling-link rewriting, the derived `nav_packages.yml`, the `data-section` hook, the refusals `check-docs-packages` makes, and the fact that a tree with no list is unaffected.
+- **`AGENTS.md`'s layout block** described a `lib/` from several releases ago: `bin/backstruct.mjs` and `back.json`, `ownership.mjs`, `shared-pages.mjs`, `presets.mjs`, `config-span.mjs`, `skip-dirs.cjs`, `version-census.cjs`, the `stamp`/`needs`/`scaffold` spine and `publish/` were all missing, and `scripts/task_ids.py` - the file every agent runs to allocate a key - was not in the tree map at all.
+- **`README.md`'s verify block** said "js-yaml ... is the one runtime dep" (there are two, and `site-identity` is an exact pin), described `npm run check` as five named steps of an eighty-command chain, and called the prerender "3/3" for a site with seven routes. It also now names the node:test spine rather than two of its suites.
+- **`docs/index.md`** still called itself "one sample page" and told readers the starter nav "links only pages the shell actually carries (this page and the release-posts index)" - the sentence #392 corrected in `nav.yml` and left standing here. The page now describes the set the docs half ships and the rule that keeps the menu complete.
+
 ### Docs: the reference pages name the verbs and the receipt the tool actually ships (T312-CORE-MTZFF)
 
 A pass over the two places a reader looks for the verb list, checked against the dispatcher instead of against each other.
