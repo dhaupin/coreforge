@@ -45,6 +45,14 @@ permissions:
 
 jobs:
   battery:
+    # staging is the permanent integration branch and its own push run already
+    # covers it: a PR whose head is this repo's staging runs the same tree twice
+    # (#383). A fork's branch may be named staging without being ours, so the
+    # repo half of the test stays.
+    if: >-
+      github.event_name == 'push' ||
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'staging')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
