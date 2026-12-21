@@ -150,13 +150,22 @@ test('a manual run refuses a tree whose root package is not declared', () => {
   }
 })
 
-test('the lane triggers on both tag shapes, defaults every run step to the package, and guards the image job', () => {
+test('the lane triggers on both tag shapes, puts the package dir on every run step, and guards the image job', () => {
   const dir = tree()
   try {
     const { doc } = lane(dir)
     assert.deepEqual(doc.on.push.tags, ['v*', '*@*'])
-    assert.equal(doc.jobs.publish.defaults.run['working-directory'], '${{ steps.resolve.outputs.dir }}')
+    // A job's `defaults` may not read `steps.resolve`: GitHub refuses the whole
+    // file ("Unrecognized named-value: 'steps'") and the lane never runs. The dir
+    // rides each step that runs a command instead, and the step that reads every
+    // package.json stays at the root.
+    assert.equal(doc.jobs.publish.defaults, undefined)
     assert.equal(resolveStep(doc)['working-directory'], '.')
+    const runners = doc.jobs.publish.steps.filter((s) => typeof s.run === 'string' && s.id !== 'resolve')
+    assert.ok(runners.length > 0, 'the publish job runs commands')
+    for (const s of runners) {
+      assert.equal(s['working-directory'], '${{ steps.resolve.outputs.dir }}', `${s.name || s.uses} runs in the package`)
+    }
     assert.equal(doc.jobs.publish.outputs.dir, '${{ steps.resolve.outputs.dir }}')
     assert.equal(doc.jobs.publish.outputs.docker, '${{ steps.resolve.outputs.docker }}')
     // Precedence matters: `a || b && c` binds as `a || (b && c)`, which would

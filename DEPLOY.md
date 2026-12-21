@@ -170,7 +170,7 @@ release: {
 - **One tag names one package.** `v0.8.6` is the root package; `vant-dashboard@0.1.0-alpha.1` is a nested one. The resolve step reads each declared `package.json`, matches the pushed tag, and refuses a tag that names none or two - by name, before anything builds. Nothing is copied into the lane, so the resolution cannot drift from the packages it reads.
 - **`docker: false` is how a package ships no image.** Declared otherwise, a package needs a `Dockerfile` in its own dir and the gate refuses the declaration without it. The image job runs only for the package the tag named, so a dashboard cut never touches Docker Hub.
 - **A prerelease publishes under `next`.** `0.1.0-alpha.1` sent to `latest` would serve an alpha to every plain `npm install`; the lane derives the dist-tag from the version and `verify-release` reads the same tag back.
-- **Every run step defaults to the resolved package dir**, so `npm ci`, `npm pack`, the proof, and the release notes all judge the package the tag named. `publish declare --check` still compares the lane byte for byte, so a hand edit is still refused.
+- **Every run step carries the resolved package dir**, so `npm ci`, `npm pack`, the proof, and the release notes all judge the package the tag named. The directory rides the steps, not the job's `defaults.run`: a job default may not read a step's output, and GitHub refuses the whole file when it tries. `publish declare --check` still compares the lane byte for byte, so a hand edit is still refused.
 - **npm and docker read `packages`; pypi and crates do not yet.** Declaring both is refused by name rather than half-honoured - a tree with a wheel and a second package owns its own lane.
 
 ### Running just the lane (a la carte)
