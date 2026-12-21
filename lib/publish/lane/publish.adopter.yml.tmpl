@@ -167,6 +167,14 @@ jobs:
       - name: npm floor - the packer the publish job used
         run: npm install -g npm@^11
       - run: npm install --no-audit --no-fund
+      # The ladder packs the release commit and compares it to the served
+      # tarball, and a package whose artifacts are built packs an empty dist/
+      # unless the build ran - so this leg runs the hook the publish ran
+      # (`prepublishOnly`, npm's pre-pack hook). Same hook, same tree, same
+      # bytes; a tree without one packs the same thing the publish packed.
+      - name: build what the pack must contain (the hook the publish ran)
+        working-directory: {{verify_dir}}
+        run: npm run prepublishOnly --if-present
       - name: the post-publish trust ladder (npm + GH release)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -188,4 +196,8 @@ jobs:
           # the asset this leg looks for is flattened the same way.
           ASSET="${NAME#@}"
           ASSET="${ASSET//\//-}-$V.tgz"
-          npx --no-install coreforge verify-release --gh --tag {{vtag}} --asset "$ASSET"
+          # The GH leg reads the repository's source tarball, which is rooted at
+          # the repo - so it runs from the root, not from the package dir.
+          cd "$(git rev-parse --show-toplevel)"
+          npx --no-install coreforge verify-release --gh --tag {{vtag}} --asset "$ASSET" \
+            --name "$NAME" --version "$V"
