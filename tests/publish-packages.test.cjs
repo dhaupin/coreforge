@@ -391,3 +391,13 @@ test('the verify leg runs the pre-pack hook in the package it is verifying', () 
   assert.match(hook.run, /npm run prepublishOnly --if-present/)
   rmSync(dir, { recursive: true, force: true })
 })
+
+// The GH leg reads the repository's source tarball, which is rooted at the repo.
+// Run from a package dir it compares two different roots and reds a good cut.
+test('the release leg reads the source tarball from the repository root', () => {
+  const dir = tree()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vant-os', version: '0.8.6', workspaces: ['web/*'] }))
+  const step = lane(dir).doc.jobs.verify.steps.find((s) => /post-publish trust ladder/.test(s.name || ''))
+  assert.match(step.run, /cd "\$\(git rev-parse --show-toplevel\)"\n\s*npx --no-install coreforge verify-release --gh/)
+  rmSync(dir, { recursive: true, force: true })
+})
