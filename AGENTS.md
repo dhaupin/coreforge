@@ -93,6 +93,10 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 
 12. **The battery is the receipt, and the PR is where it is earned.** `test.yml` runs on every pull request (no branch filter), so a change merged to `staging` should carry a green `battery` check on its own PR - `gh pr checks <n>` shows it, and a missing run is a missing receipt rather than a pass (issue #339: three PRs merged in one session with only `Cloudflare Pages` on them, so the first CI grade any of them got was the promotion to `main`). If the check is absent, wait for it or push again; a local battery is the same commands but not the same environment. **`Closes #NNN` does not close anything here.** The keyword only fires against the repository's DEFAULT branch, and every PR in this rig targets `staging` - so a merged fix leaves its issue open unless someone closes it, and the queue then reports work that is already done (#325 sat open for days after #340 shipped its slice; five more were found in one session). Close the issue by hand when the PR merges, naming the PR and the task key.
 
+## Posting to GitHub from here
+
+Issue comments and PR bodies carry the attribution line (above). Pass the body as a FILE (`gh issue comment N --body-file /tmp/c.md`, `gh pr create --body-file ...`), never as an inline string: a backtick in an inline `--comment` body is command substitution, and the shell eats it - a comment posted that way arrives with holes where every identifier used to be, and a second `$(...)`-shaped fragment can drop the body entirely. Both happened in one session (T297/T299).
+
 ## Task keys (the family protocol)
 
 New work carries a key: `T<number>-<LANE>-<nonce>` - three or more digits, an uppercase lane, five Crockford Base32 characters (`I`, `L`, `O`, `U` excluded). Coreforge's lane is `CORE`. The reference implementation is `scripts/task_ids.py`, transcribed from dhaupin/mycelium with the grammar unchanged:
