@@ -348,6 +348,20 @@ test('--allow auto refuses a declaration it cannot read as a prefix', () => {
   assert.match(none.problems.join(' '), /needs a `files` list/)
 })
 
+test('--allow auto reads the static head of a glob, because `files` is a glob list', () => {
+  const { allowPrefixesFromFiles } = require(script)
+  // A package that ships only the markdown under docs/ declares exactly that,
+  // and npm honours it - so the lane must read the prefix rather than refuse a
+  // declaration the tarball was really packed from.
+  const r = allowPrefixesFromFiles(['dist', 'docs/**/*.md', 'README.md'], null)
+  assert.deepEqual(r.prefixes, ['dist/', 'docs/'])
+  assert.deepEqual(r.problems, [])
+  // A glob whose first segment is wildcarded still names the whole tree.
+  const whole = allowPrefixesFromFiles(['**/*.md'], null)
+  assert.deepEqual(whole.prefixes, [])
+  assert.match(whole.problems.join(' '), /first segment/)
+})
+
 test('--allow auto is not a blanket pass: a dir `files` never declared still fails', () => {
   const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-auto-'))
   fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, files: ['packs'] }, null, 2))
