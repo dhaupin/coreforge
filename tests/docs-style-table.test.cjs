@@ -81,10 +81,11 @@ test('a contiguous table, and a table in a fence, both pass', () => {
     '| c | d |',
     '```',
     '',
-    'A lone | line is not a table either:',
-    '',
-    '| not a table',
-    '',
+    // A lone `|` line used to sit here as "not a table either". It was never
+    // judged at all: the row rule's separator guard had an empty alternative
+    // that matched every line, so the rule could not fire. It fires now, and a
+    // prose line starting with a pipe is exactly the broken-table residue the
+    // rule names - so the shape is refused, in its own leg below.
   ].join('\n')
   const dir = tree({ 'ok.md': ok })
   try {
@@ -103,6 +104,31 @@ test('a two-row block without a separator is refused (a table with no header)', 
     const r = run(dir)
     assert.equal(r.code, 1, r.out)
     assert.match(r.out, /gates\.md:4 table has no header row/, r.out)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// The row rule was dead for as long as it existed: its separator guard read
+// `/^|[\s|:-]*$/`, whose empty first alternative matches at position 0 of
+// every string, so `!test(line)` was always false and no row was ever
+// reported. Escaped (`/^\|[\s|:-]*$/`), it does what its comment says.
+test('a pipe row that does not end in a pipe is refused', () => {
+  const dir = tree({ 'flags.md': ['# Flags', '', '| flag | verb', '| --- | --- |', '| `--html` | `page`', ''].join('\n') })
+  try {
+    const r = run(dir)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /flags\.md:5 pipe line does not end with \| \(broken table\)/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a separator row is not mistaken for a broken row', () => {
+  const dir = tree({ 'ok.md': ['# Flags', '', '| flag | verb |', '| --- | :--- |', '| `--html` | `page` |', ''].join('\n') })
+  try {
+    const r = run(dir)
+    assert.equal(r.code, 0, r.out)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

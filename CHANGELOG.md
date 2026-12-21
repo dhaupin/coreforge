@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the row rule in `check-docs-style` had never fired
+
+The rule that refuses a line starting with `|` and not ending with one was dead for as long as it existed: its separator guard read `/^|[\s|:-]*$/`, whose empty first alternative matches at position 0 of every string, so `!test(line)` was always false and no row was ever reported (#364). Escaped to `/^\|[\s|:-]*$/`, it does what its comment says - and the first thing it did was fail the fixture that had been asserting its silence, a lone `| not a table` line, which is exactly the broken-table residue the rule names.
+
+Two legs pin it: a row that does not end in a pipe is refused at its line, and a separator row is not mistaken for one. An adopter whose docs carry a stray leading pipe will now see it on the next `check`, named at the line.
+
 ### Changed: two `check-changelog` rules were retired, and the gate says so
 
 Two rules this gate enforced until 1.9.x stopped being enforced when #331 extended it to `release.packages` entries - `Unreleased` had to be empty once the packaged version was dated, and every `### Fixed` entry had to link an issue - and the removal was folded into a `### Fixed:` entry, where nobody scanning the changelog for a contract change would find it. This is that entry (#334).
@@ -24,7 +30,7 @@ The NAV gate now loads the file with the YAML loader the docs rig already depend
 
 The gate checked row *shape* - a line starting with `|` must end with `|`, a heading may not carry a pipe - and never that a table was a table. A sentence dropped into the middle of a pipe table passed every gate and rendered as two tables, with the first data row as the second one's header: backstruct shipped that in `docs/cli.md` and `docs/gates.md`, and `check-docs-style` was green on both files the whole time (#363).
 
-A contiguous run of `|` rows is now one table: a run of two or more must carry a separator row at index 1, and a run without one is refused at the row that became a header (`docs/cli.md:10 table has no header row (a paragraph split it?)`). Fenced content is literal data and a lone `|` line is not a table, so neither fires. An adopter's next `update` may surface tables that were already broken - that is the refusal doing its job, and the message names the line.
+A contiguous run of `|` rows is now one table: a run of two or more must carry a separator row at index 1, and a run without one is refused at the row that became a header (`docs/cli.md:10 table has no header row (a paragraph split it?)`). Fenced content is literal data, so it does not fire there. A lone `|` line is not a *table*, but it is still broken-table residue and the row rule refuses it - see the entry below. An adopter's next `update` may surface tables that were already broken - that is the refusal doing its job, and the message names the line.
 
 ### Fixed: `verify-release` names the right cause
 
