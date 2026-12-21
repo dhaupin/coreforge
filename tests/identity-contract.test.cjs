@@ -73,14 +73,23 @@ test('identity: the shared fields are refused in the contract\'s own words', asy
 
 // `docs.host` feeds docs/_config.yml's `url:` verbatim, so anything past the
 // origin is published: `https://u:p@docs.example` used to pass every check and
-// put the credentials into every canonical link and sitemap entry. The origin
-// rule is the shell's (the package refuses a scheme-less host, not a fat one).
+// put the credentials into every canonical link and sitemap entry. The rule is
+// the package's (site-identity#3) - this leg holds the shell to it word for
+// word, so the grammar cannot be re-derived here (coreforge#376).
 test('identity: docs.host is an origin - credentials, a query and a fragment are refused', async () => {
-  const { identity } = await load()
+  const { identity, contract } = await load()
   const { validateIdentity } = await import(join(ROOT, 'lib', 'identity.mjs'))
-  for (const host of ['https://u:p@docs.example', 'https://docs.example#top', 'https://docs.example?a=1']) {
-    const errs = validateIdentity({ ...identity, docs: { ...identity.docs, host, url: host } })
-    assert.match(errs.join('\n'), /docs\.host must be an origin/, `refused: ${host}`)
+  const cases = [
+    ['https://u:p@docs.example', /carries credentials/],
+    ['https://docs.example#top', /carries a fragment/],
+    ['https://docs.example?a=1', /carries a query/],
+    ['https://docs.example/sub', /carries a path/],
+  ]
+  for (const [host, why] of cases) {
+    const broken = { ...identity, docs: { ...identity.docs, host, url: host } }
+    const errs = validateIdentity(broken)
+    assert.match(errs.join('\n'), why, `refused: ${host}`)
+    assert.equal(errs[0], contract.validateSite(broken)[0], `the package's sentence, not a second one: ${host}`)
   }
   const port = 'https://docs.example:8443'
   const ok = validateIdentity({ ...identity, docs: { ...identity.docs, host: port, url: port + (identity.docs.baseurl || '') } })

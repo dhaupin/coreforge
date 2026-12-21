@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: the identity's origin grammar is the package's again (#376)
+
+`lib/identity.mjs` carried its own `isOrigin` regex because `site-identity` 1.0.0 only refused a *scheme-less* host - so a `docs.host` of `https://u:p@docs.example` passed every check and landed verbatim in `docs/_config.yml`'s `url:`, publishing credentials in every canonical link, `og:url` and sitemap entry. `site-identity` 1.0.1 refuses credentials, a query, a fragment and a path in `url` and `docs.host` itself, one sentence per shape, so the shell's copy is gone: the pin moves `1.0.0` -> `1.0.1`, `mountArithmetic` keeps only a `looksHttp` guard (a malformed value must not be re-reported by a rule about arithmetic), and `tests/identity-contract.test.cjs` now asserts the shell's first error IS the package's, byte for byte, for all four shapes - a second implementation cannot grow back unnoticed.
+
 ### Fixed: the row rule in `check-docs-style` had never fired
 
 The rule that refuses a line starting with `|` and not ending with one was dead for as long as it existed: its separator guard read `/^|[\s|:-]*$/`, whose empty first alternative matches at position 0 of every string, so `!test(line)` was always false and no row was ever reported (#364). Escaped to `/^\|[\s|:-]*$/`, it does what its comment says - and the first thing it did was fail the fixture that had been asserting its silence, a lone `| not a table` line, which is exactly the broken-table residue the rule names.
