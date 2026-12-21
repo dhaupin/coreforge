@@ -1981,3 +1981,12 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Legs**: `tests/cli.test.cjs` - every `check-*.cjs`/`.mjs` on disk must be named in the table (proved by deleting the two rows: the leg names both); `tests/check-prestruct-pins.test.cjs` - `--root <fixture>` still fails a below-floor declaration, `--root` bare and `--root /nope` are refusals.
 - **Docs**: `web/src/shared/how.md` (and its generated `docs/how.md`) and `docs/shell-cli.md` now say the tier-3 receipts wait behind `--all`, which is the set the battery runs. `npm run sync` + `npm run template` in this commit.
 - **Receipts**: `npm test` 810 / 0 fail; `npm run check` exit 0 (44 PASS lines, 1 SKIP); `npm run lint:docs` 8/8.
+
+### T325-CORE-WZYCZ 2026-12-21 - a tree-local publish connector is refused by name
+
+- **The bug (#405)**: the PRD and `lib/publish/index.cjs` promised `publish/<id>.cjs` in the tree as a connector seam; nothing loaded one (`grep -rn "'publish/" lib bin` found no reader), and `docs/connectors.md` had already stopped mentioning it. A promise nothing implements is the same class as a gate that grades the wrong tree.
+- **The decision**: retire the seam rather than land it. `check-release-lane` runs in every adopter's checkout, so a gate that `require`s adopter code crosses a trust boundary a file read does not - the issue's own option 3 says this. Landed as a refusal that names the file, not as a feature.
+- **The shape**: `coverage(registries, root)` - with a tree-local `<root>/publish/<id>.cjs` present the refusal says `publish/<id>.cjs is not loaded - a tree-local connector is not a seam; add one to the shell (lib/publish/<id>.cjs), or move the publish job out of this tree`; without one it names `lib/publish/<id>.cjs`. `check-release-lane.cjs:309` passes `ROOT`. `render.cjs`'s render-time refusal gained the same "add one to the shell ... or move the publish job out of this tree" clause (the `publish-lane-invariants` regex is unanchored, so it still pins the old prefix).
+- **Docs**: PRD line 39 rewritten (a shell change, and why); `docs/connectors.md` gained one sentence at the render-refusal paragraph. `npm run sync` + `npm run template` in this commit.
+- **Legs**: `tests/publish-registry.test.cjs` - a fixture tree with `publish/maven.cjs` gets the named refusal, a path with no such tree gets the shell-path refusal (proved by disabling the branch).
+- **Receipts**: `npm test` 811 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
