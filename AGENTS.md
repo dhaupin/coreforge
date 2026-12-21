@@ -106,7 +106,7 @@ npm run task:id                 # python3 scripts/task_ids.py next --lane CORE
 npm run lint:tasks              # python3 scripts/task_ids.py check
 ```
 
-`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs, so it needs GitHub auth; `--offline` is the explicit local-only escape hatch. `check` runs on every push in `test.yml` and fails on duplicate full keys, duplicate bases with different nonces, a key from `T255` without a nonce, a key from `T249` without a lane, or an artifact with no `TASKS.md` mention.
+`next` scans `labs/TASKS.md`, `labs/reports/`, `labs/data/`, open PRs, and the key grammar in commit subjects (a key that shipped keeps its base even when its receipt row never landed - `collect_git`, T301), so it needs GitHub auth; `--offline` is the explicit local-only escape hatch. `check` runs on every push in `test.yml` and fails on duplicate full keys, duplicate bases with different nonces, a key from `T255` without a nonce, a key from `T249` without a lane, or an artifact with no `TASKS.md` mention.
 
 **The main thread allocates; the worker never guesses.** A subagent's launch prompt carries the full key, and the branch slug, commit subject, PR title, receipt filename and task-log row all use it (`core/t001-y5pqc-task-keys`, `... (T001-CORE-Y5PQC)`). Merged keys are frozen - never rewrite history to add a nonce.
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from scripts.task_ids import (
     canonical_lane,
     check_github,
     check_local,
+    collect_git,
     collect_local,
     next_key,
     parse_task_rows,
@@ -257,3 +259,62 @@ def test_check_passes_on_a_tree_with_no_keys(tmp_path: Path, monkeypatch, capsys
     monkeypatch.setattr(sys, "argv", ["task_ids.py", "--root", str(tmp_path), "check"])
     assert main() == 0
     assert "no keys yet" in capsys.readouterr().out
+
+
+def _git(root: Path, *args: str) -> None:
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.com",
+            *args,
+        ],
+        cwd=root,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
+def test_collect_git_reads_keys_from_commit_subjects(tmp_path: Path):
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "a").write_text("a\n")
+    _git(tmp_path, "add", "a")
+    _git(tmp_path, "commit", "-q", "-m", "feat: something (T900-SQL-ABCDE)")
+    ids, keys = collect_git(tmp_path)
+    assert 900 in ids
+    assert "T900-SQL-ABCDE" in keys
+
+
+def test_collect_git_is_silent_outside_a_repository(tmp_path: Path):
+    assert collect_git(tmp_path) == (set(), set())
+
+
+def test_next_key_skips_a_base_that_only_lives_in_git(tmp_path: Path, monkeypatch, capsys):
+    """A receipt row that never landed is still a used base: T300-CORE-N7Q2V
+    shipped in #380 with no `labs/TASKS.md` mention, and `next` handed T300 out
+    again. The commit is the ledger of record until the row exists."""
+    _git(tmp_path, "init", "-q")
+    (tmp_path / "TASKS.md").write_text("| T298-SQL | done |\n")
+    (tmp_path / "a").write_text("a\n")
+    _git(tmp_path, "add", "a")
+    _git(tmp_path, "commit", "-q", "-m", "fix: a thing (T300-SQL-ABCDE)")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "task_ids.py",
+            "--root",
+            str(tmp_path),
+            "--tasks",
+            "TASKS.md",
+            "next",
+            "--lane",
+            "SQL",
+            "--offline",
+        ],
+    )
+    assert main() == 0
+    assert capsys.readouterr().out.strip().startswith("T301-SQL-")

@@ -1773,3 +1773,21 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **#32 closed**: the graduation premise landed. `site-identity` 1.0.1 is published and consumed by coreforge, prestruct and freestruct.
 - Receipts: 769 tests, `npm run check` 0, `npm run lint:docs` clean, `npm run template` re-stamped 75 files.
 
+
+### T300-CORE-N7Q2V 2026-12-21 - post GitHub bodies from a file, never an inline string
+
+- **Backfilled receipt**: the commit (`1ff8b2f`) shipped in #380 and never got a row here. That is how `next` came to offer T300 a second time - a receipt that does not land is a base the allocator cannot see (fixed under T301).
+- **The bug**: a backtick inside an inline `gh ... --comment "..."` body is command substitution, so the posted comment arrived with holes where the identifiers were; a second substitution-shaped fragment dropped the body entirely. Both happened in one session, which is the bar for writing it down.
+- **The rule**: `AGENTS.md` now says to post a body from a file (`--body-file`), with the failure it prevents.
+
+### T301-CORE-AQVB1 2026-12-21 - a projection serves its author's links; the allocator reads history
+
+Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead of trusting the 1.10.0 battery: the feature worked, and three seams around it did not.
+
+- **A sibling link was never rewritten.** `packageProjection` only resolved links that were already root-absolute, so `[the guide](guide.md)` - the natural way to link inside a package's own `docs/` - resolved against the SERVED url and 404'd. `siblingLinks` (`lib/docs-packages.mjs`) resolves a filename against the page's directory and rewrites it to the target page's permalink when it names a page of the same package; `guide.md`, `./deep/page.md#top` and `../guide.md` all serve. Not-a-page, external, and root-absolute links are left to the author.
+- **The writers rewrote fenced examples.** `relativeLinks` ran over the whole body, so a fence showing `[a](/what/)` became a Liquid expression - and Jekyll resolves Liquid before markdown, so the sample rendered a URL where the source wrote a path. `mapProseLinks` (`lib/shared-pages.mjs`) skips fences and inline code spans, agreeing with the link gate, and `relativeLinks` is now built on it.
+- **A fragment rode inside the resolver.** `{{ '/x/#y' | relative_url }}` maps a path that includes a fragment; the link gate read the same href as a permalink that does not exist, so the writer produced links its own gate refused. The fragment now follows the expression (`{{ '/x/' | relative_url }}#y`) and the gate accepts that form.
+- **A finding named the wrong file.** `check-docs-links` printed the generated copy's path, which the page's own banner forbids editing; a projection finding now reads `alpha/index.md (generated from packages/alpha/docs/index.md - edit that file)` on all six legs.
+- **The allocator handed out a used base.** `next` scanned `labs/TASKS.md`, `labs/reports/`, `labs/data/` and open PRs, so T300-CORE-N7Q2V (merged, never logged) was invisible and T300 came back. `collect_git` (`scripts/task_ids.py`) reads the key grammar out of `git log --all` and merges those ids and keys before allocating; `check` stays off that ledger because CI checks out shallow. This row's key is the first one it allocated.
+- Receipts: `npm test` 773 tests / 0 fail; `npm run check` 0 (31 gates, 17 tier-3 skipped); `npm run lint:docs` clean; `python3 -m pytest tests/test_task_ids.py` 21 pass; `sync --check` PASS (no dogfood drift - the projection change is output-identical for pages without fenced or sibling links).
+- New legs: `tests/docs-packages.test.cjs` (sibling rewrite, nested and anchored, fence preserved, link gate green), `tests/shared-content.test.cjs` (fence + code span + fragment outside the resolver, plus every fenced page in the tree), `tests/docs-links.test.cjs` (generated-file attribution, fragment outside the resolver), `tests/test_task_ids.py` (git ledger read, silent without a repo, allocator skips a history-only base).
