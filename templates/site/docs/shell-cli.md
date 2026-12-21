@@ -23,7 +23,7 @@ The identity lives once, in `site.config.js`. Every other surface derives from i
 | `coreforge update [dir]` | move the shell to the installed coreforge without clobbering the site. `--check` reports and exits 1 when behind; `--dry-run` prints; `--adopt` baselines a pre-receipt site; `--write-needs` seeds the site-owned seams the new shell imports. A pin it moves refreshes that package's lockfile in the same run. |
 | `coreforge publish declare` | write `.github/workflows/publish.yml` from the tree's own `release:` declaration. `--publishes npm,pypi,crates` declares the publishers (and creates `release.config.json` in a tree that keeps no `site.config.js`); `--check` compares the lane on disk with the one this tool renders and exits 1 on a difference, naming the first line that disagrees; exit 2 is the other refusal, a declaration it cannot read (an unknown registry, no publishers). |
 
-Every verb takes `--root <dir>` to act on another tree, which is what the fleet tools use when they walk the family from one checkout; the positional `[dir]` does the same thing.
+Every verb takes `--root <dir>` to act on another tree, which is what the fleet tools use when they walk the family from one checkout; the positional `[dir]` does the same thing. A flag a verb does not take is refused by name, with the flags it does take, and exits 2 - `check --strict` used to run the whole battery and report success, which reads as "the flag was understood". `--` ends the flags, so a caller can forward its own arguments after it.
 
 The release verbs, and the prose tool:
 
