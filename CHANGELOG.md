@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a broken identity reads the same in every verb (T303-CORE-0H96K)
+
+House rule 3 says a top-level refusal prints `verb: FAIL (code: message)`, and three verbs did not. `check` printed the bare `coreforge_bad_site_config: ...` line with no verb, and only after it had already read the config once for the docs switch; `doctor` printed the same bare line and then carried on into advice (`run coreforge sync`) that a config that cannot parse makes impossible; `build` had a bespoke sentence for a tree with no `web/` and none at all for a broken identity. All five verbs now open with their own name (`check`, `doctor`, `build`, `sync`, `update`), and `doctor` stops at the refusal instead of grading surfaces it cannot read.
+
+The refusal itself is now one function, and it asks only what each verb needs: `check` (and `doctor`) also grade the identity's completeness, while `build` and the derived-surface writers refuse only a config that does not parse - a hand-written identity that carries just the fields a build reads still builds, which is the shape `tests/build-from-tarball` pins.
+
+### Added: the projection is tested against its own gate (T303-CORE-0H96K)
+
+The link gate and the projection writer are two halves of one rule, and they drifted: the writer emitted a fragment inside the resolver, which the gate refused, so the shell produced links its own battery called broken. A round-trip test now writes a package page carrying every shape an author uses - a sibling, a `./deep/` path with a fragment, a `../` back to the section root, a pure anchor, a root-absolute link, an external URL, `mailto:`, an image, and both a fence and an inline span that only LOOK like links - runs `sync`, and asserts the gate accepts the result and that the examples came through untouched. A sibling that names no page is still refused, by the source file's name.
+
 ### Fixed: the web lockfile is a version surface too (T302-CORE-C3Z9P)
 
 The 1.10.0 bump moved `package.json` and `web/package.json` and left `web/package-lock.json` claiming `1.9.0` in both of its own `version` fields. Nothing noticed: the version-truth census held the two manifests equal, and the lock's fields are outside npm's install graph, so only an `npm install --prefix web` ever rewrites them. The census now carries a third leg - `version` and `packages[""].version` must equal the root - and the lock is corrected with it, so the release fold no longer has to remember a surface no gate reads.

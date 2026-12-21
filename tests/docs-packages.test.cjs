@@ -282,3 +282,60 @@ test('a sibling link written as a filename is served at its permalink', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the projection writes only links its own gate accepts (every shape)', () => {
+  const dir = tmp('coreforge-pkgs-round-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, `    packages: [\n      { dir: 'packages/alpha' },\n    ],\n`)
+    const shapes = [
+      '[sib](guide.md)',
+      '[nested](./deep/page.md#top)',
+      '[anchor](#section)',
+      '[abs](/alpha/guide/)',
+      '[ext](https://example.com/x)',
+      '[mail](mailto:a@b.example)',
+      '![img](/assets/x.png)',
+    ].join(' and ')
+    page(dir, 'packages/alpha/docs/index.md',
+      `---\ntitle: Alpha\ndescription: Alpha.\n---\n\n# Alpha\n\n${shapes}\n\nInline \`[a](guide.md)\` stays.\n\n\`\`\`md\n[b](guide.md)\n\`\`\`\n`)
+    page(dir, 'packages/alpha/docs/guide.md', '---\ntitle: Guide\n---\n\n# Guide\n')
+    // A nested page reaching back to its section root: `../index.md` from
+    // `deep/page.md` resolves to `index.md`, which IS a page of this package.
+    page(dir, 'packages/alpha/docs/deep/page.md', '---\ntitle: Deep\n---\n\n# Deep\n\nUp to [alpha](../index.md).\n')
+    // The image the page shows has to exist in docs/ - the gate reads a
+    // root-absolute target as either a permalink or a file beside the pages.
+    page(dir, 'docs/assets/x.png', '')
+
+    const s = cli(['sync', dir])
+    assert.equal(s.status, 0, s.stdout + s.stderr)
+
+    const out = readFileSync(join(dir, 'docs', 'alpha', 'index.md'), 'utf8')
+    assert.match(out, /Inline `\[a\]\(guide\.md\)` stays\./, 'inline code is an example, not a link')
+    assert.match(out, /```md\n\[b\]\(guide\.md\)\n```/, 'a fence is an example, not a link')
+
+    // The invariant: whatever the writer emitted, the gate must accept.
+    const links = spawnSync(process.execPath, [join(REPO_ROOT, 'lib', 'gates', 'check-docs-links.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(links.status, 0, `${links.stdout}\n${links.stderr}\n--- emitted ---\n${out}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a sibling link to a page that does not exist is refused, not swallowed', () => {
+  const dir = tmp('coreforge-pkgs-gone-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, `    packages: [\n      { dir: 'packages/alpha' },\n    ],\n`)
+    page(dir, 'packages/alpha/docs/index.md', '---\ntitle: Alpha\ndescription: Alpha.\n---\n\n# Alpha\n\nSee [gone](gone.md).\n')
+    page(dir, 'packages/alpha/docs/guide.md', '---\ntitle: Guide\n---\n\n# Guide\n')
+
+    const s = cli(['sync', dir])
+    assert.equal(s.status, 0, s.stdout + s.stderr)
+    const links = spawnSync(process.execPath, [join(REPO_ROOT, 'lib', 'gates', 'check-docs-links.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(links.status, 1, links.stdout)
+    assert.match(`${links.stdout}${links.stderr}`, /gone\.md|relative/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

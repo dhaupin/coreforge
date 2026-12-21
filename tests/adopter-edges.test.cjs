@@ -118,6 +118,10 @@ test('a site.config.js that does not parse is refused by name in every verb', ()
       const out = r.stdout + r.stderr
       assert.notEqual(r.status, 0, `${args[0]} must fail on an unparseable identity`)
       assert.match(out, /coreforge_bad_site_config: .*site\.config\.js does not parse/, `${args[0]} names the file: ${out.slice(0, 300)}`)
+      // House rule 3: ONE shape, `verb: FAIL (code: message)`. The bare message
+      // used to be what check printed while sync/update wrapped it, and the
+      // reader could not tell a refusal from a log line.
+      assert.match(out.split('\n')[0], new RegExp(`^${args[0]}: FAIL \\(coreforge_bad_site_config: `), `${args[0]} must open with its verb: ${out.slice(0, 300)}`)
       assert.doesNotMatch(out, /node:internal\/modules\/run_main/, `${args[0]} must not print a Node internals stack`)
     }
   } finally {
