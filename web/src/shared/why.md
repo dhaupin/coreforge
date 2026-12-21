@@ -1,7 +1,6 @@
 ---
 title: Why a shell
 description: A site is built by three tools and the identity is copied into each. What that costs, and the four things the shell does about it.
-nav_order: 4
 ---
 
 A site of any size is built by more than one tool. There is a landing built by a bundler, a docs tree built by a static site generator, and a CI lane written in YAML. None of the three can import the others, so the name, the public URL, the palette, and the nav get copied into each one by hand. The copies are correct on the day they are written and wrong by the third release, because nothing in any of the three notices when the other two move.

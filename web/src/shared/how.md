@@ -1,7 +1,6 @@
 ---
 title: How a site joins the shell
 description: Stamp, rebrand, write, gate, ship - one command per step, and the receipt each one should print.
-nav_order: 6
 ---
 
 Five steps take an empty repository to a green check. Each one is a single command, and each one prints something you can read as a receipt.

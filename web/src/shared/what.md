@@ -1,7 +1,6 @@
 ---
 title: What the shell is
 description: One identity file, one theme pack, the surfaces sync generates from them, the gates that refuse drift, and the six hooks a site owns.
-nav_order: 5
 ---
 
 Everything in a coreforge tree is one of three things: generated from the identity, consumed by name from the theme pack, or owned by you. This page draws that line, because a part that is none of the three is a part nobody can keep current.
