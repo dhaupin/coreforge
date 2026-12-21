@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: DEPLOY's two-lane paragraph matches the lane it describes (T322-CORE-VT5VK)
+
+Same correction as `docs/release-lanes.md`, one file over: the runbook said "`publish.yml` publishes to the registries; `release.yml` mirrors what it shipped and can be re-run on its own". A stamped tree has one `publish.yml` with `publish` -> `release` -> `verify`, `needs:`-chained, and a dispatched re-run is what re-attaches assets and rewrites the notes. The section heading "Edge functions: documented, not shipped" is "Edge functions: if your project needs one" - the facts under it are unchanged and still worth reading before wiring `/api/*`.
+
 ### Docs: the release pages describe what ships, not what is missing (T321-CORE-0Z1S9)
 
 A page that says "not shipped yet" is a page that has to be edited on release day, and until then it reads as an apology. Both release pages now state the shipped behavior in one voice.

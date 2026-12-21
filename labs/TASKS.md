@@ -1957,3 +1957,9 @@ This is an audit note, not a release entry: no versioned surface moved.
 - `docs/connectors.md`: removed "A connector the shell does not ship" (T317's replacement section). The four curated connectors and the add-a-connector flow carry the page; the render-time refusal moved into the Maven section as behavior ("an id the registry does not carry is refused with the list it knows"), which is the useful half. "**Status.** Shipped today:" -> "**What this page describes.**"; "the render is shell-only for now" -> the shipped truth (`sync` renders the shell's own lane; a stamped site's comes from `create`/`stamp`, and `publish declare` re-renders it).
 - `docs/release-lanes.md`: opening now states the stamped layout (`publish` -> `release` -> `verify` in one `publish.yml`, `needs:`-chained); sections renamed `## publish: the cut` / `## release: the mirror`; the trigger bullet says `needs: [publish]`; the re-run paragraph describes a dispatched re-run of the lane; the closing paragraph states the shape the gate reads; the frontmatter description drops the `release.yml` name.
 - Verified after: `npm run template` PASS, `npm run check` 0 (43 gates), `npm run lint:docs` 8/8, `npm test` 803 / 803, `task keys ok (65 rows, max T321)`.
+
+### T322-CORE-VT5VK 2026-12-21 - DEPLOY.md's two-lane paragraph
+
+- `DEPLOY.md:315` still said "`release.yml` mirrors what it shipped and can be re-run on its own" - the same file claim T318 fixed in `docs/release-lanes.md`. Now: one `publish.yml`, `publish` -> `release` -> `verify` with `needs:`, and a dispatched re-run re-attaches assets and rewrites notes without minting a version.
+- `### Edge functions: documented, not shipped` -> `### Edge functions: if your project needs one` (same maintainer direction as T321: a heading that announces a gap reads as an apology; the routing facts under it are unchanged).
+- **Receipts:** `npm run check` 0 (43 gates), `npm run lint:docs` 8/8, `task keys ok (66 rows, max T322)`.

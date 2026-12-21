@@ -297,7 +297,7 @@ The repo's own `prepublishOnly` gate still rules; the ship script only gets the 
 - Pack publication, the pack lint lane, and SPEC receipts: packs are a family contract explained in [packs/README.md](./packs/README.md), not part of the shell's own deploy story.
 - Server work: the rig has none. If your project needs a backend, that is a feature of YOUR project - the one edge case worth writing down (a bounded Pages Function) is documented below so you do not have to rediscover the routing rules.
 
-### Edge functions: documented, not shipped
+### Edge functions: if your project needs one
 
 The rig stamps a static site and no `functions/` directory, and it will not: a stamped function is shell-owned code that `update` would have to maintain forever, for a feature this rig says it does not have. If your project needs a tiny API at the edge, it is your project's code sitting beside the output, and these are the facts that bite:
 
@@ -312,7 +312,7 @@ The boundary the family keeps: edge validation only - bounded input, data-only, 
 
 ## The two lanes
 
-`publish.yml` publishes to the registries; `release.yml` mirrors what it shipped and can be re-run on its own without evoking the publish chain. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).
+`publish.yml` publishes to the registries and, in the same file, mirrors what it shipped: the jobs are `publish` -> `release` -> `verify`, chained with `needs:`, and a dispatched re-run re-attaches assets and rewrites the notes without minting a version. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).
 
 ## The stamp receipt is a version surface
 
