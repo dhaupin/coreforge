@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Fixed: a tree-local publish connector is refused by name, not promised (T325-CORE-WZYCZ, #405)
+
+`labs/prd-multi-registry-release-lanes.md` said a tree "may ship `publish/<id>.cjs` ... held to the same contract", and `lib/publish/index.cjs` repeated it. Nothing loaded one - not the renderer, not the lane gate - so the promise misled twice. The trust boundary is the reason it stays retired: `check-release-lane` runs in every adopter's checkout, and a gate that `require`s adopter code is a different gate than one that reads files.
+
+The refusal now carries the answer. `coverage()` takes the tree, and when `publish/<id>.cjs` exists it names that file as not loaded and points at the shell's own path; without one it names `lib/publish/<id>.cjs` directly. `check-release-lane` passes its root, `docs/connectors.md` says the same where a reader with such a file looks, and the PRD no longer promises a seam that does not exist.
+
 ### Fixed: `check` runs the two gates that lived beside the table (T324-CORE-HK67J)
 
 `coreforge check` is documented as "the verb CI calls", but its gate table only globbed `lib/gates/`: `lib/check-action-pins.cjs` (a floating GitHub Action ref) and `lib/check-prestruct-pins.cjs` (a prestruct pin below the family floor) never ran through the verb. A tree with a floating `uses:` ref passed `coreforge check` and failed `npm run check`, so an adopter who wired CI to the documented verb got a green check on a tree the battery refuses. Both are now tier-3 rows, which is where the receipts live: `check --all` runs 48 gates and the sets agree.
