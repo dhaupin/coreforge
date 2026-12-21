@@ -1918,3 +1918,12 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - Two smaller corrections on the same page: the contract bullet named three ids (`npm`, `pypi`, `crates`) while the page documents four (docker is the fourth, and `registry` is `crates.io`/`docker.io`); and the lane's jobs are `publish` + `publish-<id>` for the rest, verified by rendering a three-publisher lane (`publish | publish-pypi | publish-crates | release | verify`).
 - Follow-up filed for the code side: #405.
 - **Receipts:** `npm run template` PASS (adopter copy regenerated); `npm run check` 0 (43 gates); `npm run lint:docs` 8/8; `npm test` 803 / 803; `task keys ok (61 rows, max T317)`.
+
+### T318-CORE-6THSC 2026-12-21 - release-lanes described the two-file split as the shipped shape
+
+- `docs/release-lanes.md` opened with "Two workflow names ... `release.yml` runs after it" while a stamped tree has ONE `publish.yml` with jobs `publish`, `release`, `verify` (`needs:` chained) - verified in `.github/workflows/publish.yml` (jobs at lines 89/205/272) and in `check-release-lane.cjs`'s own comment ("the shape check still assumes the combined lane ... which is what the shell ships today"). `ls .github/workflows` has no `release.yml`.
+- Added a one-line "One file, three jobs, today" note above the split argument, so the reader meets the fact before the model.
+- The gate's registry list is `npm`, `pypi`, `crates.io`, `docker.io` (`REGISTRIES` in the gate); the page named three. Fixed.
+- Closing paragraph: "The connector work splits it in two; when that lands..." conflated the connector work (landed: `lib/publish/`, `render.cjs`, `publish declare`) with the file split (not landed). Reworded.
+- Verified and left alone: `--pypi --name x` prints `--pypi expects a value, got --name` (ran it), and `release.binProbe: false` renders `--no-bin-probe` (`lib/verify-release.cjs:378`).
+- **Receipts:** `npm run template` PASS; `npm run check` 0 (43 gates); `npm run lint:docs` 8/8; `task keys ok (62 rows, max T318)`.

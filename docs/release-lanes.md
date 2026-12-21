@@ -10,6 +10,8 @@ version: 1.10.0
 
 Two workflow names, two jobs, no overlap. `publish.yml` is the only file that publishes to a registry. `release.yml` runs after it and owns everything on the GitHub side: the release object, the assets, the notes, and any other linkage a tree wants after a cut. It never publishes.
 
+**One file, three jobs, today.** A stamped tree carries a single `publish.yml` whose jobs are `publish`, `release` and `verify` - one per role - chained with `needs:`, and `check-release-lane` assumes that shape. The two-file split (a `release.yml` beside `publish.yml`) is the PRD's target, not what a stamp ships: a fresh tree has no `release.yml` to find.
+
 The split exists because the two halves fail differently. A publish is irreversible - once a tarball is on the registry, it is there - so it gets the hard gates: OIDC only, the tag must equal the packaged version, the version must not already be served, and the contents are inspected before anything is minted. A mirror is repeatable: attach assets, rewrite notes, re-fire a downstream job. A failed mirror should never touch a registry, and a re-run mirror must never risk a second publish.
 
 ## `publish.yml`
@@ -44,10 +46,10 @@ The lane on disk must be the lane the installed renderer produces. `coreforge pu
 
 `check-release-lane` holds both roles:
 
-- no two workflows may publish to the same registry (npm, pypi, crates.io);
+- no two workflows may publish to the same registry (npm, pypi, crates.io, docker.io);
 - no two workflows may mint the GitHub release;
 - `release.yml` may not publish at all - it names each registry to move.
 
-The shell's own lane is still the combined shape (publish, release, and verify in one file), and the gate's shape check assumes that today. The connector work splits it in two; when that lands, the shape check learns the split.
+The shell's own lane is still the combined shape (publish, release, and verify in one file), and the gate's shape check assumes that today. The split into two files is the PRD's target; when it lands, the shape check learns the split shape.
 
 The design and its reasoning live in `labs/prd-multi-registry-release-lanes.md`. The registry this lane publishes to is described in [connectors]({{ '/connectors/' | relative_url }}).
