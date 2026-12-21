@@ -30,7 +30,7 @@ The bundle imports it directly. The three surfaces that cannot import JavaScript
 | `docs/assets/apps-menu.css` | the app roster's menu, in the pack's tokens |
 | `docs/_data/nav_packages.yml` | a package's section, written only when `docs.packages` is declared |
 
-A tree that shares its docs between packages gets one more generated surface per package: [a monorepo's docs]({{ '/packages/' | relative_url }}) is the page for that axis.
+A tree that shares its docs between packages gets one more generated surface per package; the docs lane's *A monorepo's docs* page is the reference for that axis. (It is a docs page, so it is not linked from here: this page renders on both halves, and the landing has no `/packages/` route to land on.)
 
 Two of those carry a rule worth knowing. The boot owns the `theme-color` meta: a static one in `index.html` cannot follow a pack swap, so the theme boot gate fails a tree that ships both. And the manifest takes its colours from the pack's pre-paint paper, because the browser reads it before any stylesheet parses. The publish lane is the same kind of surface with a different owner: `__COREFORGE_CLI__ publish declare` renders it from the tree's `release:` line, and `publish declare --check` refuses a lane that disagrees with the declaration.
 
