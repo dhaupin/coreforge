@@ -376,3 +376,18 @@ test('a tree that is not a workspace installs in the package the tag named', () 
   assert.equal(install['working-directory'], '${{ steps.resolve.outputs.dir }}')
   rmSync(dir, { recursive: true, force: true })
 })
+
+// The ladder packs the release commit and compares it to the served tarball. A
+// package whose dist/ is built packs nothing without the build, so the verify
+// job runs the same pre-pack hook the publish ran - in the package, after an
+// install at the root.
+test('the verify leg runs the pre-pack hook in the package it is verifying', () => {
+  const dir = tree()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vant-os', version: '0.8.6', workspaces: ['web/*'] }))
+  const doc = lane(dir).doc
+  const hook = doc.jobs.verify.steps.find((s) => /build what the pack must contain/.test(s.name || ''))
+  assert.ok(hook, 'the verify job carries the pre-pack hook')
+  assert.equal(hook['working-directory'], '${{ needs.publish.outputs.dir }}')
+  assert.match(hook.run, /npm run prepublishOnly --if-present/)
+  rmSync(dir, { recursive: true, force: true })
+})
