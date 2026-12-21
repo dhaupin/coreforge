@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-21
+
 ### Fixed: the post-publish ladder outlasts npm's processing, not just its CDN
 
 `v1.10.0` published, created its GitHub release, and then failed `verify` after
