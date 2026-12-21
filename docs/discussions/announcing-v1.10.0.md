@@ -57,7 +57,7 @@ And the legacy inventory is a gate. `bin/backstruct.mjs` (vendored from `dhaupin
 
 ## The docs lane stops carrying claims nobody reads
 
-A page's `version:` was rendered nowhere and compared to nothing: three pages in a stamped site said `0.2.5` while the tree was at `0.9.0`, and the frontmatter gate, `check` and `doctor` were all green. `check-docs-frontmatter` holds it to the tree's packaged version now, naming the page and both numbers, and `update` rewrites it with the rest of the shell's changes. A post under `docs/discussions/` is exempt, because an announcement states the release it announces.
+A page's `version:` was rendered nowhere and compared to nothing: three pages in a stamped site said `0.2.5` while the tree was at `0.9.0`, and the frontmatter gate, `check` and `doctor` were all green. `check-docs-frontmatter` holds it to the tree's packaged version now, naming the page and both numbers. `update` carries the new number on a shell page the site never edited, which is where the field comes from; a page the site wrote is the site's to edit, and dropping the field is always allowed. A post under `docs/discussions/` is exempt, because an announcement states the release it announces.
 
 `nav_order:` was the same shape from the other side. `check-discussion` required it while the docs sidebar is `nav.yml`-driven and the template's own instructions never told an author to write it, so an adopter following those instructions got a red first cut for a field the tool had just told them to skip. It is optional now, and its one reader - the sort of a package's projected pages - is named in the gate.
 
@@ -77,4 +77,4 @@ Two more came out of the same pass. The identity's origin grammar is `site-ident
 
 `npm install -D coreforge@1.10.0`, then `npx coreforge update --check` for a report and `npx coreforge update` to take the shell's changes. The preset frame, the package projection and the new gates arrive with the shell.
 
-The frontmatter needs no hand: `npx coreforge update` rewrites a page's `version:` with the rest of the shell's changes, and a tree that would rather not carry the field can delete the line - it is optional, and a page without one is not refused.
+The frontmatter needs no hand on the shell's own pages: `npx coreforge update` rewrites a page's `version:` there with the rest of its changes. On a page the site wrote, the number is the site's to edit - and a tree that would rather not carry the field at all can delete the line, because it is optional and a page without one is not refused.

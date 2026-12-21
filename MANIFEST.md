@@ -140,7 +140,7 @@ The tool that holds the compatibility this tree carries, and the registry it rea
 
 | file                        | receipt                                                                                      |
 | --------------------------- | -------------------------------------------------------------------------------------------- |
-| `bin/backstruct.mjs`        | verbatim from **dhaupin/backstruct @ 1c1c39c** (2026-12-20, SPEC 1). Byte-exact copy, no local edits: a fix belongs upstream so every tree that vendors it gets the same tool. Six gates, six verbs, `node:fs` only. |
+| `bin/backstruct.mjs`        | verbatim from **dhaupin/backstruct @ 1c1c39c** (2026-12-20, SPEC 1). Byte-exact copy, no local edits: a fix belongs upstream so every tree that vendors it gets the same tool. Eight verbs (`check`, `plan`, `trace`, `retire`, `page`, `drift`, `fixtures`, `release`) over the registry's own gate families (`back-*`, `drift-*`, `release-*`), `node:fs` only. |
 | `back.json`                 | the registry, from `backstruct/examples/coreforge.back.json` @ 1c1c39c, corrected against this tree in #310: `profile-flag` dropped (the CLI documents `--profile` as first-class and warns nothing - an intention is not a legacy record), `tree-1.5-1.7` renamed `tree-1-5-1-7` (a dot is not in the id grammar, so it could not be annotated), `content-alias` marked `resolves: false` (it does not resolve), and three `proof`/`code` claims pointed at the files that actually carry them. |
 
 ## .github/workflows/

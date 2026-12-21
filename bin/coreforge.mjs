@@ -62,10 +62,13 @@ Usage:
                              them, drafting pages/routes.jsx from site.config.js
   coreforge check [dir]      the gates over the tree (this is the verb CI calls)
   coreforge doctor [dir]     the truth battery: config, placeholder residue,
-                             derived surfaces, every gate, the lane, the receipt.
-                             --resolve also probes docs.url over the network
-                             derived freshness, then check. Exit 0 is PASS only
-                             when nothing failed.
+                             derived freshness, the lane, the receipt, then every
+                             gate. --resolve also probes docs.url over the network.
+                             Exit 0 is PASS only when nothing failed.
+  coreforge publish declare  write .github/workflows/publish.yml from the tree's
+                             release: declaration (--publishes a,b,c creates the
+                             declaration; --check refuses a lane that is not the
+                             one this tool renders)
   coreforge verify-release   the post-publish trust ladder (--npm / --gh --tag)
   coreforge release-notes    extract the CHANGELOG section for a version
   coreforge prose [--check]  flow hard-wrapped prose in the given .md files
