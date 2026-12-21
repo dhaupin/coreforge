@@ -1758,3 +1758,10 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **Fixture fiction found**: freestruct's identity fixture asserted `author: { name, url }`, a shape no tree in the family has (every real `site.config.js` writes a string). Corrected, and the battery grew a leg (204 -> 205) that proves the credential refusal happens at load.
 - Receipts: coreforge 768 tests / 765 pass / 0 fail, `npm run check` 0; freestruct 205/205 + its five sub-suites, `lint:docs` clean; prestruct 485/485, `lint:docs` clean.
 
+### T298-CORE-ZQ4RM 2026-12-21 - the launcher closes the way the Popover does (#374)
+
+- **The two affordances the disclosure does not give away.** `docs/_layouts/default.html` gains an Escape branch beside the search-modal handler and a `click` listener on `document`, both transcribed from the adopter trees where the port to prestruct (#182) and freestruct (#102) already carried them - the include itself is untouched, because a `<details>` needs no script to open and no script belongs in it.
+- **The CSS question in the issue is a decision, not a repair.** The shell's `apps-menu.css` is generated from `web/src/apps-menu.css` and is token-only on purpose ("every value is a token, so a pack swap retunes both surfaces"). The adopters' copies carry literal rhythm values because their docs themes carry colour tokens only. That copy is site-owned (`update` never rewrites it), so the divergence is the adopter's choice; the include's comment now says so instead of leaving the next reader to re-derive it.
+- `npm run template` moved the two shell files into `templates/site/`, which is what `template:check` wanted.
+- Receipts: `npm run check` 0 (31 gates), `npm run lint:docs` clean, 768 tests / 765 pass / 0 fail.
+
