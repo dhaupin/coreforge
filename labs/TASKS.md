@@ -1820,3 +1820,11 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - **Maintainer decision, 2026-12-21**: everything lands in 1.10.0; there is no 1.11.0 to fold a later date into. `[Unreleased]` held T301-T304 plus the notes the earlier 1.10.0 cut never claimed, so the tagged release had no dated notes for them and `release-notes` (#382) had nothing to hand the GH release body.
 - **The fold**: every `[Unreleased]` section moved under `## [1.10.0] - 2026-12-21` (newest first), `[Unreleased]` left empty for the next cut. `check-changelog` PASS - `[1.10.0] - 2026-12-21 is the top release`; `node lib/release-notes.cjs 1.10.0` now emits 269 lines where the body was empty.
 - **Receipts**: `npm test` 786 / 0 fail; `npm run lint:docs` clean; `npm run check` 0.
+
+### T306-CORE-2WQ4V 2026-12-21 - a docs page cannot claim a release the tree does not ship
+
+- **Found by the residue, not by a gate**: `doctor` printed `UPDATE: 2 conflict file(s) in .coreforge/updates`, left by an earlier `update --adopt`. Diffing the proposals showed the whole change was `version: 1.9.0` -> `1.10.0` in `docs/connectors.md` and `docs/release-lanes.md` - and `docs/theme.md` was stale too (no proposal, because `update` had already staged the other two). The templates carry `version: __SITE_VERSION__`, so the field is stamped at `create` and is meant to follow the release; nothing in the battery read it.
+- **The leg**: `check-docs-frontmatter` now refuses a `version:` that disagrees with `package.json`, at the page's path, naming both numbers. `docs/discussions/**` is exempt - an announcement states the release it ANNOUNCES (26 such pages, all correct as written), and dated history keeps its era wording. The first cut of the rule fired on all 29 pages and was narrowed to the three that make a living claim.
+- **Data fixed too**: the three pages now say 1.10.0, the stale `.coreforge/updates/docs/` proposals are gone (they were byte-identical to the tree once fixed), and `doctor` prints no UPDATE line.
+- New legs: `tests/docs-frontmatter.test.cjs` (stale version refused with both numbers; matching version passes; an announcement under `docs/discussions/` passes).
+- Receipts: `npm test` 789 / 0 fail; `npm run check` 0 (46 gates, 1 skipped); `npm run lint:docs` clean; `doctor` 0 fail(s).
