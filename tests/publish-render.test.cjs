@@ -738,3 +738,12 @@ test('a docker publisher composes a second job that builds in a dry-run and push
     assert.match(String(upload.if || ''), /dry-run/, `${flavor}: a dry-run has no digest file to upload`)
   }
 })
+
+// A re-cut is a normal thing to do: a verify leg reds after a good publish, the
+// tree is fixed, the tag is pushed again. The registry already has the version,
+// and the publish step must read that as done rather than red the run.
+test('a publish over a version the registry already has is the registry answering, not a failure', () => {
+  const lane = renderPublishLane({ flavor: 'adopter', publishers: ['npm'], root: null })
+  assert.match(lane, /cannot publish over the previously published versions/)
+  assert.match(lane, /EPUBLISHCONFLICT/)
+})
