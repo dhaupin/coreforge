@@ -1721,3 +1721,10 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **Not a false-positive machine:** a fenced block is flushed and skipped (literal data), and a lone `|` line is not a run. Ran over the shell's own 36 docs pages - PASS, no new findings.
 - **Receipt:** `tests/docs-style-table.test.cjs` - the split table (the backstruct shape), the healthy table plus a fenced table plus a lone `|` line, and a two-row block with no separator.
 
+### T293-CORE-GB636 2026-12-20 - the NAV gate reads the docs menu (#351)
+
+- **One menu was gated, the other was not.** `check-nav` proves `site.config.nav`/`footerExtras`/`apps` resolve to declared routes, and its own header says why ("a nav entry with no route is a 404 repeated site-wide"). `docs/_layouts/default.html` renders a second menu from `site.data.nav` - a hand-maintained `docs/_data/nav.yml` - and no gate read it, so a dropped page left a site-wide 404 and an unparseable file left the battery green while Jekyll refused the build.
+- **The two vocabularies differ:** a permalink is baseurl-relative without a leading slash (`why/`), a nav url is baseurl-relative with one (`/why/`). Both normalize to a bare path, so the comparison is one set lookup.
+- **Recursive by construction:** `docsNavItems` walks whatever shape the menu takes (groups, items, nested children), so a deeper menu does not silently escape the gate.
+- **Receipt:** `tests/check-nav.test.cjs` plants a dead entry (names label and target) and a `items: [` file (names the parse failure) on a real stamp; the fresh stamp still passes, now counting 14 links instead of 7.
+
