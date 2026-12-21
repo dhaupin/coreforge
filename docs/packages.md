@@ -7,7 +7,7 @@ description: docs.packages gives every package a section of the one docs site - 
 
 # A monorepo's docs
 
-A tree with fifteen packages publishes fifteen npm packages. Until 1.10.0 it also served one undifferentiated docs site: `release.packages` gave each package a tag on the release half, and nothing on the site half read the list at all. A package could ship with no page, and every gate stayed green.
+A tree with fifteen packages publishes fifteen npm packages. Until 1.10 it also served one undifferentiated docs site: `release.packages` gave each package a tag on the release half, and nothing on the site half read the list at all. A package could ship with no page, and every gate stayed green.
 
 `docs.packages` is the missing axis, and it sits on top of the identity model rather than beside it:
 
