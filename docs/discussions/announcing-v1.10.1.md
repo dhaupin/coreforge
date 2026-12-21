@@ -22,7 +22,7 @@ A verify failure costs a re-run of the whole lane and, on a bad day, a tag that 
 
 `docs.packages` projects each package's docs into the site, which means it re-emits their frontmatter. Three writers did that, and two of them carried an older `yamlStr` - the one that only quoted when a value failed a permissive character class. The class included `:`, so this
 
-```
+```text
 description: "Paths, URLs, filenames, HTML, headers, and the WAF: what each sanitizer returns."
 ```
 
