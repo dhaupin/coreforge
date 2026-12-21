@@ -4,7 +4,6 @@ layout: default
 title: Announcing coreforge v1.9.0
 description: coreforge v1.9.0 makes the release lane a declaration, gives every pack a namespaced name, and fixes the token pass that split one in half.
 version: 1.9.0
-nav_order: 1
 ---
 
 # Announcing coreforge v1.9.0

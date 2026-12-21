@@ -4,7 +4,6 @@ layout: default
 title: Announcing coreforge v1.0.1
 description: coreforge v1.0.1 makes the shell white-label and gives a stamped site a safe update path.
 version: 1.0.1
-nav_order: 24
 ---
 
 # Announcing coreforge v1.0.1

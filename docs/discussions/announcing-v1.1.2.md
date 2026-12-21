@@ -1,12 +1,10 @@
 ---
-nav_order: 9
 permalink: discussions/announcing-v1.1.2/
 layout: default
 title: Announcing coreforge v1.1.2
 description: coreforge v1.1.2 - the launcher-order patch. The app icons button now sits immediately left of the burger on every shell site.
 version: 1.1.2
 ---
-nav_order: 9
 
 # Announcing coreforge v1.1.2
 

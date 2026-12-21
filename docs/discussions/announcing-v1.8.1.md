@@ -4,7 +4,6 @@ layout: default
 title: Announcing coreforge v1.8.1
 description: coreforge v1.8.1 is what the first real cut of the release lane taught - a draft is not a shipped release, and a lane that reports one is a lane you cannot trust.
 version: 1.8.1
-nav_order: 1
 ---
 
 # Announcing coreforge v1.8.1

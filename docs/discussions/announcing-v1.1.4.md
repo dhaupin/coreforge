@@ -1,12 +1,10 @@
 ---
-nav_order: 9
 permalink: discussions/announcing-v1.1.4/
 layout: default
 title: Announcing coreforge v1.1.4
 description: coreforge v1.1.4 - the residue-scope patch. The placeholder gate scans the shell's structural surfaces, not the adopter's prose.
 version: 1.1.4
 ---
-nav_order: 9
 
 # Announcing coreforge v1.1.4
 

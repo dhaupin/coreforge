@@ -4,7 +4,6 @@ layout: default
 title: "Announcing coreforge v1.10.0"
 description: "A preset is a pack, a test no runner reaches is a failure, and the shell stops asking adopters to pay for its own assumptions."
 version: 1.10.0
-nav_order: 1
 ---
 
 # Announcing coreforge v1.10.0

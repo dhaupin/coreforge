@@ -1,12 +1,10 @@
 ---
-nav_order: 9
 permalink: discussions/announcing-v1.1.5/
 layout: default
 title: Announcing coreforge v1.1.5
 description: coreforge v1.1.5 - the bestiary + update-report patch. The shell gains the bestiary paint scheme, and update names the new site.config.js keys instead of a bare conflict.
 version: 1.1.5
 ---
-nav_order: 9
 
 # Announcing coreforge v1.1.5
 

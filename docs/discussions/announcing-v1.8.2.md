@@ -4,7 +4,6 @@ layout: default
 title: Announcing coreforge v1.8.2
 description: coreforge v1.8.2 adds mode dry-run - every registry builds, nothing publishes - so a lane can be proved before a tag exists.
 version: 1.8.2
-nav_order: 1
 ---
 
 # Announcing coreforge v1.8.2

@@ -1,12 +1,10 @@
 ---
-nav_order: 9
 permalink: discussions/announcing-v1.3.0/
 layout: default
 title: Announcing coreforge v1.3.0
 description: coreforge v1.3.0 - the theme layer. A pack carries the whole design language, the primitives read it, and a gate holds each contract.
 version: 1.3.0
 ---
-nav_order: 9
 
 # Announcing coreforge v1.3.0
 

@@ -4,7 +4,6 @@ layout: default
 title: Announcing coreforge v1.5.1
 description: coreforge v1.5.1 fixes the paint-scheme parity gate, which read a theme file no adopter has - the false red every 1.5.0 adopter hit on its own doctor.
 version: 1.5.1
-nav_order: 3
 ---
 
 # Announcing coreforge v1.5.1

@@ -4,7 +4,6 @@ layout: default
 title: Announcing coreforge v1.8.0
 description: coreforge v1.8.0 makes the release lane a declaration - a tree states the registries it publishes to, and the shell renders the workflow from that statement instead of trusting a hand-kept file.
 version: 1.8.0
-nav_order: 2
 ---
 
 # Announcing coreforge v1.8.0

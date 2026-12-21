@@ -1,12 +1,10 @@
 ---
-nav_order: 9
 permalink: discussions/announcing-v1.0.2/
 layout: default
 title: Announcing coreforge v1.0.2
 description: coreforge v1.0.2 - the suite launcher. One apps list in site.config.js renders immediately left of the burger on both the landing and the docs, and a stamped site starts empty.
 version: 1.0.2
 ---
-nav_order: 9
 
 # Announcing coreforge v1.0.2
 
