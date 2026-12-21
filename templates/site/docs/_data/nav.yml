@@ -2,7 +2,10 @@
 # URLs are BASEURL-RELATIVE: the layout prefixes site.baseurl, so the same
 # nav.yml works on any deploy path without editing.
 #
-# Replace this starter nav with your own groups as your pages land.
+# This starter links every page the shell ships, and it has to: the docs-links
+# gate refuses a page the menu does not reach (a page outside the menu is in
+# the sitemap and reachable only by typing the URL). Replace the labels with
+# your own as your pages land, and keep a group for the pages you add.
 
 - title: Getting Started
   items:
@@ -11,15 +14,31 @@
   - title: CLI
     url: /shell-cli/
 
+- title: Guides
+  items:
+  - title: Why a shell
+    url: /why/
+  - title: What it is
+    url: /what/
+  - title: How to adopt
+    url: /how/
+
 - title: Reference
   items:
+  - title: Theme
+    url: /theme/
+  - title: Connectors
+    url: /connectors/
+  - title: Publish and release
+    url: /release-lanes/
   - title: Release Posts
     url: /discussions/
 
 # Shape: a group is { title, items }, and an item is { title, url } with a
 # BASEURL-RELATIVE url (the layout prefixes site.baseurl). Copy this, edit the
 # labels, and point the urls at pages that exist - a nav link to a page you
-# have not written yet fails the docs-links gate.
+# have not written yet fails the docs-links gate, and a page with no nav entry
+# fails it too.
 #
 # - title: Guides
 #   items:

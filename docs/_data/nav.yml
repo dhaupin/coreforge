@@ -3,8 +3,10 @@
 # so the same nav.yml works on any deploy path without editing (no brand or
 # baseurl literal here - the brand census gate holds that).
 #
-# This starter links ONLY pages the shell actually ships. Replace it with
-# your own groups as your pages land - commented rows show the shape.
+# This starter links every page the shell ships, and it has to: the docs-links
+# gate refuses a page the menu does not reach (a page outside the menu is in
+# the sitemap and reachable only by typing the URL). Add a group as your pages
+# land - commented rows show the shape.
 
 - title: Getting Started
   items:
@@ -28,10 +30,14 @@
 # "Release posts" - pick one label and keep it (the layout comment says so).
 - title: Reference
   items:
-  - title: Release Posts
-    url: /discussions/
   - title: Theme
     url: /theme/
+  - title: Connectors
+    url: /connectors/
+  - title: Publish and release
+    url: /release-lanes/
+  - title: Release Posts
+    url: /discussions/
 
 # Exemplar rows (shape reference - point them at real pages when you have them):
 #  - title: Reference
