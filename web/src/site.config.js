@@ -126,7 +126,7 @@ const site = {
       "id": "coreforge",
       "name": "Coreforge",
       "url": "https://coreforge.creadev.org",
-      "blurb": "The site rig: one config file, four verbs, two surfaces, zero hand-editing of brand data."
+      "blurb": "The site rig: one config file, six verbs, two surfaces, zero hand-editing of brand data."
     },
     {
       "order": 30,

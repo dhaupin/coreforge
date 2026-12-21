@@ -1903,3 +1903,10 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - `docs/_data/nav.yml`'s row records the `/packages/` sidebar entry (#325) and the template menu-reach check.
 - Note for the next agent: MANIFEST.md is hand-kept per section, and `check-manifest-pins` only grades the *engine pins* - a stale receipt sentence is invisible to every gate. When a docs page changes, its MANIFEST row is a second surface to update, and nothing will remind you.
 - **Receipts:** `check-manifest-pins` PASS (5 engines / 8 workflows / 2 manifests); `npm test` 803 / 803; `npm run check` 0; `npm run lint:docs` 8/8.
+
+### T316-CORE-V7FBT 2026-12-21 - the landing's verb table gains `update`
+
+- `web/src/pages/Home.jsx`: the reader card said "Four verbs", the table rendered five rows, and `update` was missing from both - the one verb a returning adopter needs. Now six rows (create, sync, build, update, check, doctor) and prose that says "a verb set".
+- `site.config.js` app-roster blurb: "four verbs" -> "six verbs" (synced into `web/src/site.config.js` and `docs/_config.yml`).
+- The template's `Home.jsx` is in `lib/template.mjs`'s `HANDKEPT` set and is a neutral placeholder with no verb table, so no template change: verified by `grep "update \[dir\]" templates/site/web/src/pages/Home.jsx` returning nothing both before and after.
+- **Receipts:** build 7/7 + `check-shipped` PASS; `npm test` 803 / 803; `npm run check` 0; `npm run lint:docs` 8/8; `npm run template` PASS (adopter lane up to date); `task keys ok (60 rows, max T316)`.

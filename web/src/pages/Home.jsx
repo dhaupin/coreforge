@@ -38,16 +38,17 @@ const AUDIENCE = [
   {
     glyph: '⇄',
     title: 'An agent asked to ship a site',
-    body: 'Four verbs and a JSON answer file. coreforge create stamps a real, doctor-clean tree; the gates fail at cause with a file:line, so a red is a fix, not a mystery.',
+    body: 'A verb set and a JSON answer file. coreforge create stamps a real, doctor-clean tree; the gates fail at cause with a file:line, so a red is a fix, not a mystery.',
   },
 ]
 
-/** The four site verbs + the release ladder (PRD 6). */
+/** The six site verbs (the release ladder lives in the docs half). */
 const VERBS = [
   { glyph: '1', name: 'create', sig: 'create [dir]', what: <>stamp the shell into a repo from a <code>site.json</code> answer file or flags - never clobbering an existing file</> },
   { glyph: '2', name: 'sync', sig: 'sync [dir]', what: <>regenerate the derived surfaces from <code>site.config.js</code>; <code>--check</code> refuses drift instead of writing</> },
   { glyph: '3', name: 'build', sig: 'build [dir]', what: 'install the web deps if needed, then run the engine build (prerender plus the 404 repair)' },
-  { glyph: '4', name: 'check', sig: 'check [dir]', what: 'run the gates over the tree - the verb CI calls' },
+  { glyph: '4', name: 'update', sig: 'update [dir]', what: <>move a tree onto this shell version: replace the shell, keep the site, and print a <code>needs:</code> list for any hook the new version imports. <code>--check</code> reports, <code>--adopt</code> records the receipt</> },
+  { glyph: '5', name: 'check', sig: 'check [dir]', what: 'run the gates over the tree - the verb CI calls' },
   { glyph: '✓', name: 'doctor', sig: 'doctor [dir]', what: 'the truth battery: config, placeholder residue, derived freshness, then the gates. Exit 0 is PASS only when nothing failed' },
 ]
 
