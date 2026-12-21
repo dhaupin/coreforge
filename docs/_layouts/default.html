@@ -418,13 +418,22 @@
     searchModal.addEventListener('click', function(e) {
         if (e.target === searchModal) searchModal.classList.remove('open');
     });
+    // The suite launcher is a native <details>, so Enter/Space open it with no
+    // script. Escape and a click outside close it: the two affordances a
+    // disclosure does not give away, and the two the landing's Popover has.
     document.addEventListener('keydown', function(e) {
+        var launcher = document.querySelector('details.apps-menu[open]');
+        if (e.key === 'Escape' && launcher) launcher.removeAttribute('open');
         if (e.key === 'Escape' && searchModal.classList.contains('open')) searchModal.classList.remove('open');
         if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
             e.preventDefault();
             searchModal.classList.add('open');
             searchInput.focus();
         }
+    });
+    document.addEventListener('click', function(e) {
+        var launcher = document.querySelector('details.apps-menu[open]');
+        if (launcher && !launcher.contains(e.target)) launcher.removeAttribute('open');
     });
     searchInput.addEventListener('input', function() { doSearch(this.value); });
     </script>
