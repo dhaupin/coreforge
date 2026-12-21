@@ -348,6 +348,20 @@ test('--allow auto refuses a declaration it cannot read as a prefix', () => {
   assert.match(none.problems.join(' '), /needs a `files` list/)
 })
 
+test('--allow auto reads the static head of a glob, because `files` is a glob list', () => {
+  const { allowPrefixesFromFiles } = require(script)
+  // A package that ships only the markdown under docs/ declares exactly that,
+  // and npm honours it - so the lane must read the prefix rather than refuse a
+  // declaration the tarball was really packed from.
+  const r = allowPrefixesFromFiles(['dist', 'docs/**/*.md', 'README.md'], null)
+  assert.deepEqual(r.prefixes, ['dist/', 'docs/'])
+  assert.deepEqual(r.problems, [])
+  // A glob whose first segment is wildcarded still names the whole tree.
+  const whole = allowPrefixesFromFiles(['**/*.md'], null)
+  assert.deepEqual(whole.prefixes, [])
+  assert.match(whole.problems.join(' '), /first segment/)
+})
+
 test('--allow auto is not a blanket pass: a dir `files` never declared still fails', () => {
   const toy = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-auto-'))
   fs.writeFileSync(path.join(toy, 'package.json'), JSON.stringify({ name: 'coreforge', version: pkg.version, files: ['packs'] }, null, 2))
@@ -629,4 +643,106 @@ test('a nested npm pack ignores an inherited npm_config_dry_run', () => {
   } finally {
     fs.rmSync(work, { recursive: true, force: true })
   }
+})
+
+// ---- the source tarball is read from the same root as the archive ---------
+// `git archive` in a subdirectory lists that subdirectory's paths; GitHub's
+// source tarball always carries the repository root. Comparing them raw
+// reported a package's own src/ as missing and the whole repo as extra, and
+// reddened a cut whose tarball was correct.
+
+test('the GH source listing is narrowed to the archive root before the sets are compared', () => {
+  const { sourceSetDiff } = require(script)
+  const arch = ['src/', 'src/index.ts', 'package.json']
+  const gh = [
+    'appstruct-abc/',
+    'appstruct-abc/lib/',
+    'appstruct-abc/lib/api/',
+    'appstruct-abc/lib/api/src/',
+    'appstruct-abc/lib/api/src/index.ts',
+    'appstruct-abc/lib/api/package.json',
+    'appstruct-abc/.github/',
+    'appstruct-abc/.github/workflows/publish.yml',
+  ]
+  assert.deepEqual(sourceSetDiff(arch, gh, 'lib/api/'), { missing: [], extra: [], count: 3 })
+  // At the repository root the whole tarball is the tree, as before.
+  assert.deepEqual(sourceSetDiff(['a.ts'], ['r-x/', 'r-x/a.ts'], ''), { missing: [], extra: [], count: 1 })
+})
+
+test('a real drift under the archive root is still reported, by name', () => {
+  const { sourceSetDiff } = require(script)
+  const arch = ['src/index.ts']
+  const gh = ['r-x/', 'r-x/lib/api/src/index.ts', 'r-x/lib/api/src/extra.ts']
+  const diff = sourceSetDiff(arch, gh, 'lib/api/')
+  assert.deepEqual(diff.extra, ['src/extra.ts'])
+})
+
+// ---- the release leg names the package, not the directory ----------------
+// A packages tree runs the release leg from the repository root (the source
+// tarball is rooted there), so the checkout's package.json is the monorepo's
+// own. The asset check then asked the registry for `appstruct@1.0.0` on a cut
+// of @creadev.org/api and reddened with a 404. `--name` states the package.
+test('--gh takes the package identity from --name, not from the cwd', () => {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-verify-gh-name-'))
+  const git = (...args) => {
+    const r = spawnSync('git', args, { cwd: work, encoding: 'utf8' })
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`)
+    return r.stdout.trim()
+  }
+  fs.writeFileSync(path.join(work, 'package.json'), JSON.stringify({ name: 'appstruct', version: '1.0.0' }))
+  fs.writeFileSync(path.join(work, 'index.ts'), 'export const x = 1\n')
+  git('init', '-q')
+  git('config', 'user.email', 't@example.com')
+  git('config', 'user.name', 't')
+  git('add', '-A')
+  git('commit', '-qm', 'tree')
+  const tag = '@creadev.org/api@0.3.4'
+  git('tag', '-a', tag, '-m', 'cut')
+  const sha = git('rev-parse', 'HEAD')
+
+  // The GH source tarball, in the shape GitHub serves it: one root segment.
+  const ghTgz = path.join(work, 'gh.tgz')
+  const arch = spawnSync('git', ['archive', '--format=tar.gz', `--prefix=appstruct-${sha.slice(0, 7)}/`, 'HEAD'], { cwd: work })
+  assert.equal(arch.status, 0)
+  fs.writeFileSync(ghTgz, arch.stdout)
+  const releaseJson = path.join(work, 'release.json')
+  fs.writeFileSync(releaseJson, JSON.stringify({
+    tag_name: tag, target_commitish: 'main', prerelease: false, assets: [],
+  }))
+
+  const bin = path.join(work, 'bin')
+  fs.mkdirSync(bin)
+  const ghShim = path.join(bin, 'gh')
+  fs.writeFileSync(ghShim, [
+    '#!/bin/sh',
+    'case "$1 $2" in',
+    '  "--version "*) echo "gh version 2.0.0"; exit 0 ;;',
+    `  "api "*) case "$2" in`,
+    `    *releases/tags/*) cat ${releaseJson} ;;`,
+    `    *tarball/*) cat ${ghTgz} ;;`,
+    '    *) echo "unexpected gh api $2" >&2; exit 1 ;;',
+    '  esac ;;',
+    'esac',
+    '',
+  ].join('\n'))
+  fs.chmodSync(ghShim, 0o755)
+  const calls = path.join(work, 'npm-calls.txt')
+  const npmShim = path.join(bin, 'npm')
+  fs.writeFileSync(npmShim, `#!/bin/sh\necho "$@" >> ${calls}\nexit 1\n`)
+  fs.chmodSync(npmShim, 0o755)
+
+  const r = spawnSync('node', [script, '--gh', '--tag', tag, '--asset', 'creadev.org-api-0.3.4.tgz',
+    '--name', '@creadev.org/api', '--version', '0.3.4'], {
+    cwd: work,
+    encoding: 'utf8',
+    timeout: 120000,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r' },
+  })
+  const out = `${r.stdout}\n${r.stderr}`
+  assert.ok(out.includes('PASS GH source tarball'), `the source comparison did not pass:\n${out}`)
+  assert.ok(fs.existsSync(calls), `the registry was never asked for an integrity:\n${out}`)
+  const asked = fs.readFileSync(calls, 'utf8')
+  assert.match(asked, /view @creadev\.org\/api@0\.3\.4 dist\.integrity/, asked)
+  assert.doesNotMatch(asked, /appstruct@1\.0\.0/, 'the checkout\'s own package.json named the package instead of --name')
+  fs.rmSync(work, { recursive: true, force: true })
 })

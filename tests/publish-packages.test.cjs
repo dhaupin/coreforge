@@ -154,7 +154,7 @@ test('the lane triggers on both tag shapes, puts the package dir on every run st
   const dir = tree()
   try {
     const { doc } = lane(dir)
-    assert.deepEqual(doc.on.push.tags, ['v*', '*@*'])
+    assert.deepEqual(doc.on.push.tags, ['v*', '**@*'])
     // A job's `defaults` may not read `steps.resolve`: GitHub refuses the whole
     // file ("Unrecognized named-value: 'steps'") and the lane never runs. The dir
     // rides each step that runs a command instead, and the step that reads every
@@ -357,4 +357,47 @@ test('a package dir must be a plain relative path', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+// `npm install` inside one workspace member reifies that member alone: the
+// siblings are not linked, and a build that imports one fails on a tree nobody
+// touched. The Install step therefore runs at the root of a workspace tree.
+test('a workspace installs at the root, because a member install links nothing else', () => {
+  const dir = tree()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vant-os', version: '0.8.6', workspaces: ['web/*'] }))
+  const install = lane(dir).doc.jobs.publish.steps.find((s) => /^Install/.test(s.name || ''))
+  assert.equal(install['working-directory'], '.')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('a tree that is not a workspace installs in the package the tag named', () => {
+  const dir = tree()
+  const install = lane(dir).doc.jobs.publish.steps.find((s) => /^Install/.test(s.name || ''))
+  assert.equal(install['working-directory'], '${{ steps.resolve.outputs.dir }}')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// The ladder packs the release commit and compares it to the served tarball. A
+// package whose dist/ is built packs nothing without the build, so the verify
+// job runs the same pre-pack hook the publish ran - in the package, after an
+// install at the root.
+test('the verify leg runs the pre-pack hook in the package it is verifying', () => {
+  const dir = tree()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vant-os', version: '0.8.6', workspaces: ['web/*'] }))
+  const doc = lane(dir).doc
+  const hook = doc.jobs.verify.steps.find((s) => /build what the pack must contain/.test(s.name || ''))
+  assert.ok(hook, 'the verify job carries the pre-pack hook')
+  assert.equal(hook['working-directory'], '${{ needs.publish.outputs.dir }}')
+  assert.match(hook.run, /npm run prepublishOnly --if-present/)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+// The GH leg reads the repository's source tarball, which is rooted at the repo.
+// Run from a package dir it compares two different roots and reds a good cut.
+test('the release leg reads the source tarball from the repository root', () => {
+  const dir = tree()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vant-os', version: '0.8.6', workspaces: ['web/*'] }))
+  const step = lane(dir).doc.jobs.verify.steps.find((s) => /post-publish trust ladder/.test(s.name || ''))
+  assert.match(step.run, /cd "\$\(git rev-parse --show-toplevel\)"\n\s*npx --no-install coreforge verify-release --gh/)
+  rmSync(dir, { recursive: true, force: true })
 })
