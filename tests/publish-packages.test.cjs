@@ -358,3 +358,21 @@ test('a package dir must be a plain relative path', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// `npm install` inside one workspace member reifies that member alone: the
+// siblings are not linked, and a build that imports one fails on a tree nobody
+// touched. The Install step therefore runs at the root of a workspace tree.
+test('a workspace installs at the root, because a member install links nothing else', () => {
+  const dir = tree()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'vant-os', version: '0.8.6', workspaces: ['web/*'] }))
+  const install = lane(dir).doc.jobs.publish.steps.find((s) => /^Install/.test(s.name || ''))
+  assert.equal(install['working-directory'], '.')
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('a tree that is not a workspace installs in the package the tag named', () => {
+  const dir = tree()
+  const install = lane(dir).doc.jobs.publish.steps.find((s) => /^Install/.test(s.name || ''))
+  assert.equal(install['working-directory'], '${{ steps.resolve.outputs.dir }}')
+  rmSync(dir, { recursive: true, force: true })
+})
