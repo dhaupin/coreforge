@@ -1734,3 +1734,9 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - **Decision: they stay retired, not scoped.** Unreleased-empty is redundant with the top-release finding (a version whose notes sit in Unreleased has no dated heading). Fixed-names-issue would have to red *shipped* notes to be satisfiable (creadev-security, creadev-qos), and a gate may not ask a tree to rewrite what it already shipped. The issue offered "scope them or say so in a Changed entry"; this is the second, with the reasoning in both places a reader looks.
 - **Both behaviours are already pinned** by `tests/release-docs.test.cjs` ("an Unreleased block with entries passes...", "a bare Fixed section is accepted"), so the retired rules cannot return by editing the gate alone - the docblock now points there.
 
+### T295-CORE-8J1SW 2026-12-20 - `Closes` never fires here, so the queue lies
+
+- **What happened.** Five issues (#356, #355, #363, #351, #334) were fixed, merged to `staging`, and still reported OPEN - and #325 had been open for days after #340 shipped its first slice. Every PR in this rig targets `staging`; GitHub honours a closing keyword only when the PR targets the repository's default branch (`main`).
+- **The cost is a lying queue.** The next session reads the issue list as the work list, so done work reads as pending and gets re-implemented or re-investigated. That is exactly the "the log is the memory" failure house rule 8 names.
+- **Fix:** AGENTS.md house rule 12 now says the keyword is inert here and the issue is closed by hand on merge, naming the PR and the task key. Done for all five above (with an AI-disclosure line and the reason), and for #325 against #340.
+
