@@ -74,7 +74,7 @@
   },
   "dependencies": {
     "js-yaml": "^5.5.0",
-    "site-identity": "1.0.0"
+    "site-identity": "1.0.1"
   },
   "devDependencies": {
     "packstruct": "1.1.5",

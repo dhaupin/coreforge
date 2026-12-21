@@ -1749,3 +1749,12 @@ Receipts: `tests/cli.test.cjs` (four verbs refuse `/nope` with exit 2 and no sta
 - Receipts: `npm test` 768 tests / 765 pass / 0 fail; `npm run check` 0; `DOCS STYLE` PASS over `docs/` (36 files) and `templates/site` (9 files).
 - **No tags.** coreforge 1.10.0, prestruct 1.8.0, freestruct 1.7.0 and site-identity 1.0.1 are prepared on `staging`; the tags and the publishes are the maintainer's gate.
 
+### T297-CORE-9KX9D 2026-12-21 - the origin grammar goes back where it belongs (#376)
+
+- **`site-identity` 1.0.1 is published** (tag `v1.0.1`, OIDC ladder green, `npm view` agrees), so the shell no longer needs its own origin regex. `lib/identity.mjs` loses `isOrigin` and the "a fat host slipped through" branch; `validateSite` names credentials, a query, a fragment and a path itself, one sentence per shape.
+- **What stays local is a guard, not a rule.** `mountArithmetic` asks `looksHttp` - "did this look like a URL at all" - so a malformed value is not re-reported by a rule about arithmetic (one cause, one message).
+- **The test now pins the delegation**: for all four fat shapes, `validateIdentity(broken)[0]` must equal `contract.validateSite(broken)[0]`, byte for byte. A second implementation cannot grow back silently.
+- **The family adopted at load time too.** freestruct's `loadConfigAsync` runs `validateSite` instead of its hand-written `if (!config.site.url || !config.site.name)`, and `site-identity` moved from devDependencies to dependencies there - a `url` of `https://u:p@e.test` used to load cleanly and was then joined into every canonical, og:url and sitemap entry. prestruct takes the pin; it reads the identity through the derived `ssr.config.js`, so it has nothing to validate at runtime.
+- **Fixture fiction found**: freestruct's identity fixture asserted `author: { name, url }`, a shape no tree in the family has (every real `site.config.js` writes a string). Corrected, and the battery grew a leg (204 -> 205) that proves the credential refusal happens at load.
+- Receipts: coreforge 768 tests / 765 pass / 0 fail, `npm run check` 0; freestruct 205/205 + its five sub-suites, `lint:docs` clean; prestruct 485/485, `lint:docs` clean.
+
