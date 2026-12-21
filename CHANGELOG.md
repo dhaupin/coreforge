@@ -9,6 +9,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Fixed: a docs page cannot claim a release the tree does not ship (T306-CORE-2WQ4V)
+
+Three docs pages - `theme.md`, `connectors.md`, `release-lanes.md` - still said `version: 1.9.0` on a 1.10.0 tree. The templates carry `version: __SITE_VERSION__`, so the field is stamped at `create` and meant to follow the release, and nothing compared it with `package.json`: the finding surfaced as a conflict file in `.coreforge/updates/` that an `update` proposed and nobody merged, which is the quietest possible way for a page to describe a release that no longer exists. `check-docs-frontmatter` now refuses a `version:` that disagrees with the tree's packaged version, naming both numbers at the page's own path; a page under `docs/discussions/` is exempt because an announcement states the release it announces, and dated history keeps its era wording.
+
 ### Added: every gate is proven by a test that runs it (T304-CORE-7QK2M)
 
 The battery's discipline is "a bug caught twice becomes a gate", and nothing checked that a gate still fires. `contracts.test.cjs` asserted that `lib/gates/check-mount.cjs` EXISTED - no test ran it, so the rule (a root-absolute asset breaks under a subpath) could have stopped refusing with every leg green - and the version-census wrapper had no test at all (`tests/version-census.test.cjs` proves the library behind it). Both now have behavioural tests through their own exit codes, and `tests/gate-reach.test.cjs` is the census that keeps the family honest: every `lib/gates/check-*` must be named in a test file that spawns a process, with an explicit allow-list whose entries fail once they grow a test. Proved by moving one test file aside: the census names `check-mount.cjs`.

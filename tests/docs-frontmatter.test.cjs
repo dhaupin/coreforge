@@ -21,10 +21,11 @@ const yaml = require('js-yaml')
 
 const GATE = path.join(__dirname, '..', 'lib', 'gates', 'check-docs-frontmatter.cjs')
 
-function fixture(frontmatter) {
+function fixture(frontmatter, { pkg, rel = 'docs/index.md' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-fm-'))
-  fs.mkdirSync(path.join(root, 'docs'), { recursive: true })
-  fs.writeFileSync(path.join(root, 'docs', 'index.md'), `---\n${frontmatter}\n---\n\n# page\n`)
+  fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+  fs.writeFileSync(path.join(root, rel), `---\n${frontmatter}\n---\n\n# page\n`)
+  if (pkg) fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'demo', version: pkg }))
   return root
 }
 
@@ -168,6 +169,44 @@ test('two pages claiming one permalink fail, and the message names both', () => 
     const out = `${r.stdout}${r.stderr}`
     assert.equal(r.status, 1, out)
     assert.match(out, /docs\/(one|two)\.md: permalink "\/?why\/" is already served by docs\/(one|two)\.md/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// The 1.10.0 fold left docs/theme.md, docs/connectors.md and
+// docs/release-lanes.md stating `version: 1.9.0`. Nothing read the field, so a
+// page claiming a release it does not describe shipped green - and `update`
+// raised it as a conflict file in .coreforge/updates that nobody merged.
+test('a version the tree no longer ships is refused, naming both numbers', () => {
+  const root = fixture(`${CLEAN}\nversion: 1.9.0`, { pkg: '1.10.0' })
+  try {
+    const r = run(root)
+    assert.equal(r.code, 1, r.out)
+    assert.match(r.out, /frontmatter "version" is 1\.9\.0 but the tree ships 1\.10\.0/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a version that matches the tree passes', () => {
+  const root = fixture(`${CLEAN}\nversion: 1.10.0`, { pkg: '1.10.0' })
+  try {
+    const r = run(root)
+    assert.equal(r.code, 0, r.out)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an announcement keeps its era: docs/discussions/ is dated history', () => {
+  const root = fixture('permalink: discussions/announcing-x/\nlayout: default\ntitle: "Announcing"\ndescription: "what it says"\nversion: 1.0.0', {
+    pkg: '1.10.0',
+    rel: 'docs/discussions/announcing-v1.0.0.md',
+  })
+  try {
+    const r = run(root)
+    assert.equal(r.code, 0, r.out)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
