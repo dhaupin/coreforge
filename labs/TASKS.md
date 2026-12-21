@@ -1936,3 +1936,17 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - Left alone on purpose: "`check` ... is the same gate set coreforge runs on itself" - that is #403's subject, and #403 says the sentence should be re-read once the verb and the battery cover the same set.
 - Verified and left alone: `create --docs-baseurl` really refuses with the near-miss hint the page shows (`--docs-baseurl -> did you mean --docsBaseurl?`), `--max-warnings` is real (`lib/gates/check-shipped.cjs:115`), and `update --check` exits 1 on drift.
 - **Receipts:** `npm run template` PASS; `npm run check` 0 (43 gates); `npm run lint:docs` 8/8; `npm test` 803 / 803; `task keys ok (63 rows, max T319)`.
+
+### T320-CORE-8WQ2N 2026-12-21 - the 1.10.0 announcement, audited claim by claim (no change)
+
+Read `docs/discussions/announcing-v1.10.0.md` against the code before the cut, since an announcement states the release. Every checkable claim held; nothing edited. The receipts, so the next agent does not re-run them:
+
+- `coreforge check /nope` -> `coreforge check: FAIL (no such directory: /nope)`, exit 2 (the announcement's "name a directory they cannot read and exit 2 before any gate runs").
+- `coreforge check --help`, `coreforge publish --help`, `coreforge -h` -> the help table, no battery (the `--help` guard, `publish` included).
+- `check-docs-style.cjs:106` carries the escaped separator guard `^\|[\s|:-]*$` the post describes (the old `^|[\s|:-]*$` matched everything at position 0).
+- `check-discussion.cjs:27` says `nav_order:` is NOT required, with the reason.
+- `check-docs-frontmatter.cjs:110` compares a stated `version:` to the packaged version, and exempts `docs/discussions/`.
+- `check-shipped.cjs:115` reads `--max-warnings`; `lib/verify-release.cjs:378` skips the bin probe by name.
+- Not re-verified (code-level, the other lane): the `exports` map's `"."` probe, `--pack` path resolution, `--allow auto`, `--access public`, the environment rendering, the identity-origin grammar in `site-identity@1.0.1`.
+
+This is an audit note, not a release entry: no versioned surface moved.
