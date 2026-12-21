@@ -9,6 +9,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.10.0] - 2026-12-21
 
+### Docs: the two receipts the docs pass invalidated (T315-CORE-4EN93)
+
+`MANIFEST.md` is a table of receipts, and two of them described pages this release changed. A receipt that describes a page nobody can find any more is the same failure as a stale doc, one layer down.
+
+- **`docs/index.md`'s row** said "body's three instructional sections kept character-for-character". The page no longer has three instructional sections; it describes the set the docs half ships. The row keeps its 2026-10-25 history and records what replaced it.
+- **`docs/_data/nav.yml`'s row** now records `/packages/` joining the sidebar with the monorepo axis, and that the template's own menu is checked for reach.
+
 ### Docs: the argument pages stop claiming a JSON output that does not exist (T314-CORE-Q77QS)
 
 The two pages that argue for the shell - `why` and `how` - both told the reader the verbs answer in JSON. None of them does: `check`, `doctor`, `sync` and `update` print human lines, `--json` is ignored where it is not implemented, and the only JSON surfaces are `packstruct`'s lint and `verify-release`'s registry reads. A reader wiring CI to the promise would have found out at the first parse.

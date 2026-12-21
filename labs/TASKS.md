@@ -1896,3 +1896,10 @@ Found by exercising `docs.packages` end-to-end on a stamped adopter tree instead
 - Local repro is three commands: `npm run sync && npm run build --prefix web && node lib/gates/check-shipped.cjs`. `npm run check` does NOT build the web half, so this class of failure is only visible in CI or after a build - worth knowing before the next shared-page edit.
 - Written into AGENTS.md rule 11.
 - **Receipts:** `npm test` 803 / 803 / 0 fail; `npm run check` 0; `npm run lint:docs` 8/8; `npm run template` PASS; `npm run build --prefix web` 7/7 + `check-shipped` PASS; `task keys ok (58 rows, max T314)`.
+
+### T315-CORE-4EN93 2026-12-21 - the two MANIFEST receipts the docs pass invalidated
+
+- `MANIFEST.md`'s `docs/index.md` row still promised "body's three instructional sections kept character-for-character"; T313 replaced that body. The row now keeps the 2026-10-25 history and records the replacement.
+- `docs/_data/nav.yml`'s row records the `/packages/` sidebar entry (#325) and the template menu-reach check.
+- Note for the next agent: MANIFEST.md is hand-kept per section, and `check-manifest-pins` only grades the *engine pins* - a stale receipt sentence is invisible to every gate. When a docs page changes, its MANIFEST row is a second surface to update, and nothing will remind you.
+- **Receipts:** `check-manifest-pins` PASS (5 engines / 8 workflows / 2 manifests); `npm test` 803 / 803; `npm run check` 0; `npm run lint:docs` 8/8.
