@@ -9,7 +9,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
-const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync, mkdirSync } = require('node:fs');
+const { mkdtempSync, writeFileSync, appendFileSync, existsSync, rmSync, readFileSync, mkdirSync, readdirSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, dirname, resolve } = require('node:path');
 
@@ -93,6 +93,25 @@ test('`--` ends the flags, so a forwarded argument is not read as one', () => {
   // that starts with a dash. Everything after `--` is positional.
   const res = cli(['prose', '--', '--nope']);
   assert.doesNotMatch(res.stderr, /unknown flag/, res.stderr);
+});
+
+test('the check table names every gate on disk (issue #403)', () => {
+  // `coreforge check` is documented as "the verb CI calls", but its table only
+  // knew `lib/gates/`: the two receipts beside them (action pins, prestruct
+  // pins) never ran through the verb, so a tree with a floating `uses:` ref
+  // passed `coreforge check` and failed the battery. A gate on disk that the
+  // table does not name is the same bug, so this leg refuses one.
+  const src = readFileSync(CLI, 'utf8');
+  const from = src.indexOf('const legs = [');
+  const table = src.slice(from, src.indexOf('\n  ]', from));
+  const named = new Set([...table.matchAll(/'(?:gates\/)?(check-[a-z0-9-]+\.(?:cjs|mjs))'/g)].map((m) => m[1]));
+  const disk = [join(REPO_ROOT, 'lib', 'gates'), join(REPO_ROOT, 'lib')]
+    .flatMap((d) => readdirSync(d).filter((f) => /^check-.*\.(cjs|mjs)$/.test(f)));
+  const missing = [...new Set(disk)].filter((f) => !named.has(f));
+  assert.deepEqual(missing, [], `coreforge check never runs: ${missing.join(', ')}`);
+  for (const must of ['check-action-pins.cjs', 'check-prestruct-pins.cjs']) {
+    assert.ok(named.has(must), `the table lost ${must}`);
+  }
 });
 
 test('the help table names every verb the dispatcher handles', () => {

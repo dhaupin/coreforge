@@ -500,6 +500,12 @@ async function checkTree(root, opts = {}) {
     ['gates/check-profile.cjs', 'profile', 2, () => needsSite],
     ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
+    // The two receipts that live beside the gates, not in lib/gates: a tree whose
+    // `uses:` ref floats, or whose prestruct pin drifts, passed `coreforge check`
+    // and failed the battery - so an adopter who wired CI to the documented verb
+    // got a green check on a tree the battery refuses (#403).
+    ['check-action-pins.cjs', 'action pins', 3, () => has('.github')],
+    ['check-prestruct-pins.cjs', 'prestruct pins', 3, () => true],
     ['gates/check-manifest-pins.cjs', 'manifest pins', 3, () => true],
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
     ['gates/check-changelog.cjs', 'changelog', 3, () => true],

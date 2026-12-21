@@ -1972,3 +1972,12 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Legs**: `tests/cli.test.cjs` - every dispatched verb refuses `--nope` with exit 2, the flag named, the flag list printed, no stack; every dispatched verb must also have a known-flag leg (a new verb cannot skip the test); `--` passes through. Proved by removing the guard: the test fails on `check`.
 - **Docs**: `docs/shell-cli.md` states the law beside the `--root` paragraph. Editing a dogfood page makes `templates/site/` stale in the same commit - CI's `template:check` caught it (the local run had happened before the edit), so `npm run template` is part of this change.
 - **Receipts**: `npm test` 807 / 0 fail; `npm run check` 0 (46 gates, 1 skipped); `npm run lint:docs` 8/8; `npm run lint:pins` PASS.
+
+### T324-CORE-HK67J 2026-12-21 - `check` runs the two gates that lived beside the table
+
+- **The bug (#403)**: the CLI's gate table globbed `lib/gates/` only, so `lib/check-action-pins.cjs` and `lib/check-prestruct-pins.cjs` never ran through `coreforge check`. A tree with a floating `uses:` ref, or a prestruct pin below the floor, passed the verb and failed the battery - and the docs say the verb is the one CI calls.
+- **The shape**: both are tier-3 rows (the receipts' tier), `check --all` runs 48 gates, 1 skipped. No derived table: tiers and `when` are real decisions a directory walk cannot infer, so the rot guard is a test instead.
+- **Found while wiring it**: `check-prestruct-pins.cjs` read `argv[2]` as a path, so the `--root <tree>` that `check` passes became a directory named `--root` - the walk found nothing and the gate passed with `0 declaration(s)` on a tree it never opened. It now takes `--root <dir>` (refusing a missing value and a path that is not there) and keeps the positional its own battery uses. `npm run lint:prestruct-pins` still reports the dogfood's 2 declarations; the verb now agrees.
+- **Legs**: `tests/cli.test.cjs` - every `check-*.cjs`/`.mjs` on disk must be named in the table (proved by deleting the two rows: the leg names both); `tests/check-prestruct-pins.test.cjs` - `--root <fixture>` still fails a below-floor declaration, `--root` bare and `--root /nope` are refusals.
+- **Docs**: `web/src/shared/how.md` (and its generated `docs/how.md`) and `docs/shell-cli.md` now say the tier-3 receipts wait behind `--all`, which is the set the battery runs. `npm run sync` + `npm run template` in this commit.
+- **Receipts**: `npm test` 810 / 0 fail; `npm run check` exit 0 (44 PASS lines, 1 SKIP); `npm run lint:docs` 8/8.
