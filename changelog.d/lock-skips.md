@@ -1,0 +1,3 @@
+### Fixed
+
+- **`check-lock` names the pairs it graded, and the ones it did not** (coreforge#480): a root `package.json` declaring a dependency with no lock beside it printed `LOCK: PASS (0 pin(s) agree with their lock)` - a green that reads as agreement rather than as nothing compared. The gate now lists every pair it opened under `graded:` (the root package and the shell's `web/` package, both of which it has read since #478) and names every pair it skipped and why (`package.json has no package-lock.json - not graded`), and a tree with nothing to compare says `nothing to grade` instead of counting zero pins.
