@@ -1,2 +1,0 @@
-### Fixed
-- **The CLI page counts its release verbs.** `release cut` made the ladder four verbs, and two surfaces still said three: `docs/shell-cli.md`'s opening ("seven site verbs, three release verbs, and one prose tool") and `AGENTS.md`'s layout block, which listed the release verbs without it. Both name the four the help table prints - `verify-release`, `release cut`, `release-notes`, `lint-packs` - and the prose tool beside them.
