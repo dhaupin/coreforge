@@ -22,6 +22,7 @@
 // gates resolve the SITE root by walking up to site.config.js, so one code
 // path serves both the dogfood and an installed adopter.
 import { applyPublishers, normalizePublishers, missingManifests, missingManifestError, declaresPublishers } from '../lib/publish/render.cjs'
+import { cut as cutChangelog } from '../lib/changelog-fragments.cjs'
 import { loadSiteConfig } from '../lib/root.cjs'
 import * as renderPublish from '../lib/publish/render.cjs'
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
@@ -70,6 +71,9 @@ Usage:
                              declaration; --check refuses a lane that is not the
                              one this tool renders)
   coreforge verify-release   the post-publish trust ladder (--npm / --gh --tag)
+  coreforge release cut      the changelog half of a release: date the section
+                             about to ship, fold changelog.d/ fragments into it,
+                             leave an empty [Unreleased] (--date YYYY-MM-DD)
   coreforge release-notes    extract the CHANGELOG section for a version
   coreforge prose [--check]  flow hard-wrapped prose in the given .md files
   coreforge lint-packs [dir] packstruct lint over the tree's own install
@@ -164,6 +168,7 @@ const VERB_FLAGS = {
     '--version', '--tag', '--asset', '--exports', '--probe', '--forbidden', '--allowed',
     '--allow', '--no-bin-probe', '--json', '--short',
   ],
+  release: ['--date'],
   'release-notes': [],
   'lint-packs': ['--deep', '--json'],
   prose: ['--check'],
@@ -375,6 +380,52 @@ function printRefusal(verb, refusal) {
   const [first, ...rest] = String(refusal).split('\n')
   console.error(`${verb}: FAIL (${first})`)
   for (const line of rest) console.error(line)
+}
+
+// --- release: the changelog half of a cut ---------------------------------
+// A release is two halves that cannot share a verb safely: the notes (this) and
+// the version surfaces (package.json + web/package.json + the README status
+// line), which the version protocol keeps in one commit by hand. So `cut` dates
+// the notes, folds `changelog.d/` into that section, and then names what is left
+// rather than guessing at it.
+function releaseVerb(rest) {
+  const sub = rest[0]
+  if (sub !== 'cut') {
+    console.error('coreforge release: usage - release cut <version> [dir] [--date YYYY-MM-DD]')
+    return 2
+  }
+  const args = rest.slice(1)
+  const dateAt = args.indexOf('--date')
+  if (dateAt !== -1 && (!args[dateAt + 1] || args[dateAt + 1].startsWith('--'))) {
+    console.error('coreforge release cut: FAIL (--date needs a YYYY-MM-DD value)')
+    return 2
+  }
+  const date = dateAt === -1 ? new Date().toISOString().slice(0, 10) : args[dateAt + 1]
+  const positional = args.filter((a, i) => !a.startsWith('--') && (dateAt === -1 || i !== dateAt + 1))
+  const [version, dir] = positional
+  if (!version) {
+    console.error('coreforge release cut: FAIL (no version) - release cut <version> [dir]')
+    return 2
+  }
+  const root = resolvePath(dir || '.')
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    console.error(`coreforge release cut: FAIL (not a directory: ${root})`)
+    return 2
+  }
+  try {
+    const result = cutChangelog(root, { version, date })
+    if (result.status === 'already') {
+      console.log(`release cut: [${version}] already has a section - nothing written`)
+      return 0
+    }
+    console.log(`release cut: [${version}] dated ${date}, folded ${result.count} fragment${result.count === 1 ? '' : 's'}`)
+    console.log('  still to do in one commit: bump package.json + web/package.json and the README status line,')
+    console.log(`  refresh the receipt (npm run template && coreforge update --adopt), then tag v${version}`)
+    return 0
+  } catch (e) {
+    printRefusal('release cut', e.message)
+    return 1
+  }
 }
 
 // --- check: the gates over a tree -----------------------------------------
@@ -1177,6 +1228,7 @@ else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
 else if (cmd === 'doctor') code = await doctor(dir, { resolve: rest.includes('--resolve') })
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
+else if (cmd === 'release') code = releaseVerb(rest)
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
 else if (cmd === 'prose') code = passthrough('unwrap-prose.cjs', rest, process.cwd())

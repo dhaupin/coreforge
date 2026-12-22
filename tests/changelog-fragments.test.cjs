@@ -1,0 +1,216 @@
+'use strict'
+
+// An entry used to be a bullet under `[Unreleased]`, which is one address in one
+// file, so two branches that both added an entry edited the same lines and every
+// second PR was CONFLICTING. A merge driver does not fix it - the merge a PR runs
+// happens on the server and ignores `.gitattributes` (probed on pipestruct, two
+// branches, one line each, `merge=union` declared, still CONFLICTING). So an
+// entry is a file in `changelog.d/`, and these are the rules that make that
+// safe: a fragment is a type and a bullet, `[Unreleased]` is empty when the
+// directory exists, a cut consumes what it folds, and a tree without the
+// directory keeps the rule it had.
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const { spawnSync } = require('node:child_process')
+const { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const path = require('node:path')
+
+const fragments = require('../lib/changelog-fragments.cjs')
+
+const ROOT = path.join(__dirname, '..')
+const GATE = path.join(ROOT, 'lib', 'gates', 'check-changelog.cjs')
+const CLI = path.join(ROOT, 'bin', 'coreforge.mjs')
+
+const HEAD =
+  '# Changelog\n\nAll notable changes are documented here.\n\nFollows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [SemVer](https://semver.org/).\n\n'
+
+const changelog = (unreleased = '') =>
+  `${HEAD}## [Unreleased]\n${unreleased}\n## [1.0.0] - 2026-12-20\n\n### Fixed\n- Something.\n`
+
+const tree = ({ files = {}, text = changelog(), withDir = Object.keys(files).length > 0, version = '1.0.0' } = {}) => {
+  const root = mkdtempSync(path.join(tmpdir(), 'changelog-fragments-'))
+  writeFileSync(path.join(root, 'CHANGELOG.md'), text)
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture', version, files: ['CHANGELOG.md'] }))
+  if (withDir) {
+    mkdirSync(path.join(root, 'changelog.d'))
+    for (const [name, body] of Object.entries(files)) writeFileSync(path.join(root, 'changelog.d', name), body)
+  }
+  return root
+}
+
+const check = (options) => {
+  const root = tree(options)
+  try {
+    return spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+test('an entry is a file, so the gate reads it there and not in the release section', () => {
+  const result = check({ files: { '56-a-thing.md': '### Added\n- **A thing** (`src/thing.mjs`): why it exists.\n' } })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /1 fragment open/)
+})
+
+test('a fragment that is not a type and a bullet is refused, and the gate says which file', () => {
+  const cases = [
+    ['unknown-type.md', '### Shiny\n- x\n', /not a Keep a Changelog type/],
+    ['no-bullet.md', '### Added\n', /"### Added" has no bullet/],
+    ['prose.md', '### Added\nthis is not a bullet\n', /is not a bullet under a "### <type>"/],
+    ['orphan.md', '- a bullet with no heading\n', /a bullet before its first "### <type>"/],
+    ['empty.md', '', /no "### <type>" section/],
+    ['Not-Lowercase.md', '### Added\n- x\n', /a fragment name is lowercase/],
+  ]
+  for (const [name, body, why] of cases) {
+    const result = check({ files: { [name]: body } })
+    assert.equal(result.status, 1, `${name} should be refused`)
+    assert.match(result.stdout, why, name)
+    assert.match(result.stdout, new RegExp(`changelog\\.d/${name.replace('.', '\\.')}`), name)
+  }
+})
+
+test('[Unreleased] is not a place to write, so a bullet there is refused and pointed at changelog.d', () => {
+  const result = check({ text: changelog('\n### Added\n- a bullet that would conflict\n'), withDir: true })
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /\[Unreleased\] carries "### Added" - an entry is a file in changelog\.d\//)
+})
+
+test('a tree without changelog.d/ keeps the old rule: [Unreleased] may carry entries', () => {
+  const result = check({ text: changelog('\n### Added\n- a mid-cycle note\n'), withDir: false })
+  assert.equal(result.status, 0, result.stderr)
+  // The PASS line is unchanged for a tree that has not opted in - no fragment
+  // count, because there is no fragment directory to count.
+  assert.doesNotMatch(result.stdout, /fragment/)
+})
+
+test('.gitkeep is not a fragment, so a cut cannot disarm the law by emptying the directory', () => {
+  const root = tree({ withDir: true })
+  try {
+    writeFileSync(path.join(root, 'changelog.d', '.gitkeep'), '')
+    const read = fragments.read(root)
+    assert.deepEqual(read.problems, [])
+    assert.deepEqual(read.fragments, [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('two fragments of one type fold into one section, in canonical type order', () => {
+  const body = fragments.render([
+    { name: 'b.md', blocks: [{ type: 'Fixed', bullets: ['- second'] }] },
+    { name: 'a.md', blocks: [{ type: 'Added', bullets: ['- first'] }] },
+    { name: 'c.md', blocks: [{ type: 'Added', bullets: ['- third'] }] },
+  ])
+  assert.equal(body, '### Added\n- first\n- third\n\n### Fixed\n- second\n')
+})
+
+test('a fold consumes what it folds, so a cut cannot ship one entry twice', () => {
+  const root = tree({ files: { 'a.md': '### Added\n- one\n', 'b.md': '### Changed\n- two\n' } })
+  try {
+    const first = fragments.fold(root)
+    assert.equal(first.count, 2)
+    assert.equal(first.body, '### Added\n- one\n\n### Changed\n- two\n')
+    assert.deepEqual(readdirSync(path.join(root, 'changelog.d')), [])
+    const second = fragments.fold(root)
+    assert.equal(second.count, 0)
+    assert.equal(second.body, '')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a fold refuses a tree whose fragments are already wrong, before it deletes anything', () => {
+  const root = tree({ files: { 'bad.md': '### Shiny\n- x\n' } })
+  try {
+    assert.throws(() => fragments.fold(root), /not a Keep a Changelog type/)
+    assert.deepEqual(readdirSync(path.join(root, 'changelog.d')), ['bad.md'], 'a refused fold keeps its evidence')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a cut dates the section, folds the fragments, consumes them, and leaves [Unreleased] empty', () => {
+  const root = tree({
+    files: {
+      'one.md': '### Added\n- **A thing**: why it exists.\n',
+      'two.md': '### Fixed\n- **A bug**: what it did.\n',
+    },
+  })
+  try {
+    const result = fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    assert.deepEqual(result, { status: 'cut', count: 2, previous: '1.0.0' })
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    assert.match(text, /## \[Unreleased\]\n\n## \[1\.1\.0\] - 2026-12-21\n\n### Added\n- \*\*A thing\*\*: why it exists\.\n\n### Fixed\n- \*\*A bug\*\*: what it did\.\n\n## \[1\.0\.0\]/)
+    assert.deepEqual(readdirSync(path.join(root, 'changelog.d')), [])
+    // The gate agrees with the file the cut wrote, which is the whole point: a
+    // release commit has to be green.
+    writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.1.0', files: ['CHANGELOG.md'] }))
+    const checked = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(checked.status, 0, checked.stderr)
+    assert.match(checked.stdout, /\[1\.1\.0\] - 2026-12-21 is the top release, 0 fragments open/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a cut is idempotent: a second run at the same version writes nothing and mints no second heading', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    const once = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    const again = fragments.cut(root, { version: '1.1.0', date: '2026-12-22' })
+    assert.deepEqual(again, { status: 'already', count: 0, previous: null })
+    assert.equal(readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), once)
+    assert.equal(once.match(/^## \[1\.1\.0\]/gm).length, 1)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a cut carries prose already written under [Unreleased] into the release', () => {
+  const root = tree({ text: changelog('\n### Changed\n- a note written before the fragments existed\n'), withDir: true })
+  try {
+    const result = fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    assert.equal(result.count, 0)
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    assert.match(text, /## \[1\.1\.0\] - 2026-12-21\n\n### Changed\n- a note written before the fragments existed\n/)
+    assert.match(text, /## \[Unreleased\]\n\n## \[1\.1\.0\]/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a cut refuses a version that is not semver, a date that is not a day, and a release with nothing in it', () => {
+  const root = tree({ withDir: true })
+  try {
+    assert.throws(() => fragments.cut(root, { version: 'next', date: '2026-12-21' }), (e) => e.code === 'changelog_version')
+    assert.throws(() => fragments.cut(root, { version: '1.1.0', date: '21-12-2026' }), (e) => e.code === 'changelog_date')
+    assert.throws(() => fragments.cut(root, { version: '1.1.0', date: '2026-12-21' }), (e) => e.code === 'changelog_empty')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('coreforge release cut is the verb an adopter runs, and it names what is left', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    const cut = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21'], { encoding: 'utf8' })
+    assert.equal(cut.status, 0, cut.stderr)
+    assert.match(cut.stdout, /release cut: \[1\.1\.0\] dated 2026-12-21, folded 1 fragment/)
+    assert.match(cut.stdout, /still to do in one commit: bump package\.json \+ web\/package\.json/)
+    assert.match(readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), /## \[1\.1\.0\] - 2026-12-21/)
+
+    const again = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root], { encoding: 'utf8' })
+    assert.equal(again.status, 0, again.stderr)
+    assert.match(again.stdout, /already has a section - nothing written/)
+
+    const bare = spawnSync(process.execPath, [CLI, 'release', 'cut'], { encoding: 'utf8' })
+    assert.equal(bare.status, 2)
+    assert.match(bare.stderr, /FAIL \(no version\)/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

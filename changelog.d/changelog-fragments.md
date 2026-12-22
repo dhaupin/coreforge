@@ -1,0 +1,5 @@
+### Added
+- **`coreforge release cut <version>`** (`bin/coreforge.mjs`, `lib/changelog-fragments.cjs`): the changelog half of a release - date the section about to ship, fold `changelog.d/` into it, leave an empty `[Unreleased]`, and carry prose already written there so a tree that predates the fragments still cuts cleanly. It is idempotent (a second run at the same version writes nothing) and it never touches the version surfaces, which the protocol keeps in one commit by hand.
+
+### Changed
+- **An entry is a file, not a line under `[Unreleased]`** (`changelog.d/<name>.md`): one append point makes every second PR `CONFLICTING`, and a merge driver cannot fix a merge the server runs, so a tree that keeps `changelog.d/` writes each entry as its own file and `release cut` folds them into the dated section in canonical type order and consumes them. `check-changelog` refuses a `###` written into `[Unreleased]` and a fragment that is not a type heading plus at least one bullet, naming the file each time; a tree without the directory keeps the old rule and the PASS line says so, so an adopter is not red on upgrade. Transcribed from pipestruct #60.
