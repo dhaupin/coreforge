@@ -56,8 +56,12 @@ const site = {
     "defaultMode": "light",
     "defaultScheme": "petrol"
   },
+  "web": {
+    "mode": "shell"
+  },
   "build": {
     "prebuild": [],
+    "postbuild": [],
     "check": [],
     "verify": []
   },

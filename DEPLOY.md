@@ -28,6 +28,36 @@ The trade-off, stated rather than hidden: every navigation is a full page load, 
 
 The mode belongs to the engine (`prestruct build --static`, or `hydrate: false`). A site whose pinned prestruct predates it builds the bundle and the `static-profile` gate fails the check - that is the signal to move the pin, not to ship the payload.
 
+### An app whose web half is the product (`web.mode: 'external'`)
+
+Some adopters are not landing pages. An app ships `src/App.tsx` and a layout, hash routes beside prerendered public routes, its own `ssr.config.js` (an `appLayoutPath`, a JSON-LD builder), a service worker bundled after the build, and edge functions. Replacing that shell with the landing rig is not a migration, it is a rewrite.
+
+`web: { mode: 'external' }` in `site.config.js` is the switch (issue #464):
+
+```js
+web: {
+  mode: 'external',   // default 'shell'
+},
+```
+
+| the shell keeps | the app owns |
+| --- | --- |
+| the identity (`site.config.js`, `sync`, the gates that read it) | `web/src` - the entry, the layout, the routes |
+| the docs lane (`docs/`, the Jekyll rig, the shared pages) | `web/index.html` |
+| the publish and release lanes | `web/vite.config.*` |
+| `coreforge build`'s lifecycle and the output audits | `web/ssr.config.js` - the app's adapter |
+| `web/src/site.config.js` and `web/src/themes/active.css` (generated; the app imports both) | the paper token, the no-flash boot, the webmanifest |
+| | `functions/`, `migrations/`, the service worker |
+
+What changes, all of it covered by `tests/web-external.test.cjs`:
+
+- **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `web/` path the shell did not generate, and the receipt drops the rows it used to claim. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
+- **`sync` stops writing the shell's web projections** (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `web/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports. `sync --check` agrees, so an app's own paper file is not called drift.
+- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons and mount gates grade a layout the shell cannot see; the identity, docs, nav, meta, routes, lock and output gates still apply.
+- **`coreforge build` runs the app's own `build:web`**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
+
+`create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
+
 ### When your output is generated elsewhere
 
 The rig assumes the shell builds `web/` into `web/dist`. If a generator outside the shell owns the output (a Python script, a Rust or Go binary, an SSG the family does not ship), two things change and nothing else does.
@@ -310,6 +340,19 @@ The rig stamps a static site and no `functions/` directory, and it will not: a s
 - Local preview: `npx wrangler pages dev <output-dir>`.
 
 The boundary the family keeps: edge validation only - bounded input, data-only, no secrets, no persistence, no command execution, and no Python or numpy, because Workers is JS/TS with tight CPU and size limits. Heavy work belongs in a batch worker; the edge returns a receipt, the batch job does the reproduction. See the Cloudflare routing page for the `_routes.json` grammar (`include`/`exclude`, wildcards, and the 100-rule limit).
+
+### The schema half: `migrations/`
+
+A schema is a product decision, so the shell owns none of it and ships no migration engine. `migrations/` is site-owned product code, beside `functions/`, and it runs in **your** lane - a `migrate.yml` you own, `wrangler d1 migrations apply`, whatever your host offers - never inside `coreforge build` and never on a page request. If a deploy needs a schema step, put it in that lane and let `build.postbuild` handle only what the build itself produces.
+
+### What the shell does with `functions/` and `migrations/`
+
+Nothing, and that is a contract rather than an omission:
+
+- Neither directory is stamped by `create`; both are **site-owned**, so `coreforge update` reports no conflict for them and never writes into them.
+- `coreforge check` grades the identity, the docs half, and the shell's own source. It does not read the functions tree or the schema, and no gate names a file in them.
+- `coreforge build` runs the web build, the postbuild hooks, and the two output audits - all of which read `web/dist`. `/api/*` is not prerendered because it is not a route in `site.config.js`; a route list is what prestruct renders, and a function path belongs to Pages, not to the prerender.
+- `tests/app-boundary.test.cjs` holds all of the above: a stamped tree with `functions/api/health.ts` and `migrations/0001_init.sql` passes `check --all`, and the build audits pass without reading either file.
 
 ## The two lanes
 
