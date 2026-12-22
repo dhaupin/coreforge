@@ -66,6 +66,51 @@ test('the gate passes a pair that agrees, and reads a range as a range', () => {
   assert.equal(major.code, 1, major.out)
 })
 
+test('the gate names the pairs it graded (coreforge#480)', () => {
+  const r = gate(pair({ manifest: { prestruct: '1.7.0' }, locked: lockedAt('prestruct', '1.7.0') }))
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /^ {2}graded: web\/package\.json \+ web\/package-lock\.json$/m)
+})
+
+test('a root package with no lock is named, never silently passed (coreforge#480)', () => {
+  // The silent green: `package.json` declaring a dependency, no lock beside it,
+  // and a PASS line reading "0 pin(s) agree with their lock" - which reads as
+  // agreement rather than as nothing compared.
+  const dir = tmp()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0', dependencies: { 'left-pad': '^1.3.0' } }, null, 2))
+  const r = gate(dir)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /LOCK: PASS \(nothing to grade - no manifest here has a lock beside it\)/)
+  assert.match(r.out, /skipped: package\.json has no package-lock\.json - not graded/)
+  assert.doesNotMatch(r.out, /0 pin\(s\) agree/)
+})
+
+test('a root pair is graded when both halves exist, and refuses drift (coreforge#480)', () => {
+  const dir = tmp()
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0', dependencies: { 'left-pad': '^1.3.0' } }, null, 2))
+  writeFileSync(join(dir, 'package-lock.json'), JSON.stringify({
+    name: 'app', version: '1.0.0', lockfileVersion: 3, requires: true,
+    packages: { '': { name: 'app', version: '1.0.0', dependencies: { 'left-pad': '^1.3.0' } }, 'node_modules/left-pad': { version: '1.3.0' } },
+  }, null, 2))
+  const ok = gate(dir)
+  assert.equal(ok.code, 0, ok.out)
+  assert.match(ok.out, /graded: package\.json \+ package-lock\.json/)
+
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0', dependencies: { 'left-pad': '^2.0.0' } }, null, 2))
+  const stale = gate(dir)
+  assert.equal(stale.code, 1, stale.out)
+  assert.match(stale.out, /package\.json: left-pad wants \^2\.0\.0, package-lock\.json holds 1\.3\.0/)
+})
+
+test('a lock with no manifest is named too (coreforge#480)', () => {
+  const dir = tmp()
+  mkdirSync(join(dir, 'web'))
+  writeFileSync(join(dir, 'web', 'package-lock.json'), JSON.stringify({ name: 's', version: '1.0.0', lockfileVersion: 3, packages: {} }, null, 2))
+  const r = gate(dir)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /skipped: web\/package-lock\.json has no web\/package\.json - not graded/)
+})
+
 test('a spec the gate cannot read is named as unchecked, not passed as checked', () => {
   const r = gate(pair({ manifest: { dep: 'file:../dep' }, locked: {} }))
   assert.equal(r.code, 0, r.out)
