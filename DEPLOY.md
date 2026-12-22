@@ -121,7 +121,7 @@ This is the consolidation: `coreforge` used to ship its own fork (`docs-build.ym
 
 ## 4. Release (npm + GitHub release)
 
-The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `web/package.json` in the SAME commit as the [CHANGELOG.md](./CHANGELOG.md) entry -> commit -> tag `vX.Y.Z` -> push the tag. `.github/workflows/publish.yml` publishes to npm via Trusted Publishing (OIDC): no `NPM_TOKEN` secret involved, provenance signed.
+The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `web/package.json` in the SAME commit as `coreforge release cut X.Y.Z` (which folds the `changelog.d/` fragments into the dated section of [CHANGELOG.md](./CHANGELOG.md)) -> commit -> tag `vX.Y.Z` -> push the tag. `.github/workflows/publish.yml` publishes to npm via Trusted Publishing (OIDC): no `NPM_TOKEN` secret involved, provenance signed.
 
 - One-time setup per account: link your npm package to the repo under npmjs.com -> package Settings -> Publishing access (or npm trusted publishing config) - the OIDC flow needs that mapping to mint credentials.
 - **Allow direct publishing, not just staging.** The lane runs `npm publish`, and a trusted publisher created after 2026-09-03 permits only `npm stage publish` unless you say otherwise: tick `npm publish` under **Allowed actions** in the web form, or pass `--allow-publish` on the CLI. A registration without it refuses the lane at the first cut.
@@ -206,7 +206,8 @@ node bin/coreforge.mjs update . --check        # must print "up to date"
 
 # 4. the prose the version owns
 #    README Status line -> X.Y.Z
-#    CHANGELOG: fold [Unreleased] under ## [X.Y.Z] - <date>, leave an empty [Unreleased] on top
+#    CHANGELOG: coreforge release cut X.Y.Z  (folds changelog.d/, dates the section,
+#    leaves an empty [Unreleased] on top, consumes the fragments)
 #    docs/discussions/announcing-vX.Y.Z.md + its row in docs/discussions/index.md
 
 # 5. the gates, once more (prepublishOnly runs the first three anyway)
