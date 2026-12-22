@@ -54,6 +54,11 @@ function docsOff(dir) {
   const after = before.replace(/(docs:\s*\{[\s\S]*?)enabled:\s*true/, '$1enabled: false')
   assert.notEqual(after, before, 'the stamp must carry docs.enabled: true to flip')
   writeFileSync(cfg, after)
+  // The documented flow is edit the config, then `coreforge sync` - `check`
+  // probes the derived surfaces now, so a tree flipped without a sync is red
+  // for the right reason and would drown the leg this helper exists to test.
+  const synced = run([CLI, 'sync'], dir)
+  assert.equal(synced.status, 0, `sync after flipping docs.enabled must pass: ${synced.stdout}${synced.stderr}`)
 }
 
 test('docs gates grade docs/ while the docs half is the shell\'s', () => {

@@ -73,7 +73,7 @@ A required answer that is missing is refused by name. A token that survives the 
 
 ## Proven: `check` and `doctor`
 
-`check` runs the gates over your tree: docs frontmatter, links, style, fiction signatures, the Liquid filter trap, theme parity, the language gate, the birth-gate, and the brand census. With `--all` it is the same gate set coreforge runs on itself, reached through the installed package, so a gate fix arrives with `npm update coreforge` rather than a re-copy.
+`check` runs the gates over your tree: docs frontmatter, links, style, fiction signatures, the Liquid filter trap, theme parity, the language gate, the birth-gate, and the brand census. It probes the derived surfaces first - the same comparison `sync --check` makes - so a config edited without a `sync` is red here instead of being graded against the old identity, and a CI lane that runs `check` alone still catches drift. With `--all` it is the same gate set coreforge runs on itself, reached through the installed package, so a gate fix arrives with `npm update coreforge` rather than a re-copy.
 
 `doctor` is the one command to run before you push. It fails on any of these:
 
