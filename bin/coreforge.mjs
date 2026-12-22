@@ -514,6 +514,10 @@ async function checkTree(root, opts = {}) {
     ['gates/check-meta.cjs', 'meta', 2, () => needsSite],
     ['gates/check-docs-theme.mjs', 'docs theme', 2, () => docs && !docsOnly],
     ['gates/check-docs-frontmatter.cjs', 'docs frontmatter', 2, () => docs],
+    // one H1 per page, counted on the PROJECTED page: a package page with none
+    // is a fragment the projection completes, and a doubling shipped through
+    // twelve passing docs-packages tests (coreforge#437).
+    ['gates/check-docs-headings.cjs', 'docs headings', 2, () => docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     // The generated config names a plugin; the Gemfile (the adopter's) must
