@@ -454,6 +454,34 @@ test('sync refuses a scheme-less docs.host in the committed config', () => {
   }
 });
 
+test('doctor names itself when it refuses an identity, and stops before its advice (coreforge#482)', () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'site.json'), JSON.stringify({
+      name: 'acme', url: 'https://acme.creadev.org', repo: 'https://github.com/acme/acme',
+    }));
+    assert.equal(cli(['create', dir]).status, 0);
+    // A config that LOADS but fails validation. `doctor` used to load it without
+    // validating, so the gate runner refused in `check`'s name - a verb the
+    // reader never typed - and doctor then printed "run `coreforge sync`", which
+    // the broken identity makes impossible.
+    const cfg = join(dir, 'site.config.js');
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace(/wordmark:\s*\{[^}]*\},/, 'wordmark: {},'));
+    const doc = cli(['doctor', dir]);
+    assert.equal(doc.status, 1);
+    assert.match(doc.stderr, /^doctor: FAIL \(site\.config\.js is invalid/);
+    assert.doesNotMatch(doc.stderr, /^check: FAIL/m, 'doctor must not refuse in check\'s name');
+    assert.doesNotMatch(doc.stdout, /derived surfaces are stale/, 'advice the broken identity makes impossible');
+    assert.doesNotMatch(doc.stdout, /gate\(s\) failed/, 'no gate ran, so none failed');
+    // `check` keeps its own name on the same tree.
+    const chk = cli(['check', dir]);
+    assert.equal(chk.status, 1);
+    assert.match(chk.stderr, /^check: FAIL \(site\.config\.js is invalid/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('doctor refuses a stale derived surface (generated green is never shipped)', () => {
   const dir = tmp();
   try {

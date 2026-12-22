@@ -314,17 +314,11 @@ test('the dogfood package never depends on itself', () => {
 test('doctor names a publish lane this coreforge would not render', () => {
   const dir = tmp('coreforge-doctor-lane-')
   try {
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'demo', version: '1.0.0' }, null, 2))
-    writeFileSync(
-      join(dir, 'site.config.js'),
-      "export default {\n  release: { publishers: ['npm'], refuseZero: false },\n}\n",
-    )
-    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
-    const { renderPublishLane } = require('../lib/publish/render.cjs')
-    writeFileSync(
-      join(dir, '.github', 'workflows', 'publish.yml'),
-      renderPublishLane({ flavor: 'adopter', publishers: ['npm'] }),
-    )
+    // A stamped tree, not a bare `release:` object: doctor validates the
+    // identity before it reports anything (coreforge#482), and a site.config.js
+    // carrying only `release:` is a half-identity the battery refuses - a tree
+    // that wants a lane and no site keeps `release.config.json` instead.
+    stamp(dir, 'demo')
 
     const current = cli(['doctor', dir])
     // `^LANE:` is doctor's own line; `RELEASE LANE: PASS` is the gate's, and it
