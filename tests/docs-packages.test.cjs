@@ -361,3 +361,52 @@ test('a description with a colon-space is quoted, so the page still parses', () 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a page that opens with its own H1 gets one heading, not two', () => {
+  const dir = tmp('coreforge-pkgs-h1-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, `    packages: [\n      { dir: 'packages/alpha' },\n    ],\n`)
+    // A package born on a standalone site writes its heading into the body,
+    // because that site's layout renders none. The projection used to mint a
+    // second `# title` in front of it.
+    page(dir, 'packages/alpha/docs/index.md',
+      '---\ntitle: Alpha docs\ndescription: Alpha at a glance.\n---\n\n# Alpha docs\n\nAlpha overview.\n')
+    page(dir, 'packages/alpha/docs/guide.md', '---\ntitle: Guide\ndescription: The guide.\n---\n\nGuide with no heading of its own.\n')
+
+    const s = cli(['sync', dir])
+    assert.equal(s.status, 0, s.stdout + s.stderr)
+
+    const headings = (rel) => readFileSync(join(dir, 'docs', 'alpha', rel), 'utf8').match(/^#\s+\S/gm) || []
+    assert.equal(headings('index.md').length, 1, 'the body heading is the page heading')
+    assert.match(readFileSync(join(dir, 'docs', 'alpha', 'index.md'), 'utf8'), /^# Alpha docs$/m)
+    // A body with no heading still gets one from the front matter title.
+    assert.equal(headings('guide.md').length, 1, 'a heading-less body still gets a title')
+    assert.match(readFileSync(join(dir, 'docs', 'alpha', 'guide.md'), 'utf8'), /^# Guide$/m)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a description with a hash is quoted, so the page keeps its words', () => {
+  const dir = tmp('coreforge-pkgs-hash-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, `    packages: [\n      { dir: 'packages/alpha' },\n    ],\n`)
+    page(dir, 'packages/alpha/docs/index.md', '---\ntitle: Alpha\ndescription: Ship #1 faster.\n---\n\nAlpha.\n')
+
+    const s = cli(['sync', dir])
+    assert.equal(s.status, 0, s.stdout + s.stderr)
+
+    // Unquoted, YAML reads ` #` as the start of a comment and the description
+    // became `Ship` - the page rendered a truncation nobody could see in source.
+    const alpha = readFileSync(join(dir, 'docs', 'alpha', 'index.md'), 'utf8')
+    assert.match(alpha, /^description: "Ship #1 faster\."$/m)
+
+    const front = spawnSync(process.execPath, [join(REPO_ROOT, 'lib', 'gates', 'check-docs-frontmatter.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(front.status, 0, front.stdout + front.stderr)
+    assert.match(front.stdout, /FRONTMATTER: PASS/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

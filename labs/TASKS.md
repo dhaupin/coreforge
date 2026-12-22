@@ -2043,3 +2043,20 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Measured**: `create` + `check . --all` on a fresh site was 42 gates / 7 skipped and exit 0 both before and after; what changed is that `CHANGELOG` moved from SKIP to PASS and can now FAIL on a broken starter file.
 - **Legs**: two in `tests/changelog-fragments.test.cjs` - a `publishers: []` tree PASSes, a `publishers: ['nope']` tree still SKIPs with the lane gate named.
 - **Receipts**: `npm test` 850 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T333-CORE-RR3S7 2026-12-19 - three writers that changed what they were given
+
+- **`unwrap-prose` on a CRLF file** returned mixed line endings: it split on `'\n'`, so joined paragraphs lost their `\r` while blank lines kept theirs, and `--check` failed forever because the rewrite never produced the file it had just written. It now detects the EOL, splits on `/\r?\n/` and rejoins with what it found; an array input keeps `'\n'` (the documented caller contract).
+- **`yamlStr` and `#`**: YAML starts a comment wherever whitespace precedes a hash, so a page description `Ship #1 faster` projected as `description: Ship #1 faster` and read back as `Ship`. Measured with js-yaml before the fix: `Ship`, `Issue`, `The` (all truncated), while `hash#tight` survived. The writer now quotes any value containing `#`, and also quotes the YAML 1.1 scalars (`No`, `off`, `null` ...) that Jekyll's Psych retypes - a page titled `No` rendered `false`.
+- **Titled prose links were never rewritten**: `mapProseLinks`'s pattern was `\]\(([^)\s]*)\)`, which stops at the space before a title, so `[Why](/why/ "The why")` was left alone. On a project-path site that renders a dead link, and the strict check passes it because freestruct strips the basePath from hrefs before resolving them. The pattern now captures the optional title and hands it to the rewrite, so `relativeLinks` and `siblingLinks` rebuild the link with the author's title intact.
+- **Legs**: one in `tests/check-prose.test.cjs` (CRLF in, CRLF out, `--check` converges), two in `tests/shared-content.test.cjs` (the YAML writer round-trips eight hostile scalars; titled links rewrite with the title kept), one in `tests/docs-packages.test.cjs` (`Ship #1 faster` survives `sync` and the frontmatter gate).
+- **Receipts**: `npm test` 855 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T334-CORE-XT2GH 2026-12-19 - the resolver link the gate would not read
+
+- **The regression was mine, one commit old**: #435 taught `relativeLinks` to rewrite a titled link, which writes `]({{ '/x/' | relative_url }} "Title")`. `check-docs-links` matched `/^\{\{...\}\}(#frag)?$/`, so the title failed the anchor, the destination fell to the plain-URL branch, and the gate reported `BROKEN (relative ...) -> {{ '/what/' | relative_url }} "What it is"` on a page the writer had just corrected. Reproduced on a fresh stamp with a titled shared page, then again after the fix.
+- **The same pattern refused a query**: `[q](/what/?a=1)` projects to `{{ '/what/' | relative_url }}?a=1`, and only a `#` was allowed after the `}}`. That gap predates #435 - the writer has always put the query outside the resolver.
+- **The shape**: the pattern now reads `([?#][^\s)]*)?(\s+(?:"[^"]*"|'[^']*'))?` - the path is what gets mapped, the fragment/query and the title ride along. A bad permalink behind a title or a query still fails, which the new leg proves in both directions.
+- **Measured end to end**: a fresh stamp with `[the what](/what/ "What it is")`, `[the how](/how/#part "How")` and `[q](/what/?a=1 "Q")` in `web/src/shared/why.md` now projects and passes `DOCS LINKS: PASS (10 files)`.
+- **Leg**: `tests/docs-links.test.cjs` - titled, fragment and query links through the resolver pass, and a titled link to a missing permalink still fails by name.
+- **Receipts**: `npm test` 857 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.

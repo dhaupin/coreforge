@@ -136,3 +136,22 @@ test('--root decides the tree: an adopter tree is a SKIP, not a pass over the pa
   assert.match(out, /PROSE: SKIP \(not the shell/)
   assert.doesNotMatch(out, /living file/, 'the package\'s own prose is not what --root asked for')
 })
+
+test('a CRLF file flows and stays CRLF, so the check converges', () => {
+  // Splitting on '\n' left a \r on every line: the joined paragraphs lost theirs
+  // and the blank lines kept theirs, so a Windows checkout came back with mixed
+  // endings - and `--check` then failed forever, because the rewrite never
+  // produced the file it had just written.
+  const dir = tree({ 'README.md': WRAPPED.replaceAll('\n', '\r\n') })
+  try {
+    const write = cli(path.join(dir, 'README.md'))
+    assert.equal(write.status, 0, write.stderr)
+    const text = fs.readFileSync(path.join(dir, 'README.md'), 'utf8')
+    assert.equal(text.replaceAll('\r\n', '').includes('\n'), false, 'a bare LF was left in a CRLF file')
+    assert.equal(text.replaceAll('\r\n', '\n'), JOINED)
+    const check = cli('--check', path.join(dir, 'README.md'))
+    assert.equal(check.status, 0, check.stdout + check.stderr)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
