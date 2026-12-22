@@ -95,3 +95,26 @@ test('identity: docs.host is an origin - credentials, a query and a fragment are
   const ok = validateIdentity({ ...identity, docs: { ...identity.docs, host: port, url: port + (identity.docs.baseurl || '') } })
   assert.deepEqual(ok, [], 'a port is part of an origin')
 })
+
+// `url` is the base every absolute URL is baked from: canonical, og:url, the
+// sitemap, the docs lane's site.url. An http identity therefore advertises http
+// URLs from an https origin, the tree still builds, and every gate stays green
+// (coreforge#444's sibling: that leg grades FETCHED assets, this one grades the
+// identity those URLs are built from). Loopback is the exception - a local
+// Jekyll run is http, and `docs.localhost` is a loopback subdomain (RFC 6761).
+test('identity: an http url is refused, loopback excepted', async () => {
+  const { identity } = await load()
+  const { validateIdentity, validateMount } = require('../lib/identity.mjs')
+  const httpSite = { ...identity, url: 'http://example.test' }
+  const errs = validateIdentity(httpSite)
+  assert.match(errs.join('\n'), /url must be https, got "http:\/\/example\.test"/)
+  assert.equal(errs.filter((e) => /must be https/.test(e)).length, 1, 'one mistake, one error - the docs trio is derived from url')
+
+  // the create path refuses the same answer set, before it writes a file
+  const answers = { url: 'http://example.test', docs: { host: 'http://example.test', baseurl: '/x', url: 'http://example.test/x' } }
+  assert.match(validateMount(answers).join('\n'), /url must be https/)
+
+  for (const url of ['http://localhost:4000', 'http://127.0.0.1:4000', 'http://docs.localhost:4000', 'http://site.local']) {
+    assert.deepEqual(validateMount({ url, docs: { host: url, baseurl: '/x', url: `${url}/x` } }), [], `loopback is legal: ${url}`)
+  }
+})
