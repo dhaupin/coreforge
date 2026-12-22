@@ -130,18 +130,43 @@ test('a site.config.js that does not parse is refused by name in every verb', ()
 })
 
 // The web bundle imports the SYNCED view, so an identity edited without `sync`
-// builds the old site and says nothing.
-test('build warns when the synced identity is stale', () => {
-  const dir = fixture((d) => {
+// builds the old site. It used to warn and build it: sixty lines of vite later,
+// the last line was PASS and the old name shipped. `check` and `doctor` fail on
+// this probe, so `build` refuses too; `--allow-stale` is the explicit way out.
+// Every leg stops at a failing prebuild: the probe is the subject here, not the
+// engine, and the fixture's copied web tree is not a build environment.
+test('build refuses a stale identity, and --allow-stale is the way to build it', () => {
+  const stale = (d) => {
     const cfg = path.join(d, 'site.config.js')
-    fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace(/tagline: '[^']*'/, "tagline: 'edited without sync'"))
+    fs.writeFileSync(
+      cfg,
+      fs.readFileSync(cfg, 'utf8').replace(/tagline: '[^']*'/, "tagline: 'edited without sync'"),
+    )
+  }
+  const dir = fixture((d) => {
+    stale(d)
+    const cfg = path.join(d, 'site.config.js')
+    fs.writeFileSync(cfg, fs.readFileSync(cfg, 'utf8').replace('prebuild: [],', "prebuild: ['false'],"))
   })
   try {
-    const stale = run(dir, 'bin/coreforge.mjs', 'build')
-    assert.match(stale.stderr, /build: WARN the synced identity is stale \(web\/src\/site\.config\.js\)/)
+    const refused = run(dir, 'bin/coreforge.mjs', 'build')
+    assert.equal(refused.status, 1, refused.stdout + refused.stderr)
+    assert.match(
+      refused.stderr,
+      /build: FAIL \(the synced identity is stale \(web\/src\/site\.config\.js does not match site\.config\.js/,
+    )
+    assert.match(refused.stderr, /run `coreforge sync`, or pass --allow-stale to build it anyway/)
+    assert.doesNotMatch(refused.stderr, /build: FAIL \(false\)/, 'a refused build runs no leg at all')
+
+    const forced = run(dir, 'bin/coreforge.mjs', 'build', '--allow-stale')
+    assert.match(forced.stderr, /build: WARN the synced identity is stale/)
+    assert.match(forced.stderr, /continuing because --allow-stale/)
+    assert.match(forced.stderr, /build: FAIL \(false\)/, 'the forced build proceeded to its first leg')
+
     assert.equal(run(dir, 'bin/coreforge.mjs', 'sync').status, 0)
     const fresh = run(dir, 'bin/coreforge.mjs', 'build')
-    assert.doesNotMatch(fresh.stderr, /build: WARN the synced identity is stale/)
+    assert.doesNotMatch(fresh.stderr, /the synced identity is stale/, 'a synced tree is not refused')
+    assert.match(fresh.stderr, /build: FAIL \(false\)/, 'the synced build reached its first leg')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

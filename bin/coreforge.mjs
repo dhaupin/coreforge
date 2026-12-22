@@ -159,7 +159,7 @@ const VERB_FLAGS = {
   check: ['--all'],
   doctor: ['--resolve'],
   sync: ['--check'],
-  build: ['--check', '--verify'],
+  build: ['--check', '--verify', '--allow-stale'],
   update: ['--check', '--dry-run', '--adopt', '--write-needs', '--template', '--version'],
   create: [...Object.keys(CREATE_FLAGS), '--root', '--template'],
   publish: ['--publishes', '--check', '--tag-trigger', '--no-tag-trigger', '--environments', '--no-environments'],
