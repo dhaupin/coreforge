@@ -229,3 +229,18 @@ test('the template tree passes its own gate - every page it ships is in its menu
   assert.equal(r.code, 0, r.out)
   assert.doesNotMatch(r.out, /UNLISTED/)
 })
+
+test('a titled link through the resolver is checked, not read as `{{`', () => {
+  // The projection writes `{{ '/x/' | relative_url }} "Title"` for a titled
+  // link. The resolver pattern anchored on `}}`, so the title fell through to the
+  // plain-URL branch, the destination was read as `{{`, and a link the writer had
+  // just corrected came back BROKEN.
+  const ok = run(fixture('See [guide]({{ \'/guide\' | relative_url }} "The guide"), '
+    + '[frag]({{ \'/guide\' | relative_url }}#frag "Frag"), and [query]({{ \'/guide\' | relative_url }}?q=1 "Q").'))
+  assert.equal(ok.code, 0, ok.out)
+  assert.match(ok.out, /DOCS LINKS: PASS/)
+
+  const bad = run(fixture('See [gone]({{ \'/gone\' | relative_url }} "Gone").'))
+  assert.equal(bad.code, 1)
+  assert.match(bad.out, /BROKEN \(bad permalink\).*\{\{ '\/gone' \| relative_url \}\}/)
+})
