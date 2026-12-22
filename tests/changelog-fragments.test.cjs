@@ -255,6 +255,23 @@ test('a cut with a release behind it still compares against it', () => {
   }
 })
 
+test('a fragment with no CHANGELOG.md to fold it into is refused, not skipped', () => {
+  const root = tree({ files: { 'a.md': '### Added\n- a note nothing will ship\n' }, text: '', withDir: true })
+  try {
+    rmSync(path.join(root, 'CHANGELOG.md'))
+    const result = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(result.status, 1)
+    assert.match(result.stdout + result.stderr, /CHANGELOG: FAIL \(changelog\.d\/ has 1 fragment but there is no CHANGELOG\.md to fold them into\)/)
+    // ...and a tree with neither still skips: nothing was adopted there.
+    rmSync(path.join(root, 'changelog.d'), { recursive: true })
+    const skipped = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(skipped.status, 0)
+    assert.match(skipped.stdout, /CHANGELOG: SKIP \(no CHANGELOG\.md in this tree\)/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('an entry written with the wrong extension is refused, not silently dropped', () => {
   const root = tree({ files: { 'ok.md': '### Added\n- a\n', 'Fix.MD': '### Fixed\n- b\n' } })
   try {
