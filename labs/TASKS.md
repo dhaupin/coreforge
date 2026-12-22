@@ -2078,3 +2078,14 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Measured**: `--name "Bob's Site"` now stamps `bob-s-site` + `bob-s-site-site`, both matching npm's name rule; `--name acme` stamps `acme` + `acme-site`.
 - **Leg**: `tests/create-package-name.test.cjs` (new file) - the hostile name, the one-word name, and the identity assertion. Proved red without the template rule (it read `Bob's Site-site`).
 - **Receipts**: `npm test` 862 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T337-CORE-B8Q05 2026-12-19 - the gate that counts the docs half's H1
+
+- **Picked up coreforge#437** (filed by an earlier session, unclaimed): a docs page can ship zero or two H1s because nothing counts headings on the docs half. poststruct grades "one h1" on the WEB half's `dist/`; the docs half had no equivalent, which is how appstruct's eighteen packages served two H1s apiece through twelve passing `docs-packages` tests and a release.
+- **The gate reads the PROJECTED page, not the source.** A package page with no H1 is a fragment the projection completes from `title:` - legitimate - so grading `docs/` (where projections land) is the only shape that is honest both ways. Zero and two both fail by `file:line`.
+- **Three counting traps, all real in this tree**: the shell's own pages carry `# comment` lines inside bash fences (fence tracking, opening char + length, so ```` ``` ```` inside ` ``` ` does not close it); a setext underline is an H1 too; and frontmatter's `#` is a YAML comment, not a heading. Raw `<h1>` counts as well - a page that hand-writes one and also opens with `#` ships two.
+- **Jekyll's `_`-prefixed directories are not pages** (`_includes` fragments have no H1 by design), on top of the shared `SKIP_DIRS`.
+- **Registered**: tier 2 in `coreforge check` (`docs` predicate, so a tree with `docs.enabled: false` is not asked), in `lint:docs`, and `node --check` in the shell's own `check` chain. MANIFEST row added.
+- **Measured**: dogfood `HEADINGS: PASS (42 page(s), one H1 each)`; a fresh stamp PASSes 10 pages; an injected second H1 fails `docs/how.md:8: 2 H1s (line 8, 12) - one H1 per page` inside `coreforge check`.
+- **Leg**: `tests/check-docs-headings.test.cjs` (new, 11 legs) - pass, zero, two, hash-in-fence, fenced page with a real H1, setext+ATX, frontmatter hash, CRLF, `_includes`, no-docs SKIP, and the dogfood.
+- **Receipts**: `npm test` 873 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
