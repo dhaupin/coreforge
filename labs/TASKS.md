@@ -2201,3 +2201,25 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Gate**: `lib/theme-pack.mjs` `SCALE_REF` now matches `--font-*`, so `theme:check` refuses a pack that drops a face token the layout reads - the same mechanism that keeps the palette honest, applied to typography.
 - **Verified visually**: rebuilt the landing and screenshotted before/after (hero now one line, Inter's real shapes, no slab weight); the thesis band reads as a pull-quote instead of a wall of bold.
 - **Receipts**: `node --test tests/typography.test.cjs` 6 / 0 (pack tokens, gate refusal, no raw stacks, byte-identical lane copies + licence, both lanes declare + preload, display weights); `npm test` 912 / 0; `npm run check` exit 0; `theme:check` + `lint:docs` PASS; docs/theme.md token table, DEPLOY.md "Typography", AGENTS.md rule 1 now names `--font-*`.
+
+### T352-CORE-Z57CJ 2026-12-19 - hardening round 1: two false greens and the docs type scale
+
+- **Probed, not guessed**: ran the two output-only audits with a `--dist` that does not exist, ran `check --all` in an empty tree, and grepped the summary for gates that PASS with zero input.
+- **False green 1** - `check-head`/`check-shipped` printed `SKIP` + exit 0 for a missing explicit `--dist`. That is the documented a-la-carte call for a tree whose generator is external, so a typo'd path audited nothing and CI stayed green. Now: an explicit `--dist` FAILs and names the absolute path; only the derived `web/dist` may skip (no build yet is normal). Both messages print the absolute path when the directory escapes the audited tree (`../../../tmp/x` named nothing).
+- **False green 2** - `check-language`, `check-test-reach` and `check-prestruct-pins` printed `PASS (0 ...)` on zero input, which is exactly what a moved path produces. All three now `SKIP` with the reason (the a-la-carte story keeps its exit 0).
+- **Docs type scale** - the docs layout's `h1`/`h2`/`h3`/`body`/`code`/`pre`/`table` and header chrome were literal px, so a pack retune moved the landing and left the docs behind. Tokenised to `--text-*`/`--leading-*`/`--space-*` (one deliberate step: `h2` 20px -> `--text-15` 22px, a real h1/h2/h3 ladder). Pagefind widget keeps rem sizes.
+- **Receipts**: `tests/gate-dist.test.cjs` (6: explicit missing dist fails both gates, derived default skips without a `../` escape, empty dist fails), `tests/gate-vacuous.test.cjs` (2: SKIP on an empty tree, PASS on the dogfood), `tests/typography.test.cjs` +1 (no bare px font-size in the docs layout); `npm test` 921 / 0; `npm run check` exit 0; `npm run template` regenerated (80 files).
+
+### T353-CORE-WV64N 2026-12-19 - hardening round 2: one flag reader, and it refuses
+
+- Same session, same theme: the invocation makes a claim, so honor it or refuse.
+- **Probed** `check-head --root` (no value), `check-head --root --dist`, and `check-head --root . --distt x`: all three exited 0 and audited the default tree - the first two because `argv[i + 1]` read `undefined`/`--dist` and `path.resolve` swallowed it, the third because nothing looked at unknown flags.
+- **Fix**: `lib/gate-flags.cjs` (one shared `flag`/`rejectUnknown`, CJS + an `.mjs` re-export) replaces the 4-line helper duplicated in 16 gates and `lib/update.mjs`; a missing value or a value that is the next flag exits 2 naming the flag, and the four documented direct-invocation gates refuse an unknown flag by name. Kept out of `lib/gates/` on purpose: the registry rule ("every file in lib/gates/ is a gate reachable from the tiered check") stays true.
+- **Fixture**: `tests/shipped-root.test.cjs`'s `gateCopy()` copies the tool's layout, so it copies the shared reader too.
+- **Receipts**: `tests/gate-dist.test.cjs` +1 (7 total), `npm test` 922 / 0, `npm run check` 0, `npm run lint:docs` 0.
+
+### T354-CORE-VM4WX 2026-12-19 - hardening round 3: a YAML scalar is a string, and the docs tokens resolve
+
+- **A** - fuzzed `yamlStr` against js-yaml: `1.10` -> 1.1, `0123` -> 123, `1e3` -> 1000, `0x1f` -> 31, `.inf` -> Infinity, `+5` -> 5; Psych (Jekyll) also reads `2024-01-01` as a Date. The function already special-cased YAML 1.1 booleans for exactly this reason, so the numeric/date shapes were a hole in the same rule. Now quoted; `tests/shared-content.test.cjs` asserts `typeof back === 'string'` for nine shapes and that `1.10.0`/`v1.10`/`12:30` stay plain.
+- **B** - the docs layout reads ~40 pack tokens (`--text-15`, `--space-17`, `--leading-tight`, `--radius-6`, ...) after the typography work, and neither `check-tokens` nor `check-theme-pack` looks at it. `tests/docs-tokens.test.cjs` holds every `var(--x)` against every pack (layout aliases `--header-height`/`--sidebar-width`/`--ink-light` count as declared) and refuses a hex in the layout. Proved it fails for the right reason by deleting `--space-17` from the ledger pack: "does not declare: --space-17".
+- **Receipts**: `npm test` 924 / 0, `npm run check` 0, `template:check` clean.

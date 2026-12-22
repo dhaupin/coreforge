@@ -91,3 +91,17 @@ test('the display scale is a headline, not a poster: no 800-weight display type'
   const layout = read('docs/_layouts/default.html')
   assert.doesNotMatch(layout, /font-weight:\s*800/, 'the docs lane must not carry the poster weight')
 })
+
+test('the docs lane type rides the pack scale, not literals', () => {
+  const layout = read('docs/_layouts/default.html')
+  // The docs h1/h2/h3/body/code are the same scale as the landing's, so a pack
+  // retune moves both halves. Only the pagefind widget keeps rem sizes: it
+  // ships its own stylesheet and sizes against the root font.
+  for (const sel of ['body', 'h1', 'h2', 'h3', 'code', 'table']) {
+    const rule = new RegExp(`(?:^|\\n)\\s*${sel}\\s*\\{([^}]*)\\}`, 's').exec(layout)
+    assert.ok(rule, `${sel} rule must exist in the docs layout`)
+    const size = /font-size:\s*([^;]+);/.exec(rule[1])
+    if (size) assert.match(size[1], /var\(--text-\d+\)/, `${sel} font-size must ride a --text-* token, got ${size[1]}`)
+  }
+  assert.doesNotMatch(layout, /font-size:\s*\d+px/, 'no bare px font-size survives in the docs layout')
+})
