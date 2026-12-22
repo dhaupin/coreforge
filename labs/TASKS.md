@@ -2099,3 +2099,13 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Compatibility**: this is a new failure on an existing tier-1 gate. The dogfood is clean, and an adopter whose page fetches over http is shipping a broken page, so the red is the point - said so in the fragment.
 - **Legs**: three new in `tests/head.test.cjs` (fetch attribute, stylesheet + srcset, and the not-a-fetch set).
 - **Receipts**: `npm test` 876 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T339-CORE-W7CK5 2026-12-19 - the half that has no template engine
+
+- **coreforge#445, option A** (maintainer's call this session: refuse now, extend later). `check-shared-pages` refuses a Liquid token in `web/src/shared/*.md`, because one body is projected into two renderers and only one of them evaluates it: the landing prints `{{ site.title }}` and Jekyll evaluates it, so the halves disagree silently in both directions.
+- **Fences are refused too, and that is the point.** Jekyll runs Liquid on the raw file before markdown, so a token inside a ````fence```` is evaluated - the obvious fix is the one that does not work. The message names the two real ways out: move the page to `docs/` (one home, one renderer), or write the braces as `&#123;&#123;`.
+- **Predicate**: `has('web/src/shared') && docs` - a tree with docs disabled has one renderer, so nothing can drift there. Tier 2, and 32 gates now run on a fresh stamp (was 31).
+- **Not gated**: package docs (`pkgs/*/docs/*.md`). That source belongs to the package and may legitimately use Liquid on its own site, and `{% raw %}` there works in both places, so the author has the escape and the shell does not own the decision.
+- **Recorded for later**: `render_with_liquid: false` on projected pages plus baking final hrefs in `sync` would make both halves literal with no restriction, but it retires the `relative_url` idiom for projected pages while hand-written docs keep it - a PRD, not a drive-by (noted on #445).
+- **Legs**: `tests/shared-pages.test.cjs` (new, 8) - clean, prose token, tag token, fence token, the message's two exits, no shared dir, empty dir, the dogfood. `AGENTS.md` rule 11 now names the gate.
+- **Receipts**: `npm test` 884 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
