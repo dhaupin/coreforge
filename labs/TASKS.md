@@ -2223,3 +2223,24 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **A** - fuzzed `yamlStr` against js-yaml: `1.10` -> 1.1, `0123` -> 123, `1e3` -> 1000, `0x1f` -> 31, `.inf` -> Infinity, `+5` -> 5; Psych (Jekyll) also reads `2024-01-01` as a Date. The function already special-cased YAML 1.1 booleans for exactly this reason, so the numeric/date shapes were a hole in the same rule. Now quoted; `tests/shared-content.test.cjs` asserts `typeof back === 'string'` for nine shapes and that `1.10.0`/`v1.10`/`12:30` stay plain.
 - **B** - the docs layout reads ~40 pack tokens (`--text-15`, `--space-17`, `--leading-tight`, `--radius-6`, ...) after the typography work, and neither `check-tokens` nor `check-theme-pack` looks at it. `tests/docs-tokens.test.cjs` holds every `var(--x)` against every pack (layout aliases `--header-height`/`--sidebar-width`/`--ink-light` count as declared) and refuses a hex in the layout. Proved it fails for the right reason by deleting `--space-17` from the ledger pack: "does not declare: --space-17".
 - **Receipts**: `npm test` 924 / 0, `npm run check` 0, `template:check` clean.
+
+### T355-CORE-J5VBK 2026-12-19 - hardening round 4: build refuses a stale identity, and --check stops claiming writes
+
+- **A** - `coreforge build` in a tree whose `site.config.js` was edited without `sync`: the WARN printed first, then ~60 lines of vite and gates, then `SHIPPED: PASS`, exit 0 - the old name shipped with a green tail. `lib/build.mjs` now refuses before any work, naming the fix and `--allow-stale`; the forced path repeats the warning after the gates. Scoped by the drift line (`web/src/site.config.js has DRIFTED`), so app adopters, fixtures and docs-only halves are unaffected - the first cut refused every tree whose `sync --check` failed, which broke six build tests on trees with no synced surface.
+- **B** - `update --check` printed `updated: web/src/components/Nav.jsx` and wrote nothing. Mode is in the header now, mutation keys read `would ...`, and the tail names the writing command. Two existing `--check` assertions moved to the honest labels (`would merge`, `would add`).
+- **Found while fixing A**: the old test for the warning asserted no exit status at all, so it passed while the fixture's web build was failing outright (duplicate React in the copied `web/node_modules`). The new test stops every leg at a failing prebuild and asserts the probe, not the engine.
+- **Receipts**: `npm test` 925 / 0, `npm run check` 0.
+
+### T356-CORE-QM2H7 2026-12-19 - hardening round 5: a publisher-less tree is a verdict, not a declare typo
+
+- **Probe** - `coreforge publish declare --check` on a tree `create` had just stamped without `--publishes`:
+  `FAIL (no publishers - pass at least one (npm, pypi, crates, docker))`. The tree is a documented shape
+  (`create: no release lane (no publishers declared)`), the advice belongs to the *declare* verb, and the gate
+  never reached its own hand-written-lane sentence because `declaredRelease` threw first. `laneFor`'s
+  `if (!values.publishers.length) return null` was unreachable for the same reason.
+- **Cause** - `configValues` routed a DECLARED empty list through `normalizePublishers`, whose empty-set refusal
+  exists for a caller that asks for a lane and hands it nothing (`--publishes ''`). Two questions, one guard.
+- **Fix** - a declared empty list reads as `[]` (both the site `release:` block and `release.config.json`);
+  `--check` gives the pair verdict: PASS naming both halves when no lane is on disk, FAIL naming the lane when
+  one is there. The `--publishes ''` guard is unchanged.
+- **Receipts** - `npm test` 927 / 0 (two new tests in `tests/publish-lane-invariants.test.cjs`), `npm run check` 0.
