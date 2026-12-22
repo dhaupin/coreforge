@@ -2209,3 +2209,11 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **False green 2** - `check-language`, `check-test-reach` and `check-prestruct-pins` printed `PASS (0 ...)` on zero input, which is exactly what a moved path produces. All three now `SKIP` with the reason (the a-la-carte story keeps its exit 0).
 - **Docs type scale** - the docs layout's `h1`/`h2`/`h3`/`body`/`code`/`pre`/`table` and header chrome were literal px, so a pack retune moved the landing and left the docs behind. Tokenised to `--text-*`/`--leading-*`/`--space-*` (one deliberate step: `h2` 20px -> `--text-15` 22px, a real h1/h2/h3 ladder). Pagefind widget keeps rem sizes.
 - **Receipts**: `tests/gate-dist.test.cjs` (6: explicit missing dist fails both gates, derived default skips without a `../` escape, empty dist fails), `tests/gate-vacuous.test.cjs` (2: SKIP on an empty tree, PASS on the dogfood), `tests/typography.test.cjs` +1 (no bare px font-size in the docs layout); `npm test` 921 / 0; `npm run check` exit 0; `npm run template` regenerated (80 files).
+
+### T353-CORE-WV64N 2026-12-19 - hardening round 2: one flag reader, and it refuses
+
+- Same session, same theme: the invocation makes a claim, so honor it or refuse.
+- **Probed** `check-head --root` (no value), `check-head --root --dist`, and `check-head --root . --distt x`: all three exited 0 and audited the default tree - the first two because `argv[i + 1]` read `undefined`/`--dist` and `path.resolve` swallowed it, the third because nothing looked at unknown flags.
+- **Fix**: `lib/gate-flags.cjs` (one shared `flag`/`rejectUnknown`, CJS + an `.mjs` re-export) replaces the 4-line helper duplicated in 16 gates and `lib/update.mjs`; a missing value or a value that is the next flag exits 2 naming the flag, and the four documented direct-invocation gates refuse an unknown flag by name. Kept out of `lib/gates/` on purpose: the registry rule ("every file in lib/gates/ is a gate reachable from the tiered check") stays true.
+- **Fixture**: `tests/shipped-root.test.cjs`'s `gateCopy()` copies the tool's layout, so it copies the shared reader too.
+- **Receipts**: `tests/gate-dist.test.cjs` +1 (7 total), `npm test` 922 / 0, `npm run check` 0, `npm run lint:docs` 0.

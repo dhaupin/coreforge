@@ -74,3 +74,20 @@ for (const [tag, gate] of Object.entries(GATES)) {
     }
   })
 }
+
+test('a malformed flag refuses instead of auditing the default tree', () => {
+  for (const [tag, gate] of Object.entries(GATES)) {
+    // a flag with no value used to fall back to the gate's own tree
+    const bare = run(gate, ['--root'])
+    assert.equal(bare.code, 2, `${tag}: ${bare.out}`)
+    assert.match(bare.out, /--root needs a value/)
+    // a value that is really the next flag used to resolve to a dir named "--dist"
+    const stolen = run(gate, ['--root', '--dist'])
+    assert.equal(stolen.code, 2, `${tag}: ${stolen.out}`)
+    assert.match(stolen.out, /--root needs a value/)
+    // a typo used to be ignored, so the default tree was audited in silence
+    const typo = run(gate, ['--root', '.', '--distt', 'x'])
+    assert.equal(typo.code, 2, `${tag}: ${typo.out}`)
+    assert.match(typo.out, /unknown flag\(s\): --distt/)
+  }
+})

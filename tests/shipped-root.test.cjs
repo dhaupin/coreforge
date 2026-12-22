@@ -73,6 +73,9 @@ function gateCopy() {
   fs.mkdirSync(path.join(tool, 'lib', 'gates'), { recursive: true })
   const copy = path.join(tool, 'lib', 'gates', 'check-shipped.cjs')
   fs.copyFileSync(GATE, copy)
+  // the gate reads its flags through the shared reader, so the copy needs the
+  // tool's layout, not just the one file
+  fs.copyFileSync(path.join(REPO, 'lib', 'gate-flags.cjs'), path.join(tool, 'lib', 'gate-flags.cjs'))
   fs.writeFileSync(path.join(tool, 'package.json'), JSON.stringify({ name: 'coreforge', devDependencies: { poststruct: '1.5.0' } }, null, 2))
   return copy
 }
