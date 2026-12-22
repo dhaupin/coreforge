@@ -203,6 +203,29 @@ test('create + sync + doctor is a clean round trip', () => {
   }
 });
 
+test('a path-less --docsUrl means the origin root, not a guessed slug path', () => {
+  // `--docsUrl` names the whole mount: its origin is the host and its path the
+  // baseurl. A path-less one fell back to `/{slug}` while the answer stayed as
+  // written, so the identity refused the pair - docs on a subdomain root could
+  // only be stamped by adding `--docsBaseurl ''`.
+  const root = tmp();
+  const path = tmp();
+  try {
+    const rootCreate = cli(['create', root, '--name', 'Root Docs', '--url', 'https://root-docs.test', '--repo', 'dhaupin/root-docs', '--docsUrl', 'https://docs.root-docs.test']);
+    assert.equal(rootCreate.status, 0, rootCreate.stderr);
+    const rootCfg = readFileSync(join(root, 'site.config.js'), 'utf8');
+    assert.match(rootCfg, /url: 'https:\/\/docs\.root-docs\.test',\n    host: 'https:\/\/docs\.root-docs\.test',\n    baseurl: '',/);
+    assert.match(readFileSync(join(root, 'docs', '_config.yml'), 'utf8'), /^baseurl: ""/m);
+    // A path still becomes the baseurl, unchanged.
+    const pathCreate = cli(['create', path, '--name', 'Path Docs', '--url', 'https://path-docs.test', '--repo', 'dhaupin/path-docs', '--docsUrl', 'https://docs.path-docs.test/guide']);
+    assert.equal(pathCreate.status, 0, pathCreate.stderr);
+    assert.match(readFileSync(join(path, 'docs', '_config.yml'), 'utf8'), /^baseurl: \/guide/m);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(path, { recursive: true, force: true });
+  }
+});
+
 test('create never clobbers an existing file', () => {
   const dir = tmp();
   try {
