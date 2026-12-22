@@ -47,6 +47,9 @@ function tempTree() {
   fs.copyFileSync(path.join(REPO, 'lib', 'root.mjs'), path.join(dir, 'lib', 'root.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'identity.mjs'), path.join(dir, 'lib', 'identity.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'sync.mjs'), path.join(dir, 'lib', 'sync.mjs'))
+  // sync reads the ownership contract to know whether the web half is the
+  // shell's (web.mode), so the temp tree mirrors that module too.
+  fs.copyFileSync(path.join(REPO, 'lib', 'ownership.mjs'), path.join(dir, 'lib', 'ownership.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'theme-pack.mjs'), path.join(dir, 'lib', 'theme-pack.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'docs-theme.mjs'), path.join(dir, 'lib', 'docs-theme.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'theme-paper.mjs'), path.join(dir, 'lib', 'theme-paper.mjs'))
