@@ -1,0 +1,2 @@
+### Fixed
+- **A malformed route path fails at cause**: `ROUTE TABLE` compared `site.config.routes` with `routes.jsx` and reported any mismatch as "missing from routes.jsx" - so a path written `kit` (no leading slash, a path no request reaches) sent the reader to add a route that could never work. The gate now refuses a non-root-absolute path and a path listed twice by name, then compares the two tables.
