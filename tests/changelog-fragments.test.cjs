@@ -255,6 +255,39 @@ test('a cut with a release behind it still compares against it', () => {
   }
 })
 
+test('a fresh stamp with no publisher yet still gets its changelog graded', () => {
+  // `create` writes `release: { publishers: [] }` and a starter CHANGELOG.md. The
+  // gate used to SKIP that tree, so the one file every new site is handed was the
+  // one file nobody graded.
+  const root = tree({
+    files: {},
+    text: '# Changelog\n\n## [Unreleased]\n\n## [0.1.0]\n\n### Added\n- the site\n',
+  })
+  try {
+    writeFileSync(path.join(root, 'release.config.json'), JSON.stringify({ publishers: [] }))
+    const result = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /^CHANGELOG: PASS \(no dated release yet - 1\.0\.0 is unreleased, so there is no claim to match\)/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a declaration that is wrong, as opposed to empty, stays the lane gate\'s to name', () => {
+  const root = tree({
+    files: {},
+    text: '# Changelog\n\n## [Unreleased]\n\n## [0.1.0]\n\n### Added\n- the site\n',
+  })
+  try {
+    writeFileSync(path.join(root, 'release.config.json'), JSON.stringify({ publishers: ['nope'] }))
+    const result = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(result.status, 0)
+    assert.match(result.stdout, /^CHANGELOG: SKIP \(release declaration unreadable - check-release-lane names it: nope: no connector in lib\/publish/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a fragment with no CHANGELOG.md to fold it into is refused, not skipped', () => {
   const root = tree({ files: { 'a.md': '### Added\n- a note nothing will ship\n' }, text: '', withDir: true })
   try {
