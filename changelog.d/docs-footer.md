@@ -1,9 +1,0 @@
-### Changed
-
-- **The docs footer reads as one row**: it was six anchors on one unbroken line - their only separation was source whitespace, so `© 2026 Creadev.org Terms Privacy npm Web Edit this page` read as a run of words. It is a wrapping flex row now (links left, `Edit this page` / `Last updated` pushed right) on the pack's space tokens instead of the hand-written `48px`/`18px`/`12px`, and under 900px the provenance group drops its `margin-left: auto` so it rejoins the flow.
-- **Docs prose rides `--measure`**: `docs/theme.md` defines the token as "the line length a paragraph is allowed" and the landing applies it, but the docs column ran 860px of `--text-11` - about 95 characters a line. Paragraphs, lists and quotes take the token now; tables and code keep the wider column.
-
-### Fixed
-
-- **Three counts a page remembered, and the CLI disagreed with**: `coreforge --help` lists seven site verbs; the landing said five, its `site.config.js` blurb said six, and the style guide said the pack ships four schemes while it ships five. `web/src/words.js` spells a count from the live list (`VERBS.length`, `SCHEMES.length`), the landing gains the `publish declare` card it was missing, and the CLI page names the two tools it ships (`prose`, `lint-packs`) instead of one.
-- **Three docs gates audited the toolchain**: `check-docs-frontmatter`, `check-docs-links` and `check-docs-style` walked `docs/` with a hand-written three-name skip list, so a tree that ran the documented `bundle install --path vendor/bundle` had 49 gem READMEs audited as site pages (`addressable`'s CHANGELOG: "no frontmatter block"), and `docs/_site` was one build away from the same. They read `lib/skip-dirs.cjs` - the list every other walker in the tool already uses - and skip Jekyll's `_`-private directories, as the heading walk did.

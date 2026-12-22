@@ -1,2 +1,0 @@
-### Fixed
-- **A titled link through the resolver is checked, not refused**: #435 taught the projection to rewrite a titled link, which emits `{{ '/x/' | relative_url }} "Title"`. `check-docs-links` anchored its resolver pattern on `}}`, so the title fell through to the plain-URL branch and the destination was read as `{{` - the writer corrected a link the gate then called BROKEN. The pattern now takes an optional markdown title, and an optional query (`?q=1`), which the writers have always put outside the resolver and the gate has never accepted.

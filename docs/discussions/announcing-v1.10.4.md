@@ -28,6 +28,18 @@ Both shapes are now counted in `tests/docs-packages.test.cjs`. The suite asserte
 
 The block carries `name: ${{ steps.resolve.outputs.name }}` now. `tests/publish-packages.test.cjs` runs the resolve step against a two-package tree, asserts the output the job reads, and asserts the release step spends it - the two ends of the same wire, because either one alone passes while the release is still blank.
 
+## The rest of the cycle
+
+Those two are the release's headline. The tag also carries a cycle's worth of hardening that landed between them; the full list is [the changelog](https://github.com/dhaupin/coreforge/blob/main/CHANGELOG.md), and these are the ones an adopter notices:
+
+- **`coreforge release cut` and `changelog.d/`** - an entry is a file now, so two PRs stop fighting over one append point under `[Unreleased]`, and the cut folds them into the dated section in canonical type order. `check-changelog` refuses a `###` written into `[Unreleased]` and a fragment that is not a type heading plus a bullet.
+- **Three gates for three failures that shipped green** - `check-docs-headings` counts one H1 per projected page, `check-shared-pages` refuses Liquid in a body both halves render, and `check-head` refuses an `http://` asset in a page served over https.
+- **`build.postbuild`** - a list of commands that runs after the web build and before the head and shipped-tree audits, for the asset that can only be generated from the built tree.
+- **`web: { mode: 'external' }`** - an app that brings its own web half adopts the identity, docs and publish lanes plus the output audits, without the shell replacing or judging its shell.
+- **The shell ships its face** - Inter Variable rides both lanes and is preloaded, `--font-*` are pack tokens so a pack can swap the display face, and the display scale is retuned from a poster to a headline. The docs column and type ride the same tokens as the landing.
+- **Verbs that refused in the wrong name** - `doctor` validates the identity before it reports anything (`doctor: FAIL (...)`, never `check: FAIL`), `check-lock` names the pairs it graded and the pairs it skipped instead of printing `0 pin(s) agree` over nothing, `build` refuses a stale identity rather than shipping the old site under a `SHIPPED: PASS` line, and a read-only `update --check` says `would update` rather than `updated`.
+- **The brand census runs in a plain `check`** - an adopter's stamped CI now grades the rebrand law it was previously exempt from, and the census stops reading an external web app, where its brand belongs.
+
 ## Taking it
 
 ```bash

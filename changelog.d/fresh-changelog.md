@@ -1,2 +1,0 @@
-### Fixed
-- **A fresh stamp gets its changelog graded**: `create` writes `release: { publishers: [] }`, and `check-changelog` treated that as an unreadable declaration and skipped - so the one file every new site is handed was the one file nobody graded, and the SKIP pointed at a lane gate a publisher-less tree never runs. An empty publisher set now grades the root package's notes; a declaration that is actually wrong is still the lane gate's to name.

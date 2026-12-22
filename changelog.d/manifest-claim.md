@@ -1,3 +1,0 @@
-### Changed
-
-- **MANIFEST.md stops claiming to be a complete index** (coreforge#483): the header said every file in the rig was either an extraction or a glue file and that the table named which, "at which SHA" - while 13 of the 42 `lib/gates/check-*.cjs` gates and 18 `lib/*.cjs|mjs` modules had no row at all, so a reader could not tell an unlisted module from an unaudited one. The header now claims what the table is: the receipt ledger for what an adopter diffs against (extractions, pinned engines, and the files whose provenance decided a bug), with the gate inventory pointed at the `legs` table in `bin/coreforge.mjs` and AGENTS.md's layout block. Every row that exists stays a promise; the silence is no longer a promise nobody kept.
