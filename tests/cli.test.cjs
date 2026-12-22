@@ -203,6 +203,23 @@ test('create + sync + doctor is a clean round trip', () => {
   }
 });
 
+test('a --repo that is neither owner/name nor a URL refuses before a file is written', () => {
+  // `--repo dhaupin` passed create's pre-write validation (which holds the
+  // url/docs subset and the answer rules, not the whole identity), stamped 98
+  // files, and then died in the derived-surface pass: `repo: must be an http(s)
+  // URL`. The tree it left behind failed its own doctor.
+  const dir = join(tmp(), 'tree');
+  try {
+    const r = cli(['create', dir, '--name', 'Bare Repo', '--url', 'https://bare-repo.test', '--repo', 'dhaupin']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /create: FAIL \(the answers are not a valid identity/);
+    assert.match(r.stderr, /repo must be owner\/name or an absolute http\(s\) URL, got "dhaupin"/);
+    assert.equal(existsSync(dir), false, 'a refused answer set stamps nothing');
+  } finally {
+    rmSync(dirname(dir), { recursive: true, force: true });
+  }
+});
+
 test('check probes the derived surfaces, so a hand-rolled lane cannot be green on a stale tree', () => {
   // `check` is the verb a CI lane copies. The stamped lane also runs
   // `sync --check`, but a lane that copied only this verb graded a stale tree
