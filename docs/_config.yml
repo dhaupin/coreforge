@@ -26,7 +26,7 @@ apps:
     blurb: "The agent OS that remembers its own work: a git-backed brain served over MCP, governed like any member."
   - name: Coreforge
     url: https://coreforge.creadev.org
-    blurb: "The site rig: one config file, six verbs, two surfaces, zero hand-editing of brand data."
+    blurb: "The site rig: one config file, seven verbs, two surfaces, zero hand-editing of brand data."
   - name: Monoforge
     url: https://monoforge.creadev.org
     blurb: "The stamp: new, cut, doctor, and lock, so a repo is born from proven blocks with its truth slots filled."

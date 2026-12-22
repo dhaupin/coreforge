@@ -2244,3 +2244,41 @@ This is an audit note, not a release entry: no versioned surface moved.
   `--check` gives the pair verdict: PASS naming both halves when no lane is on disk, FAIL naming the lane when
   one is there. The `--publishes ''` guard is unchanged.
 - **Receipts** - `npm test` 927 / 0 (two new tests in `tests/publish-lane-invariants.test.cjs`), `npm run check` 0.
+
+### T357-CORE-GHRKM 2026-12-21 - the release-verb count after `release cut` landed
+
+- Pulled `main` and `staging` after the 1.10.4 promotion (both at `2f90f66`), re-read my pages against what landed, and found the count stale: `release cut` (T328/T331) is a fourth release verb, but `docs/shell-cli.md:11` still said "three release verbs" and `AGENTS.md:27` listed the ladder without it.
+- Fixed both; the help table already carries `coreforge release cut` (line 26 of `--help`), so the code was right and the prose was behind it.
+- First entry written as a `changelog.d/` fragment rather than into `[Unreleased]`, per the convention that landed in T328 (`check-changelog` refuses a `###` in `[Unreleased]` when a tree keeps fragments).
+- **Receipts:** `npm run template` PASS; `npm run check` 0; `npm run lint:docs` 9/9; `npm test` 927 / 927; key `T357-CORE-GHRKM` from `npm run task:id`.
+
+## T358-CORE-9BZ28 - the CLI page's check and doctor sections
+
+Read `bin/coreforge.mjs`'s tiered gate table (522-620) and the doctor branches (1197-1306) against `docs/shell-cli.md`, then tested both identity paths on a throwaway tree:
+
+- `doctor` on a `site.config.js` that does not parse -> `doctor: FAIL (coreforge_bad_site_config: ... does not parse ...)`, exit 1, before any gate.
+- `doctor` on one that loads but fails validation -> the gate runner refuses with `check: FAIL (site.config.js is invalid (9 error(s)) - the site gates cannot run)`, then `doctor: 2 fail(s) - FAIL`, exit 1.
+
+Both contradict the page: it listed the version-mismatch receipt as a failure (it is an `UPDATE:` notice; the failure is an unreadable receipt), never mentioned either identity path, and enumerated nine gates as if that were the set - the birth-gate and the brand census among them, both tier 3, so a plain `check` (the verb the stamped lane runs) does not run either. Rewrote the paragraph as the three tiers with the eight `--all` gates named. Added the `changelog.d/` row the README's box contents was missing.
+
+Verified: `npm run check` 0, `npm run lint:docs` 9/9, `npm test` 927/927, `npm run template` no diff, local `bundle exec jekyll build` clean with 0 Liquid warnings and the new text rendered.
+
+### Local docs build, without root (2026-12-21)
+
+The container has no apt/sudo, no `-dev` headers and no docker daemon, so Ruby cannot be compiled. The prebuilt tarball works with four fixes:
+
+1. `ruby-3.4.5-ubuntu-22.04.tar.gz` from `github.com/ruby/ruby-builder/releases/download/toolcache/` -> `~/.rubies/` (the tree unpacks to `x64/`, not `3.4.5/`).
+2. `LD_LIBRARY_PATH=~/.rubies/x64/lib` - `libruby.so.3.4` sits beside the binary.
+3. `RUBYLIB=~/.rubies/x64/lib/ruby/3.4.0:~/.rubies/x64/lib/ruby/3.4.0/x86_64-linux` - the binary's compiled prefix is GitHub's toolcache path, so RubyGems and the stdlib cannot be found without it; rewrite the `#!` line of `gem`, `bundle`, `rake`, ... (they also point at the toolcache).
+4. `libyaml-0.so.2` from `deb.debian.org/debian/pool/main/liby/libyaml/libyaml-0-2_0.2.5-2_amd64.deb`, extracted with `dpkg-deb -x` (no root) and added to `LD_LIBRARY_PATH`.
+
+Then `gem install bundler`, `cd docs && bundle install`, `bundle exec jekyll build` (Jekyll 4.4.1, ~0.4s). `docs/Gemfile.lock` and `docs/_site/` are gitignored. What this does NOT reproduce: the lane's pagefind/sitemap leg (the Gemfile carries `jekyll`, `jekyll-redirect-from`, `bigdecimal` only), so deploy parity stays CI's.
+
+### T359-CORE-1DY4H 2026-12-19 - the docs footer, the docs measure, and three counts that drifted
+
+- **Footer** - `docs/_layouts/default.html` had `.doc-footer` as a plain block of inline anchors; their only separation was source whitespace, so the rendered footer read `© 2026 Creadev.org Terms Privacy npm Web Edit this page` as one run. Now a wrapping flex row: `.doc-footer-links` (©, Terms, Privacy, npm, Web) and `.doc-footer-meta` (Edit this page, Last updated) with `margin-left: auto`, `gap: var(--space-5) var(--space-14)`, and `margin-top: var(--space-23)` / `padding-top: var(--space-14)` in place of the hand-written `48px`/`18px`/`12px`. Under 900px the meta group drops the auto margin so it rejoins the flow.
+- **Measure** - the docs column ran 860px of `--text-11` (~95 characters a line) and never used `--measure`, the token `docs/theme.md` defines as "the line length a paragraph is allowed" and the landing applies. `p, ul, ol` and `blockquote` take it now; tables and code keep the wider column.
+- **Counts** - `coreforge --help` lists seven site verbs; the landing said five, `site.config.js` said six, `docs/shell-cli.md` said seven. The style guide said four schemes; the pack ships five. `web/src/words.js` spells a count from the live list (`VERBS.length`, `SCHEMES.length`), the landing gains the `publish declare` card, the app-roster blurb says seven, and `docs/theme.md` stops counting the pack's schemes in the one place it still did. The CLI page's own count was fixed by T357-CORE-GHRKM on staging before this branch existed, so this rebase drops that hunk.
+- **Verified** - installed Ruby 3.3 + `bundle install` into the gitignored `docs/vendor/bundle` (the tree had no Ruby before, so the docs lane had never been built locally): `bundle exec jekyll build` clean, real footer/measure checked in the built output at 1280 and in the 390/768 overflow probes (0 overflow on every landing route). `npm test` 927 / 0, `npm run check` 0, `npm run template` regenerated (the new `web/src/words.js` travels; `Home.jsx` stays HANDKEPT).
+- **Probe discipline** - the harness pages first landed in `web/dist`, where `check-head` and poststruct audit them as shipped pages (a `go.html` with no `<head>` failed two tests). They live in `/workspace/project/.preview/` now, outside every baked tree.
+- **Walkers** - `check-docs-frontmatter`, `check-docs-links` and `check-docs-style` each carried `f.name !== '_data' && f.name !== '_layouts' && f.name !== '_freestruct'` instead of `lib/skip-dirs.cjs`. Once `docs/vendor/bundle` existed, `npm run lint:docs` reported 49 gem READMEs as pages (and `prepublishOnly` runs it). All three read the shared list plus the `_`-prefix rule the heading walk already had: 88 "pages" -> 42, `tests/docs-walk.test.cjs` proves a vendor/`_site`/`node_modules` tree is invisible and a bare `docs/bare.md` still fails.

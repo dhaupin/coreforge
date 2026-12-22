@@ -17,6 +17,8 @@ import { Dialog, Toast, Popover } from '../components/Overlay.jsx'
 import { AspectBox, Figure } from '../components/Media.jsx'
 import { Tooltip } from '../components/Tooltip.jsx'
 import { Icon, ICON_NAMES } from '../components/Icon.jsx'
+import countWord from '../words.js'
+import { SCHEMES } from '../theme.js'
 
 const SWATCHES = [
   ['paper', '--paper'],
@@ -52,7 +54,7 @@ export default function Kit() {
       <section className="section">
         <div className="wrap">
           <h2 className="section-title">Color</h2>
-          <p className="sub">Semantic names, four schemes, two halves. Nothing names a hue.</p>
+          <p className="sub">Semantic names, {countWord(SCHEMES.length)} schemes, two halves. Nothing names a hue.</p>
           <ul className="kit-swatches">
             {SWATCHES.map(([name, token]) => (
               <li key={name} className="kit-swatch">
