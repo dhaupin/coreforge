@@ -2290,3 +2290,19 @@ Then `gem install bundler`, `cd docs && bundle install`, `bundle exec jekyll bui
 - **Verified** - installed Ruby 3.3 + `bundle install` into the gitignored `docs/vendor/bundle` (the tree had no Ruby before, so the docs lane had never been built locally): `bundle exec jekyll build` clean, real footer/measure checked in the built output at 1280 and in the 390/768 overflow probes (0 overflow on every landing route). `npm test` 927 / 0, `npm run check` 0, `npm run template` regenerated (the new `web/src/words.js` travels; `Home.jsx` stays HANDKEPT).
 - **Probe discipline** - the harness pages first landed in `web/dist`, where `check-head` and poststruct audit them as shipped pages (a `go.html` with no `<head>` failed two tests). They live in `/workspace/project/.preview/` now, outside every baked tree.
 - **Walkers** - `check-docs-frontmatter`, `check-docs-links` and `check-docs-style` each carried `f.name !== '_data' && f.name !== '_layouts' && f.name !== '_freestruct'` instead of `lib/skip-dirs.cjs`. Once `docs/vendor/bundle` existed, `npm run lint:docs` reported 49 gem READMEs as pages (and `prepublishOnly` runs it). All three read the shared list plus the `_`-prefix rule the heading walk already had: 88 "pages" -> 42, `tests/docs-walk.test.cjs` proves a vendor/`_site`/`node_modules` tree is invisible and a bare `docs/bare.md` still fails.
+### T363-CORE-TP3AV 2026-12-21 - the brand census moves into the plain gate
+
+The census was tier 3, so an adopter's stamped lane (`npx --no-install coreforge check`, no `--all`) never ran it, while this repo's `package.json` check script did - the dogfood held to the rebrand law and every tree that can rebrand exempt from it. `tests/gate-registry.test.cjs` names that shape as the bug it was written for ("`check-profile` sat in tier 3 so no adopter ran it at all", rule 2: every tier-1/2 gate runs in CI).
+
+Measured before the move, on a scratch stamp and this tree:
+
+- 38ms on the dogfood - not a cost call.
+- a fresh stamp passes it cold: `BRAND-CENSUS: PASS (4 literal(s) ... confined to site.config.js across 21 structural surface(s))`, no setup, so tier 2 does not break the floor.
+- planting the stamp's own name in `web/src/components/Nav.jsx` fails it (`Nav.jsx:120: identity literal "acme shell"`), which is the receipt the new test uses.
+
+The bug under the question: the `when` was `needsSite && !docsOnly` with no `!externalWeb`, unlike every other gate that reads `web/src` (tokens, theme pack, contrast). In `web.mode: external` that tree is the site's own app, so the census would have refused its legitimate brand the moment it ran - tier 3 is why nobody found out. Both fixed in one commit; `docs/shell-cli.md` moves the census from the `--all` list into the floor sentence (and the template copy follows `npm run template`).
+
+A base collision, caught by CI: this entry was allocated as T359 and the docs-footer entry above claimed the same base minutes earlier, so `task:id` in two parallel agents handed out one number twice and `scripts/task_ids.py check` failed the battery (`duplicate task base T359-CORE at lines 2291, 2299`). Renumbered to T363; the check is the guard that makes a collision a red build rather than two merged rows.
+
+Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 = 928; `npm run check` 0; `npm run lint:docs` 9/9; `npm run template` no diff; local Jekyll build clean.
+
