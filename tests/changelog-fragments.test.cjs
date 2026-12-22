@@ -347,6 +347,26 @@ test('a cut refuses a version that is not semver, a date that is not a day, and 
   }
 })
 
+test('a cut refuses a version below the newest section, and leaves the fragment for the right cut', () => {
+  // `release cut 0.0.1` on a 0.1.0 tree folded a fragment into a [0.0.1] heading
+  // above [0.1.0]: history out of order, the fragment eaten, and a changelog the
+  // tree's own gate refuses (top release heading is [0.0.1], but package.json
+  // says 0.1.0).
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    assert.throws(
+      () => fragments.cut(root, { version: '0.9.0', date: '2026-12-21' }),
+      (e) => e.code === 'changelog_order' && /0\.9\.0 is not newer than \[1\.0\.0\], the newest section/.test(e.message),
+    );
+    assert.deepEqual(fragments.read(root).problems, [])
+    assert.deepEqual(fragments.read(root).fragments.map((f) => f.name), ['one.md'], 'a refused cut eats nothing')
+    // The version the tree is actually at still cuts.
+    assert.equal(fragments.cut(root, { version: '1.1.0', date: '2026-12-21' }).status, 'cut')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('coreforge release cut is the verb an adopter runs, and it names what is left', () => {
   const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
   try {
