@@ -1,3 +1,0 @@
-### Fixed
-
-- **`doctor` refuses an invalid identity in its own name** (coreforge#482): the verb loaded `site.config.js` without validating it, so a config that parsed but was incomplete fell through to the gate runner, which refused as `check: FAIL (site.config.js is invalid ...)` - a verb the reader never typed - and `doctor` then printed "derived surfaces are stale - run `coreforge sync`", advice the broken identity makes impossible, over a count of gates that never ran. `doctor` validates first (the `{ validate: true }` flag exists for `build`, which reads one field and must not be refused for the others; `doctor` reads them all) and the gate runner takes the caller's verb, so every line it prints names the verb the reader typed.
