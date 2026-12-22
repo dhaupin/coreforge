@@ -183,6 +183,109 @@ test('a cut carries prose already written under [Unreleased] into the release', 
   }
 })
 
+test('a cut keeps a CRLF file CRLF instead of converting the whole file', () => {
+  const root = tree({
+    files: { 'one.md': '### Added\n- **A thing**: why.\n' },
+    text: changelog().replaceAll('\n', '\r\n'),
+  })
+  try {
+    const result = fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    assert.equal(result.status, 'cut')
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    assert.match(text, /## \[1\.1\.0\] - 2026-12-21\r\n\r\n### Added\r\n- \*\*A thing\*\*: why\.\r\n/)
+    assert.equal(text.replaceAll('\r\n', '').includes('\n'), false, 'a stray LF was left in a CRLF file')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the compare-link footer is a footer: it is not folded into the release it follows', () => {
+  const root = tree({
+    files: { 'one.md': '### Added\n- **A thing**: why.\n' },
+    text: `${HEAD}## [Unreleased]\n\n[Unreleased]: https://example.test/compare/v1.0.0...HEAD\n`,
+  })
+  try {
+    fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    // The section ends where the footer begins, so nothing of the footer is
+    // inside the notes a GH release would publish.
+    assert.match(text, /## \[1\.1\.0\] - 2026-12-21\n\n### Added\n- \*\*A thing\*\*: why\.\n\n\[Unreleased\]: /)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a first cut points its link at the tag, not at a vnull comparison', () => {
+  const root = tree({
+    files: { 'one.md': '### Added\n- **A thing**: why.\n' },
+    text: `${HEAD}## [Unreleased]\n\n[Unreleased]: https://example.test/compare/v1.0.0...HEAD\n`,
+  })
+  try {
+    // The fixture's package.json carries no repository, so the cut cannot build
+    // links at all; give it one.
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'fixture', version: '1.0.0', files: ['CHANGELOG.md'], repository: { url: 'git+https://example.test/p.git' } }),
+    )
+    fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    assert.match(text, /^\[Unreleased\]: https:\/\/example\.test\/p\/compare\/v1\.1\.0\.\.\.HEAD$/m)
+    assert.match(text, /^\[1\.1\.0\]: https:\/\/example\.test\/p\/releases\/tag\/v1\.1\.0$/m)
+    assert.doesNotMatch(text, /vnull/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a cut with a release behind it still compares against it', () => {
+  const root = tree({
+    files: { 'one.md': '### Added\n- **A thing**: why.\n' },
+    text: `${HEAD}## [Unreleased]\n\n## [1.0.0] - 2026-12-20\n\n### Fixed\n- x\n\n[Unreleased]: https://example.test/p/compare/v1.0.0...HEAD\n`,
+  })
+  try {
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'fixture', version: '1.0.0', files: ['CHANGELOG.md'], repository: { url: 'git+https://example.test/p.git' } }),
+    )
+    fragments.cut(root, { version: '1.1.0', date: '2026-12-21' })
+    const text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    assert.match(text, /^\[1\.1\.0\]: https:\/\/example\.test\/p\/compare\/v1\.0\.0\.\.\.v1\.1\.0$/m)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an entry written with the wrong extension is refused, not silently dropped', () => {
+  const root = tree({ files: { 'ok.md': '### Added\n- a\n', 'Fix.MD': '### Fixed\n- b\n' } })
+  try {
+    assert.throws(() => fragments.fold(root), /changelog\.d\/Fix\.MD: not a fragment \(a fragment is <name>\.md\)/)
+    assert.deepEqual(readdirSync(path.join(root, 'changelog.d')).sort(), ['Fix.MD', 'ok.md'], 'a refused fold keeps its evidence')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a directory named like a fragment is named, not handed to readFileSync', () => {
+  const root = tree({ withDir: true })
+  try {
+    mkdirSync(path.join(root, 'changelog.d', 'sub.md'))
+    assert.throws(() => fragments.fold(root), /changelog\.d\/sub\.md: not a file/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a dotfile in changelog.d/ is not a fragment, so .gitkeep and .DS_Store stay quiet', () => {
+  const root = tree({ withDir: true })
+  try {
+    writeFileSync(path.join(root, 'changelog.d', '.gitkeep'), '')
+    writeFileSync(path.join(root, 'changelog.d', '.DS_Store'), 'junk')
+    assert.deepEqual(fragments.read(root).problems, [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a cut refuses a version that is not semver, a date that is not a day, and a release with nothing in it', () => {
   const root = tree({ withDir: true })
   try {
@@ -210,6 +313,20 @@ test('coreforge release cut is the verb an adopter runs, and it names what is le
     const bare = spawnSync(process.execPath, [CLI, 'release', 'cut'], { encoding: 'utf8' })
     assert.equal(bare.status, 2)
     assert.match(bare.stderr, /FAIL \(no version\)/)
+
+    // `--root` is a flag the guard accepts, so it has to select the tree: read as
+    // a positional it only worked when a version came first.
+    const other = tree({ files: { 'one.md': '### Added\n- **Another thing**: why.\n' } })
+    try {
+      const viaRoot = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', '--root', other, '--date', '2026-12-21'], { encoding: 'utf8' })
+      assert.equal(viaRoot.status, 0, viaRoot.stderr)
+      assert.match(readFileSync(path.join(other, 'CHANGELOG.md'), 'utf8'), /## \[1\.1\.0\] - 2026-12-21/)
+      const dangling = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', '--root'], { encoding: 'utf8' })
+      assert.equal(dangling.status, 2)
+      assert.match(dangling.stderr, /FAIL \(--root needs a directory\)/)
+    } finally {
+      rmSync(other, { recursive: true, force: true })
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
