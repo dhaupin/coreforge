@@ -518,6 +518,10 @@ async function checkTree(root, opts = {}) {
     // is a fragment the projection completes, and a doubling shipped through
     // twelve passing docs-packages tests (coreforge#437).
     ['gates/check-docs-headings.cjs', 'docs headings', 2, () => docs],
+    // A page on both halves lives once, and one half has no template engine:
+    // a Liquid token is printed by the landing and evaluated by the docs lane
+    // (a fence does not help - Liquid runs before markdown). coreforge#445.
+    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => has('web/src/shared') && docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     // The generated config names a plugin; the Gemfile (the adopter's) must
