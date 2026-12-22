@@ -2274,6 +2274,12 @@ The container has no apt/sudo, no `-dev` headers and no docker daemon, so Ruby c
 
 Then `gem install bundler`, `cd docs && bundle install`, `bundle exec jekyll build` (Jekyll 4.4.1, ~0.4s). `docs/Gemfile.lock` and `docs/_site/` are gitignored. What this does NOT reproduce: the lane's pagefind/sitemap leg (the Gemfile carries `jekyll`, `jekyll-redirect-from`, `bigdecimal` only), so deploy parity stays CI's.
 
+### T361-CORE-E1P1F 2026-12-19 - MANIFEST.md stops claiming to be a complete index (coreforge#483)
+
+- **The gap** - MANIFEST.md's header promised that every file in the rig was either an extraction or a glue file and that the table named which at which SHA; the table is a sample. 13 of the 42 `lib/gates/check-*.cjs` gates are named nowhere (`check-docs-gems`, `check-lock`, `check-mount`, `check-performance`, `check-profile`, `check-routes`, `check-static-profile`, `check-theme-pack`, `check-version-census`, `check-docs-packages`, `check-docs-url`, `check-language`, `check-layout`), and 18 `lib/*.cjs|mjs` modules with them. The rows that exist are good (the `bigdecimal` note, the token reconciliation, the `icon.svg` receipt) which is what made the silence misleading: a reader cannot tell an unlisted module from an unaudited one.
+- **The call** - of the two honest resolutions the issue names, this takes the second: narrow the claim rather than invent 31 provenance receipts. The header now says what the table is (the ledger for what an adopter diffs against, and a promise per row), points the gate inventory at `checkTree`'s `legs` table and AGENTS.md's layout block, and says plainly that a module with no row is unremarkable, not unaudited. The generated-inventory option (a `check-manifest` leg that renders a row per gate from its own header) stays open on the issue; it is a new gate plus a generated block, not a docs edit, and it should be its own change.
+- **Receipts** - `npm run check` 0 (CHANGELOG, PROSE and MANIFEST PINS all green on the new header); `npm run lint:docs` 0; `npm test` 930/930.
+
 ### T360-CORE-6P37Y 2026-12-19 - doctor refuses in its own name (coreforge#482)
 
 - **The bug** - a `site.config.js` that loads but fails validation made `doctor` print `check: FAIL (site.config.js is invalid (1 error(s)) - the site gates cannot run)`, then `derived surfaces are stale - run \`coreforge sync\`` (advice the broken identity makes impossible), then `doctor: 2 fail(s)` counting a gate that never ran. Reproduced on a stamped fixture with `wordmark: {}`.
