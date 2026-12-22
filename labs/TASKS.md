@@ -2251,3 +2251,26 @@ This is an audit note, not a release entry: no versioned surface moved.
 - Fixed both; the help table already carries `coreforge release cut` (line 26 of `--help`), so the code was right and the prose was behind it.
 - First entry written as a `changelog.d/` fragment rather than into `[Unreleased]`, per the convention that landed in T328 (`check-changelog` refuses a `###` in `[Unreleased]` when a tree keeps fragments).
 - **Receipts:** `npm run template` PASS; `npm run check` 0; `npm run lint:docs` 9/9; `npm test` 927 / 927; key `T357-CORE-GHRKM` from `npm run task:id`.
+
+## T358-CORE-9BZ28 - the CLI page's check and doctor sections
+
+Read `bin/coreforge.mjs`'s tiered gate table (522-620) and the doctor branches (1197-1306) against `docs/shell-cli.md`, then tested both identity paths on a throwaway tree:
+
+- `doctor` on a `site.config.js` that does not parse -> `doctor: FAIL (coreforge_bad_site_config: ... does not parse ...)`, exit 1, before any gate.
+- `doctor` on one that loads but fails validation -> the gate runner refuses with `check: FAIL (site.config.js is invalid (9 error(s)) - the site gates cannot run)`, then `doctor: 2 fail(s) - FAIL`, exit 1.
+
+Both contradict the page: it listed the version-mismatch receipt as a failure (it is an `UPDATE:` notice; the failure is an unreadable receipt), never mentioned either identity path, and enumerated nine gates as if that were the set - the birth-gate and the brand census among them, both tier 3, so a plain `check` (the verb the stamped lane runs) does not run either. Rewrote the paragraph as the three tiers with the eight `--all` gates named. Added the `changelog.d/` row the README's box contents was missing.
+
+Verified: `npm run check` 0, `npm run lint:docs` 9/9, `npm test` 927/927, `npm run template` no diff, local `bundle exec jekyll build` clean with 0 Liquid warnings and the new text rendered.
+
+### Local docs build, without root (2026-12-21)
+
+The container has no apt/sudo, no `-dev` headers and no docker daemon, so Ruby cannot be compiled. The prebuilt tarball works with four fixes:
+
+1. `ruby-3.4.5-ubuntu-22.04.tar.gz` from `github.com/ruby/ruby-builder/releases/download/toolcache/` -> `~/.rubies/` (the tree unpacks to `x64/`, not `3.4.5/`).
+2. `LD_LIBRARY_PATH=~/.rubies/x64/lib` - `libruby.so.3.4` sits beside the binary.
+3. `RUBYLIB=~/.rubies/x64/lib/ruby/3.4.0:~/.rubies/x64/lib/ruby/3.4.0/x86_64-linux` - the binary's compiled prefix is GitHub's toolcache path, so RubyGems and the stdlib cannot be found without it; rewrite the `#!` line of `gem`, `bundle`, `rake`, ... (they also point at the toolcache).
+4. `libyaml-0.so.2` from `deb.debian.org/debian/pool/main/liby/libyaml/libyaml-0-2_0.2.5-2_amd64.deb`, extracted with `dpkg-deb -x` (no root) and added to `LD_LIBRARY_PATH`.
+
+Then `gem install bundler`, `cd docs && bundle install`, `bundle exec jekyll build` (Jekyll 4.4.1, ~0.4s). `docs/Gemfile.lock` and `docs/_site/` are gitignored. What this does NOT reproduce: the lane's pagefind/sitemap leg (the Gemfile carries `jekyll`, `jekyll-redirect-from`, `bigdecimal` only), so deploy parity stays CI's.
+
