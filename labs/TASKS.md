@@ -2023,3 +2023,15 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Measured, not changed**: `coreforge check . --all` runs 48 gates in 2.07s and `npm run check` in 3.5s on this tree, so there is no performance leg to fix here.
 - **Legs**: `tests/read-json.test.cjs` - the position-to-line conversion, a no-position refusal, a missing file, a good file, three gates refusing by name with no `node:internal` in the output, the stamp file, and `release-notes` + `release cut`.
 - **Receipts**: `npm test` 840 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T331-CORE-6Y06W 2026-12-19 - `release cut` keeps what it was given
+
+- **The bugs**, all found by probing the verb against shapes a real tree has rather than the one fixture it was written against:
+  1. **CRLF** - a `\r\n` changelog was refused with `no "## [Unreleased]" section`, because `split('\n')` left a `\r` on every line and the heading regex is end-anchored. A Windows-authored file could not be cut at all.
+  2. **The footer was folded into the release** - `[Unreleased]` was bounded by the next `## [` heading or EOF, so on a first cut (where `[Unreleased]` is the last section) the compare-link block was carried into the notes as "legacy prose" and `release-notes` would have shipped it in the GH release body.
+  3. **`vnull`** - with no previous release, the new section's link read `.../compare/vnull...v1.1.0`, a 404. A first cut now points at `/releases/tag/vX.Y.Z`. (pipestruct #60 has the same latent bug; this transcription does not carry it.)
+  4. **Silent loss** - `names()` filtered `endsWith('.md')`, so an entry written as `Fix.MD` or `fix.markdown` was invisible to the gate and the cut: the note never shipped and nothing said so. Now any non-dotfile entry that is not `<name>.md` is refused by name; dotfiles (`.gitkeep`, `.DS_Store`) stay quiet, and a directory named `sub.md` is named instead of reaching `readFileSync` as `EISDIR`.
+  5. **`--root` was accepted and ignored** - the flag guard allows `--root`/`--dir` on every verb, and `release cut` read the value as a positional, so it worked only when a version came first and a bare `--root` silently ate the next token as the tree. Both flags now select the tree, and a bare one is refused.
+- **Legs**: `tests/changelog-fragments.test.cjs` grew from 13 to 21 - CRLF preserved (and no stray LF left behind), the footer outside the section, tag link on a first cut, compare link when a release is behind it, wrong extension refused with its evidence kept, a directory named like a fragment, dotfiles ignored, `--root` selecting the tree, and a bare `--root` refused.
+- **A sixth, found while writing the fifth's test**: a tree with `changelog.d/` and no `CHANGELOG.md` was a SKIP, so an entry could sit there shipping never with the battery green. It is now `CHANGELOG: FAIL (changelog.d/ has N fragment(s) but there is no CHANGELOG.md to fold them into)`; a tree with neither still skips.
+- **Receipts**: `npm test` 848 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.

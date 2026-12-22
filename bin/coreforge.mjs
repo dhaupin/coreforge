@@ -401,13 +401,23 @@ function releaseVerb(rest) {
     return 2
   }
   const date = dateAt === -1 ? new Date().toISOString().slice(0, 10) : args[dateAt + 1]
-  const positional = args.filter((a, i) => !a.startsWith('--') && (dateAt === -1 || i !== dateAt + 1))
+  // `--root` / `--dir` are accepted by the flag guard, so they have to mean
+  // something: read as a positional they worked only when a version came first,
+  // and a bare `--root` silently ate the next token as the tree.
+  const rootAt = args.findIndex((a) => a === '--root' || a === '--dir')
+  if (rootAt !== -1 && (!args[rootAt + 1] || args[rootAt + 1].startsWith('--'))) {
+    console.error(`coreforge release cut: FAIL (${args[rootAt]} needs a directory)`)
+    return 2
+  }
+  const positional = args.filter(
+    (a, i) => !a.startsWith('--') && (dateAt === -1 || i !== dateAt + 1) && (rootAt === -1 || i !== rootAt + 1),
+  )
   const [version, dir] = positional
   if (!version) {
     console.error('coreforge release cut: FAIL (no version) - release cut <version> [dir]')
     return 2
   }
-  const root = resolvePath(dir || '.')
+  const root = resolvePath(rootAt === -1 ? dir || '.' : args[rootAt + 1])
   if (!existsSync(root) || !statSync(root).isDirectory()) {
     console.error(`coreforge release cut: FAIL (not a directory: ${root})`)
     return 2
