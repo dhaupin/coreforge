@@ -206,11 +206,19 @@ test('release-notes reads Keep-a-Changelog sections and refuses an absent versio
   const unrelTail = changelog.slice(changelog.indexOf('\n', unrelIdx) + 1)
   const unrelStop = unrelTail.search(/^## /m)
   const unrelBody = (unrelStop === -1 ? unrelTail : unrelTail.slice(0, unrelStop)).trim()
+  // The fragment mode's half of the same law: an entry living in changelog.d/
+  // is not in the section the body is cut from, so the extractor refuses too.
+  const fragDir = path.join(root, 'changelog.d')
+  const openFragments = fs.existsSync(fragDir) ? fs.readdirSync(fragDir).filter((f) => f.endsWith('.md')) : []
   if (new RegExp(`^## \\[${pkg.version.replace(/\./g, '\\.')}\\]`, 'm').test(changelog)) {
     const r = spawnSync('node', [notes, pkg.version], { cwd: root, encoding: 'utf8' })
     if (unrelBody) {
       assert.equal(r.status, 1, `release-notes must refuse while Unreleased carries work: ${r.stdout}`)
       assert.match(r.stderr, /"## \[Unreleased\]" still carries \d+ section\(s\) newer than/)
+      assert.equal(r.stdout.trim(), '', 'a refused run must not print a partial body')
+    } else if (openFragments.length) {
+      assert.equal(r.status, 1, `release-notes must refuse while changelog.d/ holds a fragment: ${r.stdout}`)
+      assert.match(r.stderr, /changelog\.d\/ still holds \d+ open fragment\(s\)/)
       assert.equal(r.stdout.trim(), '', 'a refused run must not print a partial body')
     } else {
       assert.equal(r.status, 0, `release-notes refused the current version: ${r.stderr}`)
@@ -225,8 +233,9 @@ test('release-notes reads Keep-a-Changelog sections and refuses an absent versio
     // `--root` is the family's flag, and the version stays positional in
     // either order.
     const rooted = spawnSync('node', [notes, '--root', root, pkg.version], { cwd: os.tmpdir(), encoding: 'utf8' })
-    assert.equal(rooted.status, unrelBody ? 1 : 0, rooted.stderr)
-    if (!unrelBody) assert.ok(rooted.stdout.trim().length > 0, 'release-notes --root produced an empty section')
+    const refused = unrelBody || openFragments.length > 0
+    assert.equal(rooted.status, refused ? 1 : 0, rooted.stderr)
+    if (!refused) assert.ok(rooted.stdout.trim().length > 0, 'release-notes --root produced an empty section')
   }
 });
 

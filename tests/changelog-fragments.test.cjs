@@ -381,3 +381,52 @@ test('coreforge release cut is the verb an adopter runs, and it names what is le
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+// The trap this closes: a section can be dated before the cut (a hand-written
+// release entry, or a tree that predated changelog.d/), and `cut` used to
+// answer "already" and fold nothing - so a release body shipped without the
+// open fragments while the gate stayed green. On 2026-12-19 that was twelve
+// fragments against a section dated three days ahead.
+test('a cut folds open fragments into a section that already exists, and re-dates it', () => {
+  const text = `${HEAD}## [Unreleased]\n\n## [1.1.0] - 2026-12-01\n\n### Fixed: a hand-written entry\n\nProse the maintainer wrote.\n\n## [1.0.0] - 2026-12-20\n\n### Fixed\n- Something.\n`
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' }, text, version: '1.1.0' })
+  try {
+    const result = fragments.cut(root, { version: '1.1.0', date: '2026-12-22' })
+    assert.deepEqual(result, { status: 'folded', count: 1, previous: null })
+    const after = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    assert.match(after, /^## \[1\.1\.0\] - 2026-12-22$/m, 'the section is re-dated to the cut')
+    assert.match(after, /### Added\n- \*\*A thing\*\*: why\./, 'the fragment is in the section')
+    assert.match(after, /### Fixed: a hand-written entry/, 'the prose already there is kept')
+    assert.equal(after.match(/^## \[1\.1\.0\]/gm).length, 1, 'no second heading')
+    assert.deepEqual(readdirSync(path.join(root, 'changelog.d')), [], 'the fragment is consumed')
+    assert.match(after, /## \[Unreleased\]\n\n## \[1\.1\.0\]/, '[Unreleased] stays on top and empty')
+    const checked = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+    assert.equal(checked.status, 0, checked.stderr)
+    assert.match(checked.stdout, /0 fragments open/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+// The release body is cut from the dated section, so an entry still sitting in
+// changelog.d/ is work in the tarball that the notes omit. `release-notes` is
+// the last place that can refuse before the release object is minted.
+test('release-notes refuses a body that omits open fragments, and names the fix', () => {
+  const notes = path.join(ROOT, 'lib', 'release-notes.cjs')
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' }, version: '1.0.0' })
+  try {
+    const refused = spawnSync(process.execPath, [notes, '1.0.0', '--root', root], { encoding: 'utf8' })
+    assert.equal(refused.status, 1)
+    assert.equal(refused.stdout, '', 'no body is written when the body would be incomplete')
+    assert.match(refused.stderr, /changelog\.d\/ still holds 1 open fragment\(s\) \(one\.md\)/)
+    assert.match(refused.stderr, /coreforge release cut 1\.0\.0/)
+
+    // with the directory empty the body is written as before
+    rmSync(path.join(root, 'changelog.d', 'one.md'))
+    const ok = spawnSync(process.execPath, [notes, '1.0.0', '--root', root], { encoding: 'utf8' })
+    assert.equal(ok.status, 0, ok.stderr)
+    assert.match(ok.stdout, /### Fixed\n- Something\./)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
