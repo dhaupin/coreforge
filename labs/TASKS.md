@@ -2163,3 +2163,10 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Fix** (`lib/changelog-fragments.cjs` `cut`): when the requested version has no section yet, it is compared (semver, prerelease-aware) against the newest `## [x.y.z]` in the file; at or below it, the cut refuses by name - `0.0.2 is not newer than [0.1.0], the newest section - a cut dates the section for the tag you are about to push` - and folds nothing, so the fragments survive. Same-version cuts keep their idempotent fold.
 - **Probed alongside, already correct**: `publish declare --publishes npm,bogus` names the known connectors and where to add one; `release-notes 9.9.9` names the missing `## [9.9.9]` section; `create` onto a file path refuses by name; `release cut` with no fragments refuses "nothing to release".
 - **Receipts**: `node --test tests/changelog-fragments.test.cjs` 26 / 0 fail (1 new leg); the refusal on a real stamp leaves `changelog.d/` intact.
+
+### T347-CORE-2T6PA 2026-12-19 - `build.postbuild`: an asset generated from the built tree
+
+- **Issue #465**, filed from the Gistory adoption: `lib/build.mjs` ran `prebuild -> build:web -> check-head/check-shipped`, and a service worker has to be bundled **after** Vite (a `prebuild` write into `dist/` is overwritten by the `public/` copy that follows it). The only workaround was patching the adopter's `build` script around the orchestrator.
+- **Fix**: `build.postbuild` runs after `npm run build:web` and before the audits, with the same named-FAIL contract as `prebuild` (`build: FAIL (<cmd>)`, the command's own status). The dogfood and the template declare `postbuild: []`, so nothing changes for a tree that does not use it.
+- **Alongside**: the four hook keys are shape-checked before any leg runs - a string hook used to iterate its own characters (`n`, `o`, `d`…). The refusal names the key: `site.config.js build.postbuild must be an array of command strings`.
+- **Receipts**: `node --test tests/build.test.cjs` 6 / 0 fail (3 new legs: order, failing status, shape refusal); `docs/shell-cli.md` build row names the hook.

@@ -98,6 +98,10 @@ export default {
   // --- build lifecycle (the site's engine runs inside the shell) ----------
   build: {
     prebuild: [],
+    // After the web build, before the head/shipped audits: an asset generated
+    // from the built tree (a service worker, an asset manifest) cannot run in
+    // prebuild - the build that produces what it reads has not run yet.
+    postbuild: [],
     check: [],
     verify: [],
   },

@@ -6,7 +6,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = require('node:fs')
+const { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
 
@@ -101,4 +101,48 @@ test('a site root holding a quote, a space and a $ builds: the root is an argv, 
   const out = `${res.stdout}${res.stderr}`
   assert.equal(res.status, 0, out)
   assert.match(out, /HEAD: PASS/)
+})
+
+// A generated asset that reads the built tree - a service worker bundled after
+// Vite has copied public/ into dist/ - cannot run in prebuild: the build that
+// produces what it reads has not run yet, and a prebuild write into dist/ is
+// overwritten by the copy that follows it.
+test('build.postbuild runs after the web build and before the audits', () => {
+  const root = fixture()
+  mkdirSync(join(root, 'scripts'), { recursive: true })
+  writeFileSync(join(root, 'scripts', 'sw.mjs'), "import { writeFileSync } from 'node:fs'\nwriteFileSync('web/dist/sw.js', 'self.addEventListener(\"install\", () => {})\\n')\n")
+  writeFileSync(join(root, 'site.config.js'), "export default { build: { postbuild: ['node scripts/sw.mjs'] }, performance: {} }\n")
+  const res = spawnSync(process.execPath, [BUILD, '--root', root], { encoding: 'utf8' })
+  const out = `${res.stdout}${res.stderr}`
+  const web = out.indexOf('build: npm run build:web')
+  const post = out.indexOf('build: node scripts/sw.mjs')
+  const head = out.indexOf('build: node "')
+  assert.equal(res.status, 0, out)
+  assert.ok(web !== -1 && post > web, 'postbuild runs after build:web')
+  assert.ok(head > post, 'postbuild runs before the audits')
+  assert.ok(existsSync(join(root, 'web', 'dist', 'sw.js')), 'the postbuild wrote its asset')
+  rmSync(root, { recursive: true, force: true })
+})
+
+test('a failing postbuild is a named FAIL with its command and its status', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'site.config.js'), "export default { build: { postbuild: ['node -e \"process.exit(3)\"'] }, performance: {} }\n")
+  const res = spawnSync(process.execPath, [BUILD, '--root', root], { encoding: 'utf8' })
+  rmSync(root, { recursive: true, force: true })
+  const out = `${res.stdout}${res.stderr}`
+  assert.equal(res.status, 3, out)
+  assert.match(out, /^build: FAIL \(node -e "process\.exit\(3\)"\)$/m)
+})
+
+// `postbuild: 'node x.mjs'` (a string, not a list) used to iterate its own
+// characters and run `n`, `o`, `d`... reporting the first missing binary.
+test('a hook that is not a list of commands is refused by name, not iterated', () => {
+  const root = fixture()
+  writeFileSync(join(root, 'site.config.js'), "export default { build: { postbuild: 'node scripts/sw.mjs' }, performance: {} }\n")
+  const res = spawnSync(process.execPath, [BUILD, '--root', root], { encoding: 'utf8' })
+  rmSync(root, { recursive: true, force: true })
+  const out = `${res.stdout}${res.stderr}`
+  assert.equal(res.status, 1, out)
+  assert.match(out, /build: FAIL \(site\.config\.js build\.postbuild must be an array of command strings\)/)
+  assert.doesNotMatch(out, /build: npm run build:web/, 'the refusal happens before any leg runs')
 })
