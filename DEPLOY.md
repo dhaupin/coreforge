@@ -28,6 +28,12 @@ The trade-off, stated rather than hidden: every navigation is a full page load, 
 
 The mode belongs to the engine (`prestruct build --static`, or `hydrate: false`). A site whose pinned prestruct predates it builds the bundle and the `static-profile` gate fails the check - that is the signal to move the pin, not to ship the payload.
 
+### Typography (the face ships; the pack names it)
+
+The shell ships one typeface so the display type is the same on every machine: `web/public/fonts/inter-var-latin.woff2` (Inter Variable, latin subset, ~48 KB, SIL OFL - the licence is `OFL.txt` beside it), declared with `@font-face` in `web/src/styles.css` and preloaded in `web/index.html`. The docs lane carries its own copy under `docs/assets/fonts/` and declares it in the layout with `relative_url`, because the docs deploy on their own host and a root-absolute `/fonts/` path would 404 on a project-pages mount; a test keeps the two copies byte-identical.
+
+The pack owns the *names*: `--font-sans`, `--font-display` (defaults to `--font-sans`) and `--font-mono`, plus `--leading-display` for headline leading. The layout writes no stack of its own, and `theme:check` now refuses a pack that drops a face token the layout reads. To rebrand the type, swap the pack's `--font-display` and ship your own file beside the shell's - do not edit the layout. Display weights sit at 620-640 with `-0.02em` to `-0.03em` tracking and `text-wrap: balance`; 800 was the old lander weight and reads as a slab at hero size.
+
 ### An app whose web half is the product (`web.mode: 'external'`)
 
 Some adopters are not landing pages. An app ships `src/App.tsx` and a layout, hash routes beside prerendered public routes, its own `ssr.config.js` (an `appLayoutPath`, a JSON-LD builder), a service worker bundled after the build, and edge functions. Replacing that shell with the landing rig is not a migration, it is a rewrite.
