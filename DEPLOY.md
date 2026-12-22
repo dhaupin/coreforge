@@ -311,6 +311,19 @@ The rig stamps a static site and no `functions/` directory, and it will not: a s
 
 The boundary the family keeps: edge validation only - bounded input, data-only, no secrets, no persistence, no command execution, and no Python or numpy, because Workers is JS/TS with tight CPU and size limits. Heavy work belongs in a batch worker; the edge returns a receipt, the batch job does the reproduction. See the Cloudflare routing page for the `_routes.json` grammar (`include`/`exclude`, wildcards, and the 100-rule limit).
 
+### The schema half: `migrations/`
+
+A schema is a product decision, so the shell owns none of it and ships no migration engine. `migrations/` is site-owned product code, beside `functions/`, and it runs in **your** lane - a `migrate.yml` you own, `wrangler d1 migrations apply`, whatever your host offers - never inside `coreforge build` and never on a page request. If a deploy needs a schema step, put it in that lane and let `build.postbuild` handle only what the build itself produces.
+
+### What the shell does with `functions/` and `migrations/`
+
+Nothing, and that is a contract rather than an omission:
+
+- Neither directory is stamped by `create`; both are **site-owned**, so `coreforge update` reports no conflict for them and never writes into them.
+- `coreforge check` grades the identity, the docs half, and the shell's own source. It does not read the functions tree or the schema, and no gate names a file in them.
+- `coreforge build` runs the web build, the postbuild hooks, and the two output audits - all of which read `web/dist`. `/api/*` is not prerendered because it is not a route in `site.config.js`; a route list is what prestruct renders, and a function path belongs to Pages, not to the prerender.
+- `tests/app-boundary.test.cjs` holds all of the above: a stamped tree with `functions/api/health.ts` and `migrations/0001_init.sql` passes `check --all`, and the build audits pass without reading either file.
+
 ## The two lanes
 
 `publish.yml` publishes to the registries and, in the same file, mirrors what it shipped: the jobs are `publish` -> `release` -> `verify`, chained with `needs:`, and a dispatched re-run re-attaches assets and rewrites the notes without minting a version. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).

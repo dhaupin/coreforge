@@ -2170,3 +2170,11 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Fix**: `build.postbuild` runs after `npm run build:web` and before the audits, with the same named-FAIL contract as `prebuild` (`build: FAIL (<cmd>)`, the command's own status). The dogfood and the template declare `postbuild: []`, so nothing changes for a tree that does not use it.
 - **Alongside**: the four hook keys are shape-checked before any leg runs - a string hook used to iterate its own characters (`n`, `o`, `d`…). The refusal names the key: `site.config.js build.postbuild must be an array of command strings`.
 - **Receipts**: `node --test tests/build.test.cjs` 6 / 0 fail (3 new legs: order, failing status, shape refusal); `docs/shell-cli.md` build row names the hook.
+
+### T348-CORE-R2Q6J 2026-12-19 - the edge half: `functions/` and `migrations/` as a boundary
+
+- **Issue #466**, filed from the Gistory adoption, asks whether the shell should scaffold functions and migrations. The issue's own recommendation is no, and the rig agrees - so the work was to prove and document the boundary rather than build on it.
+- **Measured first**: a fresh stamp with `functions/api/health.ts` and `migrations/0001_init.sql` already passed `check --all` (45 gates) and a real `build` (8 pages prerendered), because every gate and audit reads the identity, the docs half, or `web/dist` - never the repo root. The gap was that nothing said so and nothing would notice if a future gate started walking up.
+- **Fix**: `functions/` and `migrations/` join `SITE_OWNED_PREFIXES` (product code the update must not claim), and `tests/app-boundary.test.cjs` locks both halves: the classifier, the gate battery on a stamped tree (`check --all`, no gate naming either file, both files byte-identical after), and the build audits on a light fixture (`HEAD`/`SHIPPED` pass, neither file read). DEPLOY.md gains "The schema half" and "What the shell does with `functions/` and `migrations/`"; AGENTS.md's "What the rig does not do" names them.
+- **No scaffold change**: `create` stamps exactly what it stamped before, and no profile was added.
+- **Receipts**: `node --test tests/app-boundary.test.cjs` 3 / 0 fail; `node --test tests/ownership.test.cjs` 5 / 0 fail.
