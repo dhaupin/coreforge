@@ -30,6 +30,7 @@ The release verbs, and the prose tool:
 | verb | what it does |
 | ---- | ------------ |
 | `coreforge verify-release` | the post-publish trust ladder (`--npm`, or `--gh --tag vX.Y.Z --asset <name>`). |
+| `coreforge release cut <version>` | the changelog half of a release: date the section about to ship, fold `changelog.d/` fragments into it in canonical type order, consume them, and leave an empty `[Unreleased]`. Idempotent - a second run at the same version writes nothing. It never touches the version surfaces, which the protocol keeps in one commit by hand (`--date YYYY-MM-DD` for a reproducible run). |
 | `coreforge release-notes <version>` | extract the CHANGELOG section for a version; empty output and exit 1 refuse a release with no notes. |
 | `coreforge lint-packs [dir]` | run packstruct over the tree's own install. |
 | `coreforge prose [--check] <files...>` | flow hard-wrapped prose in the `.md` files you name, skipping frontmatter, fences, indented code, tables, headings and HTML blocks. `--check` reports and exits 1 without writing. Not called by a lane: it is the writing tool, and the shell runs it over its own living surfaces in `npm run check`. |

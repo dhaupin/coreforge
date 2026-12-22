@@ -70,6 +70,7 @@ test('a known flag still reaches its verb (the guard is a gate, not a wall)', ()
     create: ['--name'],
     publish: ['declare', '--check'],
     'verify-release': ['--npm'],
+    release: ['cut', '--date', '2026-12-21'],
     'release-notes': ['--root'],
     'lint-packs': ['--deep'],
     prose: ['--check'],
