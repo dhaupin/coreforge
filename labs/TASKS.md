@@ -2060,3 +2060,11 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Measured end to end**: a fresh stamp with `[the what](/what/ "What it is")`, `[the how](/how/#part "How")` and `[q](/what/?a=1 "Q")` in `web/src/shared/why.md` now projects and passes `DOCS LINKS: PASS (10 files)`.
 - **Leg**: `tests/docs-links.test.cjs` - titled, fragment and query links through the resolver pass, and a titled link to a missing permalink still fails by name.
 - **Receipts**: `npm test` 857 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T335-CORE-7XERR 2026-12-19 - a route path no request reaches
+
+- **The report was at the wrong end**: with `{ path: 'kit' }` in `site.config.js`, `ROUTE TABLE` said `missing from routes.jsx: kit` - accurate about the comparison and wrong about the fix, since the router only ever serves `/kit` and adding `kit` to `routes.jsx` changes nothing. Same for `/kit/`. The gate validates the shape of both tables first (root-absolute, no `//`) and names the file to edit.
+- **A duplicate was invisible**: two routes with the same path are one page and two sitemap entries, and the set comparison saw nothing wrong. It is refused by name now.
+- **Measured**: `{ path: 'kit' }` -> `site.config.js: route path "kit" must be root-absolute (a page lives at /kit, so "kit" is a path no request reaches)`; `/kit` twice -> `site.config.js: /kit is listed twice (one page, two sitemap entries)`; a stamped tree still `ROUTE TABLE: PASS (7 route(s) agree)`.
+- **Legs**: `tests/check-routes.test.cjs` (new file) - a stamp agrees with itself, a non-absolute path fails at cause and does not mention the registry, a duplicate is named.
+- **Receipts**: `npm test` 860 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
