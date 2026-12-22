@@ -18,6 +18,7 @@ const REPO_ROOT = resolve(dirname(__filename), '..')
 const CLI = join(REPO_ROOT, 'bin', 'coreforge.mjs')
 const TEMPLATES = join(REPO_ROOT, 'templates')
 const PKG_VERSION = require('../package.json').version
+const { sha256 } = require('../lib/scaffold.mjs')
 
 const tmp = (prefix) => mkdtempSync(join(tmpdir(), prefix))
 const cli = (args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' })
@@ -360,6 +361,48 @@ test('create and update agree: a fresh stamp is already up to date', () => {
   rmSync(dir, { recursive: true, force: true })
 })
 
+test('update --check says what it would do, and writes nothing', () => {
+  // A read-only run printed `updated: web/src/components/Nav.jsx` and left the
+  // file alone - the one line a user reads claiming a write that did not
+  // happen. The mode is in the header now and the mutations read as futures.
+  const dir = tmp('coreforge-check-honest-')
+  try {
+    stamp(dir, 'checkforge')
+    const rel = 'web/src/components/Nav.jsx'
+    const p = join(dir, rel)
+    // The tree holds content its receipt records while the shell has moved on:
+    // sh === old, nh !== old - the `updated` path, not a conflict.
+    const older = readFileSync(p, 'utf8') + '\n// an older shell\n'
+    writeFileSync(p, older)
+    const stampFile = join(dir, '.coreforge', 'stamp.json')
+    const st = JSON.parse(readFileSync(stampFile, 'utf8'))
+    st.files[rel] = sha256(older)
+    writeFileSync(stampFile, JSON.stringify(st, null, 2))
+    const before = readFileSync(p, 'utf8')
+
+    const r = cli(['update', '--check', dir])
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stdout, /\(check: nothing is written\)/, r.stdout)
+    assert.match(r.stdout, /would update: .*Nav\.jsx/, r.stdout)
+    assert.doesNotMatch(r.stdout, /^updated:/m, r.stdout)
+    assert.match(r.stdout, /next: run coreforge update to write those/, r.stdout)
+    assert.equal(readFileSync(p, 'utf8'), before, 'a check writes nothing')
+
+    const d = cli(['update', '--dry-run', dir])
+    assert.equal(d.status, 0, d.stdout + d.stderr)
+    assert.match(d.stdout, /\(dry run: nothing is written\)/, d.stdout)
+    assert.match(d.stdout, /would update: .*Nav\.jsx/, d.stdout)
+    assert.equal(readFileSync(p, 'utf8'), before, 'a dry run writes nothing')
+
+    const w = cli(['update', dir])
+    assert.equal(w.status, 0, w.stdout + w.stderr)
+    assert.match(w.stdout, /^updated: .*Nav\.jsx/m, w.stdout)
+    assert.doesNotMatch(w.stdout, /would update/, w.stdout)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a re-declared publish lane is not a conflict', () => {
   // The lane is rendered from the tree's own release line, so it is generated,
   // not a shell file. Classified as shell, the npm-only template render
@@ -613,7 +656,8 @@ test('update still moves a registry coreforge spec to the shell version', () => 
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
     const r = cli(['update', dir, '--check'])
     assert.equal(r.status, 1, r.stdout + r.stderr)
-    assert.match(r.stdout, new RegExp(`merged: package\\.json: devDependencies\\.coreforge=${PKG_VERSION.replace(/\./g, '\\.')}`))
+    // --check writes nothing, so the merge is a future, not a fact.
+    assert.match(r.stdout, new RegExp(`would merge: package\\.json: devDependencies\\.coreforge=${PKG_VERSION.replace(/\./g, '\\.')}`))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -663,7 +707,7 @@ test('a new shell doc that claims a destination the site already serves is a con
     const check = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
     assert.equal(check.status, 1, check.stdout + check.stderr)
     assert.match(check.stdout, /conflicts: docs\/shell-cli\.md \(claims shell-cli\/, already served by docs\/cli\.md\)/)
-    assert.match(check.stdout, /added: docs\/extra\.md/)
+    assert.match(check.stdout, /would add: docs\/extra\.md/)
     assert.ok(!existsSync(join(dir, 'docs', 'shell-cli.md')), '--check must not write')
 
     const up = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9'])
