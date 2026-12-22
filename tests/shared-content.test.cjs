@@ -120,6 +120,19 @@ test('the YAML writer quotes what YAML would otherwise truncate or retype', asyn
   for (const value of ['Ship #1 faster', 'The #1 rule', 'Issue #317', 'No', 'off', 'null', 'hash#tight', 'plain words']) {
     assert.equal(yaml.load(`title: ${yamlStr(value)}\n`).title, value, `${JSON.stringify(value)} did not survive YAML`)
   }
+  // A string that looks like a number comes back a number unless it is quoted:
+  // `1.10` read as 1.1 (a version rendered as a different version), `0123` as
+  // 123, `1e3` as 1000, `0x1f` as 31, `.inf` as Infinity; Psych also reads a
+  // date. The type is the assertion, not just the rendered text.
+  for (const value of ['1.10', '0123', '1e3', '0x1f', '+5', '.inf', '.nan', '1_000', '2024-01-01']) {
+    const back = yaml.load(`title: ${yamlStr(value)}\n`).title
+    assert.equal(typeof back, 'string', `${JSON.stringify(value)} came back a ${typeof back}`)
+    assert.equal(back, value, `${JSON.stringify(value)} did not survive YAML`)
+  }
+  // ...and a value that only looks numeric at a glance is still left plain
+  for (const value of ['1.10.0', 'v1.10', '12:30']) {
+    assert.equal(yamlStr(value), value, `${JSON.stringify(value)} did not need quoting`)
+  }
 })
 
 test('a titled prose link is rewritten too, and keeps its title', async () => {
