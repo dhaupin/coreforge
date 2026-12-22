@@ -1,0 +1,2 @@
+### Fixed
+- **A malformed `package.json` is a refusal, not a Node stack** (`lib/read-json.cjs`): a merge conflict committed into a tree JSON file now reads `package.json:3: not valid JSON - Expected double-quoted property name` in the gate's own voice, where `check-changelog`, `check-discussion`, `check-stamp-receipt` and `release-notes` used to print a `SyntaxError` and four frames of `node:internal`.
