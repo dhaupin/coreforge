@@ -2244,3 +2244,10 @@ This is an audit note, not a release entry: no versioned surface moved.
   `--check` gives the pair verdict: PASS naming both halves when no lane is on disk, FAIL naming the lane when
   one is there. The `--publishes ''` guard is unchanged.
 - **Receipts** - `npm test` 927 / 0 (two new tests in `tests/publish-lane-invariants.test.cjs`), `npm run check` 0.
+
+### T357-CORE-GHRKM 2026-12-21 - the release-verb count after `release cut` landed
+
+- Pulled `main` and `staging` after the 1.10.4 promotion (both at `2f90f66`), re-read my pages against what landed, and found the count stale: `release cut` (T328/T331) is a fourth release verb, but `docs/shell-cli.md:11` still said "three release verbs" and `AGENTS.md:27` listed the ladder without it.
+- Fixed both; the help table already carries `coreforge release cut` (line 26 of `--help`), so the code was right and the prose was behind it.
+- First entry written as a `changelog.d/` fragment rather than into `[Unreleased]`, per the convention that landed in T328 (`check-changelog` refuses a `###` in `[Unreleased]` when a tree keeps fragments).
+- **Receipts:** `npm run template` PASS; `npm run check` 0; `npm run lint:docs` 9/9; `npm test` 927 / 927; key `T357-CORE-GHRKM` from `npm run task:id`.
