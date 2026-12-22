@@ -2068,3 +2068,13 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Measured**: `{ path: 'kit' }` -> `site.config.js: route path "kit" must be root-absolute (a page lives at /kit, so "kit" is a path no request reaches)`; `/kit` twice -> `site.config.js: /kit is listed twice (one page, two sitemap entries)`; a stamped tree still `ROUTE TABLE: PASS (7 route(s) agree)`.
 - **Legs**: `tests/check-routes.test.cjs` (new file) - a stamp agrees with itself, a non-absolute path fails at cause and does not mention the registry, a duplicate is named.
 - **Receipts**: `npm test` 860 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T336-CORE-5770B 2026-12-19 - the web manifest name npm refuses
+
+- **Found by stamping a display name with an apostrophe**: `coreforge create --name "Bob's Site"` wrote `web/package.json` as `"name": "Bob's Site-site"` while the root manifest was `bob-s-site`. npm forbids capitals and spaces in a package name (and `npm pack` in `web/` produced a tarball name with a space in it), so two shipped manifests disagreed about the site's package identity.
+- **The cause was the blind name pass**: `lib/template.mjs` tokenizes the dogfood's own strings, and the dogfood's web manifest is literally `coreforge-site`, so it shipped as `__NAME__-site`. The root manifest already rode `__PACKAGE_NAME__` (the slug); the web one did not.
+- **The fix**: a per-file rule in `lib/template.mjs` rewrites the web manifest's name to `__PACKAGE_NAME__-site` after the token pass, and `npm run template` regenerated `templates/site/web/package.json`. A one-word name keeps the convention (`acme` / `acme-site`); the display name in `site.config.js` is untouched.
+- **Not retroactive**: `web/package.json` is site-owned, so `update` never rewrites it - a tree stamped before this fix keeps the old name until the site edits it. Said so in the fragment rather than pretending otherwise.
+- **Measured**: `--name "Bob's Site"` now stamps `bob-s-site` + `bob-s-site-site`, both matching npm's name rule; `--name acme` stamps `acme` + `acme-site`.
+- **Leg**: `tests/create-package-name.test.cjs` (new file) - the hostile name, the one-word name, and the identity assertion. Proved red without the template rule (it read `Bob's Site-site`).
+- **Receipts**: `npm test` 862 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
