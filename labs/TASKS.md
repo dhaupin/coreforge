@@ -2217,3 +2217,9 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Fix**: `lib/gate-flags.cjs` (one shared `flag`/`rejectUnknown`, CJS + an `.mjs` re-export) replaces the 4-line helper duplicated in 16 gates and `lib/update.mjs`; a missing value or a value that is the next flag exits 2 naming the flag, and the four documented direct-invocation gates refuse an unknown flag by name. Kept out of `lib/gates/` on purpose: the registry rule ("every file in lib/gates/ is a gate reachable from the tiered check") stays true.
 - **Fixture**: `tests/shipped-root.test.cjs`'s `gateCopy()` copies the tool's layout, so it copies the shared reader too.
 - **Receipts**: `tests/gate-dist.test.cjs` +1 (7 total), `npm test` 922 / 0, `npm run check` 0, `npm run lint:docs` 0.
+
+### T354-CORE-VM4WX 2026-12-19 - hardening round 3: a YAML scalar is a string, and the docs tokens resolve
+
+- **A** - fuzzed `yamlStr` against js-yaml: `1.10` -> 1.1, `0123` -> 123, `1e3` -> 1000, `0x1f` -> 31, `.inf` -> Infinity, `+5` -> 5; Psych (Jekyll) also reads `2024-01-01` as a Date. The function already special-cased YAML 1.1 booleans for exactly this reason, so the numeric/date shapes were a hole in the same rule. Now quoted; `tests/shared-content.test.cjs` asserts `typeof back === 'string'` for nine shapes and that `1.10.0`/`v1.10`/`12:30` stay plain.
+- **B** - the docs layout reads ~40 pack tokens (`--text-15`, `--space-17`, `--leading-tight`, `--radius-6`, ...) after the typography work, and neither `check-tokens` nor `check-theme-pack` looks at it. `tests/docs-tokens.test.cjs` holds every `var(--x)` against every pack (layout aliases `--header-height`/`--sidebar-width`/`--ink-light` count as declared) and refuses a hex in the layout. Proved it fails for the right reason by deleting `--space-17` from the ledger pack: "does not declare: --space-17".
+- **Receipts**: `npm test` 924 / 0, `npm run check` 0, `template:check` clean.
