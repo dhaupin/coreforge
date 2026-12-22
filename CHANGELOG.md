@@ -6,6 +6,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-22
+
+### Fixed: a projected package page served two H1s
+
+A package's `docs/*.md` may open with its own `# heading` - the standalone site
+the package was born on had a layout that rendered no heading. The projection
+minted `# title` in front of that body regardless, so every page under an
+aggregated mount (`/appstruct/security/`, `/appstruct/qos/`, and the rest)
+served two H1s with the same text.
+
+The body's leading H1 is now the page heading, and it supplies the front matter
+title when the package wrote none. A body with no heading still gets `# title`
+from the front matter, which is the shape the shared pages use.
+
+`tests/docs-packages.test.cjs` counts the headings of both shapes.
+
 ## [1.10.3] - 2026-12-21
 
 ### Fixed: the lane that cuts a package in a packages tree
