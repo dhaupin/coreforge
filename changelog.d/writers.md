@@ -1,0 +1,2 @@
+### Fixed
+- **The generated surfaces keep what they were given**: three writers quietly changed their input. `unwrap-prose` returned a CRLF file with mixed endings (and `--check` never converged on it); the YAML writer let `Ship #1 faster` through unquoted, so YAML read the description as `Ship` and a page titled `No` as a boolean; the prose link writer stopped at the space in a titled link, so `[Why](/why/ "The why")` kept a root-relative href that renders dead on a project-path site while the strict check still passes.

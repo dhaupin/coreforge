@@ -387,3 +387,26 @@ test('a page that opens with its own H1 gets one heading, not two', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('a description with a hash is quoted, so the page keeps its words', () => {
+  const dir = tmp('coreforge-pkgs-hash-')
+  try {
+    stamp(dir)
+    addDocsBlock(dir, `    packages: [\n      { dir: 'packages/alpha' },\n    ],\n`)
+    page(dir, 'packages/alpha/docs/index.md', '---\ntitle: Alpha\ndescription: Ship #1 faster.\n---\n\nAlpha.\n')
+
+    const s = cli(['sync', dir])
+    assert.equal(s.status, 0, s.stdout + s.stderr)
+
+    // Unquoted, YAML reads ` #` as the start of a comment and the description
+    // became `Ship` - the page rendered a truncation nobody could see in source.
+    const alpha = readFileSync(join(dir, 'docs', 'alpha', 'index.md'), 'utf8')
+    assert.match(alpha, /^description: "Ship #1 faster\."$/m)
+
+    const front = spawnSync(process.execPath, [join(REPO_ROOT, 'lib', 'gates', 'check-docs-frontmatter.cjs'), '--root', dir], { encoding: 'utf8' })
+    assert.equal(front.status, 0, front.stdout + front.stderr)
+    assert.match(front.stdout, /FRONTMATTER: PASS/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
