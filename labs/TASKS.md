@@ -2089,3 +2089,13 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Measured**: dogfood `HEADINGS: PASS (42 page(s), one H1 each)`; a fresh stamp PASSes 10 pages; an injected second H1 fails `docs/how.md:8: 2 H1s (line 8, 12) - one H1 per page` inside `coreforge check`.
 - **Leg**: `tests/check-docs-headings.test.cjs` (new, 11 legs) - pass, zero, two, hash-in-fence, fenced page with a real H1, setext+ATX, frontmatter hash, CRLF, `_includes`, no-docs SKIP, and the dogfood.
 - **Receipts**: `npm test` 873 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T338-CORE-0EBZ7 2026-12-19 - the asset a browser refuses to load
+
+- **Implemented coreforge#444** (filed this session after probing the output-only audits): `check-head` now refuses a baked page that fetches an asset over `http://`. A browser blocks active mixed content and upgrades/blocks passive content, so the build is green and the feature is dead in production - the one failure mode an output audit exists to catch.
+- **Scope is fetching attributes, not "any http"**: `src`, `srcset`, `poster`, `data`, plus `href` only on a `<link>` whose `rel` fetches (`stylesheet`, `icon`, `preload`, `prefetch`, `modulepreload`, `manifest`, the apple-touch set, `mask-icon`, `prerender`, `preconnect`, `dns-prefetch`), on `<image>` and on `<use>`. Outbound `<a href="http://...">`, `<link rel=canonical>`, XML namespace URIs, `data:` URIs and tags inside a comment are not fetches and stay clean - all four proven in the legs.
+- **Comment ranges are computed once per page** and a tag inside one is skipped, so a commented-out analytics tag (the shape the head gate already exists for) does not red the tree.
+- **Measured**: a fixture with an http script, stylesheet, srcset candidate and iframe fails four times by `file:line`; the same fixture with an https script, relative stylesheet, canonical http, `<a>` http, `data:` image and a commented http script PASSes. The dogfood's real build still passes ("the live build passes when one is present").
+- **Compatibility**: this is a new failure on an existing tier-1 gate. The dogfood is clean, and an adopter whose page fetches over http is shipping a broken page, so the red is the point - said so in the fragment.
+- **Legs**: three new in `tests/head.test.cjs` (fetch attribute, stylesheet + srcset, and the not-a-fetch set).
+- **Receipts**: `npm test` 876 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
