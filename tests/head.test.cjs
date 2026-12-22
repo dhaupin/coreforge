@@ -109,3 +109,47 @@ test('the live build passes when one is present', () => {
   const res = spawnSync(process.execPath, [GATE], { cwd: ROOT, encoding: 'utf8' })
   assert.equal(res.status, 0, res.stderr)
 })
+
+// Mixed content (coreforge#444): a page served over https that FETCHES an asset
+// over http is blocked by the browser, and nothing in the chain graded it.
+const MIXED = `<!doctype html>
+<html><head>
+<meta charset="utf-8"><title>mixed</title>
+<script src="http://insecure.test/a.js"></script>
+</head>
+<body><h1>mixed</h1></body></html>
+`
+
+test('an http asset in a fetching attribute fails by file:line', () => {
+  const res = run({ 'index.html': MIXED })
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /index\.html:4: <script src="http:\/\/insecure\.test\/a\.js"> fetches over http/)
+})
+
+test('a stylesheet link and a srcset candidate are fetches too', () => {
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>t</title>
+<link rel="stylesheet" href="http://insecure.test/a.css"></head>
+<body><img srcset="a.png 1x, http://insecure.test/b.png 2x" alt=""></body></html>
+`
+  const res = run({ 'index.html': html })
+  assert.equal(res.status, 1, res.stdout)
+  assert.match(res.stderr, /<link href="http:\/\/insecure\.test\/a\.css">/)
+  assert.match(res.stderr, /<img srcset="a\.png 1x, http:\/\/insecure\.test\/b\.png 2x">/)
+})
+
+test('navigation, canonical metadata, an xmlns and a comment are not fetches', () => {
+  const html = `<!doctype html>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8"><title>t</title>
+<link rel="canonical" href="http://canon.test/">
+<script src="https://cdn.test/a.js"></script>
+</head><body>
+<a href="http://outbound.test/">out</a>
+<img src="data:image/png;base64,AAA" alt="">
+<!-- <script src="http://commented.test/a.js"></script> -->
+</body></html>
+`
+  const res = run({ 'index.html': html })
+  assert.equal(res.status, 0, res.stderr)
+  assert.match(res.stdout, /no mixed content/)
+})
