@@ -623,7 +623,15 @@ async function checkTree(root, opts = {}) {
     ['gates/check-stamp-receipt.cjs', 'stamp receipt', 3, () => has('.coreforge/stamp.json')],
     ['gates/check-changelog.cjs', 'changelog', 3, () => true],
     ['gates/check-discussion.cjs', 'discussion', 3, () => has('docs/discussions')],
-    ['gates/check-brand-census.mjs', 'brand census', 3, () => needsSite && !docsOnly],
+    // Tier 2, not 3: the rebrand law is the one drift nothing else catches (sync
+    // grades the generated files, the pins grade the engines, and no other gate
+    // reads Nav.jsx for the brand), and a hardcode is silent until rebrand day -
+    // months after it landed. `package.json`'s check script already runs it on
+    // this tree, so tier 3 graded the dogfood by a law its adopters were exempt
+    // from. `!externalWeb` for the same reason the token and theme gates carry
+    // it: in that mode `web/src` is the site's own app, and its brand belongs
+    // there (the census reads it as a hardcode).
+    ['gates/check-brand-census.mjs', 'brand census', 2, () => needsSite && !docsOnly && !externalWeb],
   ]
 
   const active = legs.filter(([, , tier, when]) => {
