@@ -134,7 +134,12 @@
         h2 { font-family: var(--font-display); font-weight: 640; font-size: var(--text-15); margin: var(--space-20) 0 var(--space-10); letter-spacing: -.015em; text-wrap: balance; }
         h3 { font-weight: 620; letter-spacing: -.01em; }
         h3 { font-size: var(--text-12); margin: var(--space-17) 0 var(--space-8); }
-        p, ul, ol { color: var(--ink); }
+        /* Prose rides the pack's measure: the theme declares --measure as "the
+           line length a paragraph is allowed", and the docs column (860px of
+           --text-11) ran ~95 characters - the landing's paragraphs stop at the
+           same token, so the two halves read at one width. Tables and code keep
+           the wider column. */
+        p, ul, ol { color: var(--ink); max-width: var(--measure); }
         ul, ol { padding-left: 22px; margin-bottom: 14px; }
         code { font-family: var(--font-mono); font-size: var(--text-8);
             background: var(--code-bg); border: 1px solid var(--line); border-radius: 4px;
@@ -168,7 +173,7 @@
         .highlight .gp, .highlight .gh { color: var(--ink-soft); font-weight: 600; }
         .highlight .c, .highlight .c1, .highlight .cm, .highlight .cd,
         .highlight .cs, .highlight .ch { color: var(--ink-soft); font-style: italic; }
-        blockquote { margin: 0 0 14px; padding: 12px 18px; color: var(--ink-soft);
+        blockquote { margin: 0 0 14px; padding: 12px 18px; color: var(--ink-soft); max-width: var(--measure);
             border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 8px 8px 0; }
         /* Mobile table guard (#13): a wide kramdown table (signature columns,
            long inline code) pinned the WHOLE page to its min-content width on
@@ -182,10 +187,20 @@
             border-bottom: 1px solid var(--line); }
         td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 
-        .doc-footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line);
-            color: var(--ink-light); font-size: var(--text-8); }
-        .doc-footer a { color: var(--ink-soft); }
-        .doc-updated { margin-left: 12px; color: var(--ink-light); }
+        /* Footer: one wrapping row, links left, provenance right. The anchors
+           used to sit shoulder to shoulder on one unbroken line (their only
+           separation was source whitespace), so six tiny links read as one
+           word. Gap + a meta group that pushes right is the landing's shape. */
+        .doc-footer { margin-top: var(--space-23); padding-top: var(--space-14); border-top: 1px solid var(--line);
+            color: var(--ink-light); font-size: var(--text-8);
+            display: flex; flex-wrap: wrap; align-items: baseline;
+            gap: var(--space-5) var(--space-14); }
+        .doc-footer-links, .doc-footer-meta { display: flex; flex-wrap: wrap; align-items: baseline;
+            gap: var(--space-5) var(--space-14); }
+        .doc-footer-meta { margin-left: auto; }
+        .doc-footer a { color: var(--ink-soft); text-decoration: none; }
+        .doc-footer a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+        .doc-updated { color: var(--ink-light); }
         .heading-anchor { margin-left: .4em; color: var(--ink-light); text-decoration: none; opacity: 0; }
         h2:hover .heading-anchor, h3:hover .heading-anchor,
         .heading-anchor:focus-visible { opacity: 1; }
@@ -219,6 +234,10 @@
             .sidebar.open { transform: translateX(0); }
             .sidebar-overlay.open { display: block; }
             .main { margin-left: 0; padding: 24px 16px 60px; }
+            /* The footer's meta group pushes right on a wide page; on a phone
+               that strands "Edit this page" at the end of a wrapped line, so it
+               rejoins the flow. */
+            .doc-footer-meta { margin-left: 0; }
         }
     </style>
     <script>
@@ -320,18 +339,24 @@
 
     <main class="main">
         {{ content }}
-        <div class="doc-footer">
-            © {{ site.time | date: "%Y" }} <a href="{{ site.org_url }}" target="_blank" rel="noopener">{{ site.org_name }}</a>
-            <a href="{{ site.site_url }}/terms">Terms</a>
-            <a href="{{ site.site_url }}/privacy">Privacy</a>
-            {% if site.npm_url %}<a href="{{ site.npm_url }}" target="_blank" rel="noopener">npm</a>{% endif %}
-            <a href="{{ site.site_url }}">Web</a>
-            {%- if site.edit_url %}
-            <a class="doc-edit" href="{{ site.edit_url }}/{{ page.path }}" target="_blank" rel="noopener">Edit this page</a>
+        {%- assign doc_updated = site.data.updated[page.path] %}
+        <footer class="doc-footer">
+            <div class="doc-footer-links">
+                <span>© {{ site.time | date: "%Y" }} <a href="{{ site.org_url }}" target="_blank" rel="noopener">{{ site.org_name }}</a></span>
+                <a href="{{ site.site_url }}/terms">Terms</a>
+                <a href="{{ site.site_url }}/privacy">Privacy</a>
+                {% if site.npm_url %}<a href="{{ site.npm_url }}" target="_blank" rel="noopener">npm</a>{% endif %}
+                <a href="{{ site.site_url }}">Web</a>
+            </div>
+            {%- if site.edit_url or doc_updated %}
+            <div class="doc-footer-meta">
+                {%- if site.edit_url %}
+                <a class="doc-edit" href="{{ site.edit_url }}/{{ page.path }}" target="_blank" rel="noopener">Edit this page</a>
+                {%- endif %}
+                {%- if doc_updated %}<span class="doc-updated">Last updated {{ doc_updated }}</span>{% endif %}
+            </div>
             {%- endif %}
-            {%- assign doc_updated = site.data.updated[page.path] %}
-            {%- if doc_updated %}<span class="doc-updated">Last updated {{ doc_updated }}</span>{% endif %}
-        </div>
+        </footer>
     </main>
 
     <script>

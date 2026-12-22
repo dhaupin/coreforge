@@ -17,6 +17,7 @@
 import { Link } from 'react-router-dom'
 import usePageMeta from '../hooks/usePageMeta.js'
 import site, { routeMeta } from '../site.js'
+import countWord from '../words.js'
 
 /** One "who it is for" card (an audience + the payoff). */
 const AUDIENCE = [
@@ -50,6 +51,7 @@ const VERBS = [
   { glyph: '4', name: 'update', sig: 'update [dir]', what: <>move a tree onto this shell version: replace the shell, keep the site, and print a <code>needs:</code> list for any hook the new version imports. <code>--check</code> reports, <code>--adopt</code> records the receipt</> },
   { glyph: '5', name: 'check', sig: 'check [dir]', what: 'run the gates over the tree - the verb CI calls' },
   { glyph: '✓', name: 'doctor', sig: 'doctor [dir]', what: 'the truth battery: config, placeholder residue, derived freshness, then the gates. Exit 0 is PASS only when nothing failed' },
+  { glyph: '⇪', name: 'publish declare', sig: 'publish declare', what: <>write the release lane from the tree&rsquo;s own <code>release:</code> declaration; <code>--check</code> refuses a lane that is not the one this tool renders</> },
 ]
 
 /** The four-step adoption path. */
@@ -181,7 +183,7 @@ export default function Home() {
         <div className="wrap">
           <h2 className="section-title">What you get</h2>
           <p className="sub">
-            One command, five verbs, two surfaces, one identity file.
+            One command, {countWord(VERBS.length)} verbs, two surfaces, one identity file.
           </p>
           <div className="grid">
             {VERBS.map((v) => (
