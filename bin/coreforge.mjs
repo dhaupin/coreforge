@@ -465,6 +465,11 @@ function releaseVerb(rest) {
 // sites never grow). A gate that is skipped says so, so "green" is legible.
 async function checkTree(root, opts = {}) {
   const all = !!opts.all
+  // The reader typed one verb, so every line this runner prints names that one.
+  // `doctor` runs the same battery, and its refusal used to arrive as
+  // `check: FAIL (...)` - a verb the reader never typed, from a refusal the
+  // doctor path had declined to make itself (coreforge#482).
+  const verb = opts.verb || 'check'
   const has = (rel) => existsSync(join(root, rel))
   const siteCfg = join(root, 'site.config.js')
   // A product repo that took the a la carte lane has no site.config.js and never
@@ -479,7 +484,7 @@ async function checkTree(root, opts = {}) {
   if (needsSite) {
     const refusal = await siteRefusal(root, { validate: true })
     if (refusal) {
-      printRefusal('check', refusal)
+      printRefusal(verb, refusal)
       return 1
     }
   }
@@ -496,7 +501,7 @@ async function checkTree(root, opts = {}) {
       const cfg = (await import(pathToFileURL(siteCfg).href)).default || {}
       externalWeb = cfg.web?.mode === 'external'
     } catch (e) {
-      printRefusal('check', e && e.message ? e.message : String(e))
+      printRefusal(verb, e && e.message ? e.message : String(e))
       return 1
     }
   }
@@ -514,7 +519,7 @@ async function checkTree(root, opts = {}) {
   try {
     docsOff = await docsDisabled(root)
   } catch (e) {
-    printRefusal('check', e && e.message ? e.message : String(e))
+    printRefusal(verb, e && e.message ? e.message : String(e))
     return 1
   }
   const docs = !docsOff && (has('docs/_config.yml') || has('docs/index.md'))
@@ -631,14 +636,14 @@ async function checkTree(root, opts = {}) {
   // (`DOCS URL: FAIL (docs.url is empty)`) and the next report another - the
   // reader fixes thirteen things one run at a time, and the thirteen real
   // errors `sync` prints never appear. One refusal, then the battery.
-  if (!needsSite) console.log('coreforge check: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)')
-  if (externalWeb) console.log('coreforge check: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run')
+  if (!needsSite) console.log(`coreforge ${verb}: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)`)
+  if (externalWeb) console.log(`coreforge ${verb}: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run`)
   let failed = 0
   for (const [rel, name] of active) {
     const r = spawnSync(process.execPath, [gate(rel), '--root', root], { stdio: 'inherit' })
-    if (r.status !== 0) { console.error(`coreforge check: ${name} FAILED`); failed++ }
+    if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED`); failed++ }
   }
-  console.log(`coreforge check: ${active.length} gate(s) ran, ${skipped} skipped${all ? '' : ' (tier 3 behind --all)'}`)
+  console.log(`coreforge ${verb}: ${active.length} gate(s) ran, ${skipped} skipped${all ? '' : ' (tier 3 behind --all)'}`)
   return failed
 }
 
@@ -1199,7 +1204,13 @@ async function doctor(root, opts = {}) {
   if (!existsSync(join(root, 'site.config.js'))) {
     findings.push('no site.config.js - not a stamped site (run `coreforge create`)')
   } else {
-    const refusal = await siteRefusal(root)
+    // `validate: true`, unlike `build`: the flag exists because a verb that
+    // reads one field must not be refused for the others, and `doctor` reads
+    // every one of them. Without it an invalid identity fell through to the
+    // gate runner, which refused in `check`'s name and left doctor printing
+    // advice the broken config makes impossible ("run `coreforge sync`") -
+    // one refusal, named for the verb the reader typed (coreforge#482).
+    const refusal = await siteRefusal(root, { validate: true })
     if (refusal) {
       printRefusal('doctor', refusal)
       return 1
@@ -1218,7 +1229,7 @@ async function doctor(root, opts = {}) {
   // The full battery, not the tier-1/2 slice: doctor is the verb that answers
   // "is this tree actually OK", and a docs-only stamp used to pass it while
   // failing its own `check --all` on a layout kit the profile never ships.
-  const failed = await checkTree(root, { all: true })
+  const failed = await checkTree(root, { all: true, verb: 'doctor' })
   if (failed) findings.push(`${failed} gate(s) failed`)
 
   // A receipt that cannot be read is a finding: every UPDATE line below reads
