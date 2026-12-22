@@ -58,6 +58,7 @@ const site = {
   },
   "build": {
     "prebuild": [],
+    "postbuild": [],
     "check": [],
     "verify": []
   },
