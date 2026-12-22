@@ -203,6 +203,29 @@ test('create + sync + doctor is a clean round trip', () => {
   }
 });
 
+test('a path-less --docsUrl means the origin root, not a guessed slug path', () => {
+  // `--docsUrl` names the whole mount: its origin is the host and its path the
+  // baseurl. A path-less one fell back to `/{slug}` while the answer stayed as
+  // written, so the identity refused the pair - docs on a subdomain root could
+  // only be stamped by adding `--docsBaseurl ''`.
+  const root = tmp();
+  const path = tmp();
+  try {
+    const rootCreate = cli(['create', root, '--name', 'Root Docs', '--url', 'https://root-docs.test', '--repo', 'dhaupin/root-docs', '--docsUrl', 'https://docs.root-docs.test']);
+    assert.equal(rootCreate.status, 0, rootCreate.stderr);
+    const rootCfg = readFileSync(join(root, 'site.config.js'), 'utf8');
+    assert.match(rootCfg, /url: 'https:\/\/docs\.root-docs\.test',\n    host: 'https:\/\/docs\.root-docs\.test',\n    baseurl: '',/);
+    assert.match(readFileSync(join(root, 'docs', '_config.yml'), 'utf8'), /^baseurl: ""/m);
+    // A path still becomes the baseurl, unchanged.
+    const pathCreate = cli(['create', path, '--name', 'Path Docs', '--url', 'https://path-docs.test', '--repo', 'dhaupin/path-docs', '--docsUrl', 'https://docs.path-docs.test/guide']);
+    assert.equal(pathCreate.status, 0, pathCreate.stderr);
+    assert.match(readFileSync(join(path, 'docs', '_config.yml'), 'utf8'), /^baseurl: \/guide/m);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(path, { recursive: true, force: true });
+  }
+});
+
 test('create never clobbers an existing file', () => {
   const dir = tmp();
   try {
@@ -222,6 +245,30 @@ test('create never clobbers an existing file', () => {
     assert.doesNotMatch(again.stdout, /NO RECEIPT/);
     assert.match(again.stdout, /the receipt is already in place/);
     assert.match(require('node:fs').readFileSync(cfgPath, 'utf8'), /^\/\/ host-authored/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a re-stamp follows the tree\'s own profile, and refuses one that disagrees', () => {
+  const dir = tmp();
+  try {
+    const docs = cli(['create', dir, '--name', 'Docs One', '--url', 'https://docs-one.test', '--repo', 'dhaupin/docs-one', '--profile', 'docs']);
+    assert.equal(docs.status, 0, docs.stderr);
+    const webFiles = () => readdirSync(join(dir, 'web', 'src')).sort();
+    const before = webFiles();
+    // The default plan is `landing`; a re-stamp must not read that as a request
+    // to add the web half a docs-only config says the tree does not have.
+    const again = cli(['create', dir, '--name', 'Docs One', '--url', 'https://docs-one.test', '--repo', 'dhaupin/docs-one']);
+    assert.equal(again.status, 0, again.stderr);
+    assert.deepEqual(webFiles(), before, 'the docs-only tree keeps its web half unchanged');
+    assert.equal(existsSync(join(dir, 'web', 'src', 'pages', 'Home.jsx')), false);
+    // Naming the other profile is a contradiction, not an upgrade: refuse before
+    // a file is written and say which two things disagree.
+    const conflict = cli(['create', dir, '--name', 'Docs One', '--url', 'https://docs-one.test', '--repo', 'dhaupin/docs-one', '--profile', 'landing']);
+    assert.equal(conflict.status, 1);
+    assert.match(conflict.stderr, /--profile landing disagrees with this tree's own profile, docs/);
+    assert.equal(existsSync(join(dir, 'web', 'src', 'pages', 'Home.jsx')), false, 'a refusal writes nothing');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
