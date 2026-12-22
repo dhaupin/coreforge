@@ -2035,3 +2035,11 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **Legs**: `tests/changelog-fragments.test.cjs` grew from 13 to 21 - CRLF preserved (and no stray LF left behind), the footer outside the section, tag link on a first cut, compare link when a release is behind it, wrong extension refused with its evidence kept, a directory named like a fragment, dotfiles ignored, `--root` selecting the tree, and a bare `--root` refused.
 - **A sixth, found while writing the fifth's test**: a tree with `changelog.d/` and no `CHANGELOG.md` was a SKIP, so an entry could sit there shipping never with the battery green. It is now `CHANGELOG: FAIL (changelog.d/ has N fragment(s) but there is no CHANGELOG.md to fold them into)`; a tree with neither still skips.
 - **Receipts**: `npm test` 848 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
+
+### T332-CORE-R0QD8 2026-12-19 - a fresh stamp's changelog is graded, not skipped
+
+- **The gap**, found by stamping a site and running its own battery: `create` writes `release: { publishers: [] }` (a publisher is chosen later), and `check-changelog` caught `declaredRelease`'s "no publishers" refusal and exited SKIP. Every new site therefore shipped a `CHANGELOG.md` that nothing graded, and the SKIP message pointed at `check-release-lane` - a gate `check` only runs when `publish.yml` exists, which a publisher-less tree never has.
+- **The shape**: the empty-set refusal in `lib/publish/render.cjs` now carries `code: 'coreforge_release_empty'`, so the two readers can differ: the lane renderer still refuses (a lane needs a registry), and the changelog gate grades the root package with `declared = null`. Every other unreadable declaration still skips in the gate's voice, because that is the lane gate's verdict to name.
+- **Measured**: `create` + `check . --all` on a fresh site was 42 gates / 7 skipped and exit 0 both before and after; what changed is that `CHANGELOG` moved from SKIP to PASS and can now FAIL on a broken starter file.
+- **Legs**: two in `tests/changelog-fragments.test.cjs` - a `publishers: []` tree PASSes, a `publishers: ['nope']` tree still SKIPs with the lane gate named.
+- **Receipts**: `npm test` 850 / 0 fail; `npm run check` exit 0; `npm run lint:docs` exit 0.
