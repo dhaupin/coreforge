@@ -1,6 +1,6 @@
 # coreforge MANIFEST - the receipts
 
-Every file in this rig is either an extraction from a deployed, verified surface or a tiny generic glue file. This table names which, at which SHA, so adopters can diff against the source and so bumping a pinned engine is a deliberate review rather than a drift.
+This is the receipt ledger for the files an adopter diffs against: every byte-exact extraction, every pinned engine, and each file whose provenance decided a bug or a release, so bumping a pin or re-deriving a surface is a deliberate review rather than a drift. It is not a complete index of the tree, and never was: the gate inventory is the `legs` table in `bin/coreforge.mjs` (AGENTS.md's layout block lists the same gates by family), and a module with no row here is unremarkable rather than unaudited. A row that does exist is a promise - the file is the source named at the SHA named, or it is new in this rig on the date given - and that promise is what adopters can hold us to (coreforge#483).
 
 Extraction source: **dhaupin/crashtest @ 905aa91** (2026-10-24) unless noted. Byte-exact copies were verified with `cmp` at extraction time.
 
