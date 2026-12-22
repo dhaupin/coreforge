@@ -24,7 +24,7 @@ site.config.js          THE site identity - the ONE file a rebrand edits
 web/src/shared/         the pages both halves render (why/what/how) - one .md per page
 web/src/components/     Markdown.jsx + markdown.js - the shared-page renderer
 bin/coreforge.mjs       the CLI: create / sync / build / update / check / doctor / publish declare
-                        (+ the release verbs: verify-release, release-notes, lint-packs, prose)
+                        (+ the release verbs: verify-release, release cut, release-notes, lint-packs, and the prose tool)
 bin/backstruct.mjs      the legacy inventory, vendored verbatim from dhaupin/backstruct - it reads its
                         registry (`back.json`) and refuses a legacy claim with no annotation
 lib/                    the TOOL (versioned once, imported by adopters)
