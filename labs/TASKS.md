@@ -2230,3 +2230,17 @@ This is an audit note, not a release entry: no versioned surface moved.
 - **B** - `update --check` printed `updated: web/src/components/Nav.jsx` and wrote nothing. Mode is in the header now, mutation keys read `would ...`, and the tail names the writing command. Two existing `--check` assertions moved to the honest labels (`would merge`, `would add`).
 - **Found while fixing A**: the old test for the warning asserted no exit status at all, so it passed while the fixture's web build was failing outright (duplicate React in the copied `web/node_modules`). The new test stops every leg at a failing prebuild and asserts the probe, not the engine.
 - **Receipts**: `npm test` 925 / 0, `npm run check` 0.
+
+### T356-CORE-QM2H7 2026-12-19 - hardening round 5: a publisher-less tree is a verdict, not a declare typo
+
+- **Probe** - `coreforge publish declare --check` on a tree `create` had just stamped without `--publishes`:
+  `FAIL (no publishers - pass at least one (npm, pypi, crates, docker))`. The tree is a documented shape
+  (`create: no release lane (no publishers declared)`), the advice belongs to the *declare* verb, and the gate
+  never reached its own hand-written-lane sentence because `declaredRelease` threw first. `laneFor`'s
+  `if (!values.publishers.length) return null` was unreachable for the same reason.
+- **Cause** - `configValues` routed a DECLARED empty list through `normalizePublishers`, whose empty-set refusal
+  exists for a caller that asks for a lane and hands it nothing (`--publishes ''`). Two questions, one guard.
+- **Fix** - a declared empty list reads as `[]` (both the site `release:` block and `release.config.json`);
+  `--check` gives the pair verdict: PASS naming both halves when no lane is on disk, FAIL naming the lane when
+  one is there. The `--publishes ''` guard is unchanged.
+- **Receipts** - `npm test` 927 / 0 (two new tests in `tests/publish-lane-invariants.test.cjs`), `npm run check` 0.

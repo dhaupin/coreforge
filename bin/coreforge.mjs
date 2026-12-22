@@ -244,12 +244,28 @@ if (cmd === 'publish') {
       console.error(`publish declare --check: FAIL (${e.message})`)
       process.exit(2)
     }
-    if (want === null) {
-      console.error('publish declare --check: FAIL (site.config.js declares no publishers)')
-      process.exit(2)
-    }
+    const laneRel = '.github/workflows/publish.yml'
     const laneFile = join(target, '.github', 'workflows', 'publish.yml')
     const have = existsSync(laneFile) ? readFileSync(laneFile, 'utf8').replace(/\r\n/g, '\n') : ''
+    // A tree that declares no publishers is a shape `create` makes on purpose
+    // ("no release lane (no publishers declared)"), so there is nothing to
+    // render - but it used to fail here with the DECLARE advice ("pass at least
+    // one"), which is an instruction for a different verb and a red mark on a
+    // tree the tool itself stamped. The verdict is the pair: no declaration and
+    // no lane is a pass that names what it checked; a lane without a
+    // declaration is the drift (it would publish what the tree never declared).
+    if (want === null) {
+      const declFile = existsSync(join(target, 'release.config.json')) ? 'release.config.json' : 'site.config.js'
+      if (have) {
+        console.error(
+          `publish declare --check: FAIL (${declFile} declares no publishers, but ${laneRel} exists - ` +
+            'the lane would publish what the tree does not declare; delete it, or declare --publishes npm,pypi,crates)',
+        )
+        process.exit(2)
+      }
+      console.log(`publish declare --check: PASS (${declFile} declares no publishers and ${laneRel} is absent - nothing to publish)`)
+      process.exit(0)
+    }
     if (have === want) {
       console.log(`publish declare --check: PASS (${target} lane is the lane this renderer produces)`)
       process.exit(0)

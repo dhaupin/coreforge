@@ -258,3 +258,69 @@ test('a release knob typo is refused by name, never read as its default', () => 
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// `create` stamps a publisher-less tree on purpose ("no release lane (no
+// publishers declared)"), and that shape is not a malformed config: there is
+// nothing to render. It used to fail `publish declare --check` with the DECLARE
+// advice ("pass at least one") - a red mark on a tree the tool itself stamped,
+// phrased as an instruction for a different verb. The verdict is the pair.
+test('a tree that declares no publishers is a verdict, not a declare typo', () => {
+  const { declaredRelease, laneFor } = require('../lib/publish/render.cjs')
+  const CLI = path.join(REPO, 'bin', 'coreforge.mjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-no-publishers-'))
+  try {
+    // The real shape: a stamp with no publishers, made by `create` itself.
+    const made = spawnSync(
+      'node',
+      [CLI, 'create', '--dir', dir, '--name', 'nopub', '--url', 'https://nopub.example', '--repo', 'dhaupin/nopub'],
+      { encoding: 'utf8' },
+    )
+    assert.equal(made.status, 0, made.stdout + made.stderr)
+    assert.match(made.stdout, /create: no release lane \(no publishers declared\)/)
+    assert.deepEqual(declaredRelease(dir).publishers, [], 'a declared empty list is data, not a throw')
+    assert.equal(laneFor(dir), null, 'nothing to render')
+
+    const clean = spawnSync('node', [CLI, 'publish', 'declare', '--check', dir], { encoding: 'utf8' })
+    assert.equal(clean.status, 0, clean.stdout + clean.stderr)
+    assert.match(clean.stdout, /PASS \(site\.config\.js declares no publishers and \.github\/workflows\/publish\.yml is absent - nothing to publish\)/)
+
+    // A lane on disk with nothing declared is the drift: it would publish what
+    // the tree never declared.
+    fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true })
+    fs.writeFileSync(
+      path.join(dir, '.github', 'workflows', 'publish.yml'),
+      'name: publish\non:\n  push:\n    tags: ["v*"]\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n',
+    )
+    const drift = spawnSync('node', [CLI, 'publish', 'declare', '--check', dir], { encoding: 'utf8' })
+    assert.equal(drift.status, 2, drift.stdout + drift.stderr)
+    assert.match(
+      drift.stderr,
+      /FAIL \(site\.config\.js declares no publishers, but \.github\/workflows\/publish\.yml exists - the lane would publish what the tree does not declare/,
+    )
+
+    // The lane gate says the same thing in its own words - it used to open with
+    // the declare advice and never reach the hand-written-lane sentence.
+    const gate = spawnSync('node', [CLI, 'check', dir], { encoding: 'utf8' })
+    const gateOut = `${gate.stdout}${gate.stderr}`
+    assert.match(gateOut, /declares no publishers, so this lane is hand-written/)
+    assert.doesNotMatch(gateOut, /no publishers - pass at least one/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// The typo guard is a different question and stays where it is: a caller that
+// ASKS for a lane and hands it nothing still gets refused by name.
+test('--publishes with nothing in it is still a refused request', () => {
+  const CLI = path.join(REPO, 'bin', 'coreforge.mjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ff-empty-publishes-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'package.json'), '{ "name": "x", "version": "1.0.0" }\n')
+    const r = spawnSync('node', [CLI, 'publish', 'declare', '--publishes', '', dir], { encoding: 'utf8' })
+    assert.notEqual(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stderr, /no publishers - pass at least one/)
+    assert.ok(!fs.existsSync(path.join(dir, 'release.config.json')), 'a refused request writes nothing')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
