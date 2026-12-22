@@ -401,3 +401,23 @@ test('the release leg reads the source tarball from the repository root', () => 
   assert.match(step.run, /cd "\$\(git rev-parse --show-toplevel\)"\n\s*npx --no-install coreforge verify-release --gh/)
   rmSync(dir, { recursive: true, force: true })
 })
+
+test('the release is titled with the package the tag named, not a blank', () => {
+  const dir = tree()
+  try {
+    const { doc } = lane(dir)
+    const outputs = doc.jobs.publish.outputs
+    assert.equal(outputs.name, '${{ steps.resolve.outputs.name }}', 'the resolve step reads the name; the job has to expose it')
+
+    // Both sides of the claim: the step writes the output the job reads, and the
+    // release step spends it. A missing output ships a title of " <version>".
+    const r = runResolve(resolveStep(doc), dir, { TAG_REF: 'vant-dashboard@0.1.0-alpha.1', EVENT_NAME: 'push' })
+    assert.equal(r.status, 0, r.stdout)
+    assert.equal(r.outputs.name, 'vant-dashboard')
+
+    const release = doc.jobs.release.steps.find((s) => /gh release create/.test(s.run || ''))
+    assert.match(release.run, /--title "\$\{\{ needs\.publish\.outputs\.name \}\} \$BLOCK_VERSION"/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

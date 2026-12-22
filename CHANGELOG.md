@@ -22,6 +22,18 @@ from the front matter, which is the shape the shared pages use.
 
 `tests/docs-packages.test.cjs` counts the headings of both shapes.
 
+### Fixed: a release in a packages tree was titled " <version>"
+
+The resolve step reads the name of the package the tag named and writes it as a
+step output; the release step titles the release with
+`needs.publish.outputs.name`. The job's `outputs:` block never listed `name`, so
+the value arrived empty and every release in a packages tree was titled
+`" 1.0.0"`, `" 0.3.5"` - a leading space and no package in it. The block carries
+`name: ${{ steps.resolve.outputs.name }}` now.
+
+`tests/publish-packages.test.cjs` runs the resolve step against a two-package
+tree, asserts the output the job reads, and asserts the release step spends it.
+
 ## [1.10.3] - 2026-12-21
 
 ### Fixed: the lane that cuts a package in a packages tree
