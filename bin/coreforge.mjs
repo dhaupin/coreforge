@@ -636,6 +636,20 @@ async function buildTree(root, argv = []) {
 
 // --- create ----------------------------------------------------------------
 
+// The profile a stamped tree already declares. A re-run keeps the
+// site.config.js it finds (create never clobbers), so this is the profile the
+// stamp has to follow - stamping the default landing plan into a docs-only tree
+// added a web half its own config said it did not have, and `check` skips the
+// web gates on `docsOnly: true`, so nothing graded the contradiction.
+function stampedSite(root) {
+  const cfg = join(root, 'site.config.js')
+  if (!existsSync(cfg) || !existsSync(join(root, '.coreforge', 'stamp.json'))) return null
+  const text = readFileSync(cfg, 'utf8')
+  const m = /^\s*profile:\s*'([^']+)'/m.exec(text)
+  const docsOnly = /docsOnly:\s*true/.test(text)
+  return { profile: m ? m[1] : docsOnly ? 'docs' : 'landing', docsOnly }
+}
+
 function readAnswers(root) {
   const flags = {}
   for (let i = 0; i < rest.length; i++) {
@@ -771,6 +785,24 @@ async function create(root) {
   // poststruct reports it as a broken internal link.
   const rawRepo = String(answers.repo).trim().replace(/\.git$/, '').replace(/\/+$/, '')
   if (/^[\w.-]+\/[\w.-]+$/.test(rawRepo)) answers.repo = `https://github.com/${rawRepo}`
+
+  // A re-stamp follows the identity it finds, profile included. A caller who
+  // names a different profile is asking for a half the config refuses, so that
+  // is a refusal before a file is written rather than a tree that contradicts
+  // itself (2026-12-19).
+  const stamped = stampedSite(root)
+  if (stamped) {
+    if (answers.profile && answers.profile !== stamped.profile) {
+      console.error(
+        `coreforge create: FAIL (--profile ${answers.profile} disagrees with this tree's own profile, ${stamped.profile})`,
+      )
+      console.error('  site.config.js is never clobbered, so the stamp would carry a half its own config says it does not have')
+      console.error('  refresh the shell half with `coreforge update`, or delete site.config.js to stamp fresh')
+      return 1
+    }
+    answers.profile = stamped.profile
+    if (stamped.docsOnly) answers.docsOnly = true
+  }
 
   const site = siteFromAnswers(answers, pkg.version)
 
