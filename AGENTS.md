@@ -89,7 +89,7 @@ MANIFEST.md             every extracted file -> source SHA + engine pins
 packs/README.md         the /packs contract (see below) - packs live in packs/public/<name>/
 ```
 
-The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separate halves. The tool is versioned once and reaches adopters by `npm install`; the site is the dogfood, left in place (PRD 7/9). `templates/site/` is generated from the dogfood by `lib/template.mjs` - never hand-edit it; run `npm run template`.
+The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separate halves. The tool is versioned once and reaches adopters by `npm install`; the site is the dogfood, left in place (PRD 7/9). `templates/site/` is generated from the dogfood by `lib/template.mjs` - never hand-edit it; run `npm run template`. That includes `web/package.json`, so a **web dependency bump drifts the template**: the dependabot PR that bumps it must carry the regenerated file in the same branch, or `template:check` and the determinism leg both fail on a diff that is not the bump's fault (receipt: #385, which failed on exactly those two tests until the refresh landed).
 
 ## House rules (each one paid for in real bugs)
 
