@@ -468,7 +468,23 @@ async function checkTree(root, opts = {}) {
     }
   }
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
-  const web = has('web/src') && !docsOnly
+  // #464: `web: { mode: 'external' }` is the app that brings its own web half.
+  // The shell still grades the identity, the docs lane and the shipped output,
+  // but the gates that read the shell's own source - tokens, layout primitives,
+  // theme parity - are asking about a tree the app owns and the shell cannot
+  // see. One decision here keeps every web leg in step, the same way `docsOff`
+  // does for the docs half.
+  let externalWeb = false
+  if (existsSync(siteCfg)) {
+    try {
+      const cfg = (await import(pathToFileURL(siteCfg).href)).default || {}
+      externalWeb = cfg.web?.mode === 'external'
+    } catch (e) {
+      printRefusal('check', e && e.message ? e.message : String(e))
+      return 1
+    }
+  }
+  const web = has('web/src') && !docsOnly && !externalWeb
   const dist = has('web/dist')
   // `docs.enabled: false` is the tree saying it ships its own docs rig, so the
   // docs half the shell would grade is not here - and the directory is not the
@@ -500,8 +516,8 @@ async function checkTree(root, opts = {}) {
     // The site half of a monorepo: a package that declares docs must ship them.
     ['gates/check-docs-packages.cjs', 'docs packages', 1, () => existsSync(siteCfg) && docs],
     ['gates/check-tokens.cjs', 'tokens', 1, () => web],
-    ['gates/check-theme-pack.cjs', 'theme pack', 1, () => existsSync(siteCfg) && !docsOnly],
-    ['gates/check-contrast.cjs', 'contrast', 1, () => existsSync(siteCfg) && !docsOnly],
+    ['gates/check-theme-pack.cjs', 'theme pack', 1, () => existsSync(siteCfg) && !docsOnly && !externalWeb],
+    ['gates/check-contrast.cjs', 'contrast', 1, () => existsSync(siteCfg) && !docsOnly && !externalWeb],
     ['gates/check-a11y.cjs', 'a11y', 1, () => web],
     // reads web/src/components/Icon.jsx: a docs-only tree with a stray public
     // asset (a logo) has no React shell to answer, and must not be asked for one.
@@ -562,7 +578,7 @@ async function checkTree(root, opts = {}) {
     // parse shows up twice (coreforge#261).
     ['gates/check-test-reach.cjs', 'test reach', 3, () => true],
     ['gates/check-static-profile.cjs', 'static profile', 2, () => has('web/dist')],
-    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => has('web/public/theme-boot.js')],
+    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !externalWeb && has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
     // shell's copy with the stamped one only when both exist, and every other
     // rule (shape, uploaders, registries, connectors) is about the tree's own
@@ -600,6 +616,7 @@ async function checkTree(root, opts = {}) {
   // reader fixes thirteen things one run at a time, and the thirteen real
   // errors `sync` prints never appear. One refusal, then the battery.
   if (!needsSite) console.log('coreforge check: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)')
+  if (externalWeb) console.log('coreforge check: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run')
   let failed = 0
   for (const [rel, name] of active) {
     const r = spawnSync(process.execPath, [gate(rel), '--root', root], { stdio: 'inherit' })
