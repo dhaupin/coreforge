@@ -56,6 +56,24 @@ test('the tiers run the gates: a planted route drift fails the check', () => {
   }
 });
 
+test('the brand census runs in the plain gate: a planted identity literal fails it', () => {
+  const dir = stamp();
+  try {
+    const nav = join(dir, 'web', 'src', 'components', 'Nav.jsx');
+    const src = readFileSync(nav, 'utf8');
+    // The stamp's own name, hardcoded where the shell reads the identity from
+    // site.config.js. Tier 3 meant an adopter's CI never asked - the dogfood's
+    // own check script did, so the law graded the tree that cannot rebrand and
+    // skipped every tree that can.
+    writeFileSync(nav, `${src}\nexport const plantedBrand = 'tierprobe'\n`);
+    const r = run([CLI, 'check', dir]);
+    assert.notEqual(r.status, 0, 'an identity literal in a structural surface must fail the plain gate');
+    assert.match(r.stdout + r.stderr, /brand census FAILED/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // A product repo that took the a la carte lane has no site.config.js and never
 // will. `coreforge check` used to fail four site gates about that missing file,
 // so the one tree that declares a lane could not run the gate that judges it.
