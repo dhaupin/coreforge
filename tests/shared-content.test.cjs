@@ -110,3 +110,25 @@ test('the projection rewrites prose links, never the examples inside a fence', a
     }
   }
 })
+
+test('the YAML writer quotes what YAML would otherwise truncate or retype', async () => {
+  const { yamlStr } = await shared()
+  const yaml = require('js-yaml')
+  // `#` starts a comment wherever whitespace precedes it, so `Ship #1 faster`
+  // unquoted read back as `Ship`; a bare `No` is a YAML 1.1 boolean, which is
+  // what Jekyll's Psych runs.
+  for (const value of ['Ship #1 faster', 'The #1 rule', 'Issue #317', 'No', 'off', 'null', 'hash#tight', 'plain words']) {
+    assert.equal(yaml.load(`title: ${yamlStr(value)}\n`).title, value, `${JSON.stringify(value)} did not survive YAML`)
+  }
+})
+
+test('a titled prose link is rewritten too, and keeps its title', async () => {
+  const { relativeLinks } = await shared()
+  // The old pattern stopped at the space, so a titled link was left alone - and a
+  // root-relative `/why/` left alone on a project-path site renders dead while
+  // the strict check still passes.
+  assert.equal(relativeLinks('[Why](/why/ "The why")'), '[Why]({{ \'/why/\' | relative_url }} "The why")')
+  assert.equal(relativeLinks("[Why](/why/ 'The why')"), "[Why]({{ '/why/' | relative_url }} 'The why')")
+  assert.equal(relativeLinks('[a](/a/?q=1 "t")'), '[a]({{ \'/a/\' | relative_url }}?q=1 "t")')
+  assert.equal(relativeLinks('[ext](https://example.test/x "t")'), '[ext](https://example.test/x "t")')
+})
