@@ -227,6 +227,30 @@ test('create never clobbers an existing file', () => {
   }
 });
 
+test('a re-stamp follows the tree\'s own profile, and refuses one that disagrees', () => {
+  const dir = tmp();
+  try {
+    const docs = cli(['create', dir, '--name', 'Docs One', '--url', 'https://docs-one.test', '--repo', 'dhaupin/docs-one', '--profile', 'docs']);
+    assert.equal(docs.status, 0, docs.stderr);
+    const webFiles = () => readdirSync(join(dir, 'web', 'src')).sort();
+    const before = webFiles();
+    // The default plan is `landing`; a re-stamp must not read that as a request
+    // to add the web half a docs-only config says the tree does not have.
+    const again = cli(['create', dir, '--name', 'Docs One', '--url', 'https://docs-one.test', '--repo', 'dhaupin/docs-one']);
+    assert.equal(again.status, 0, again.stderr);
+    assert.deepEqual(webFiles(), before, 'the docs-only tree keeps its web half unchanged');
+    assert.equal(existsSync(join(dir, 'web', 'src', 'pages', 'Home.jsx')), false);
+    // Naming the other profile is a contradiction, not an upgrade: refuse before
+    // a file is written and say which two things disagree.
+    const conflict = cli(['create', dir, '--name', 'Docs One', '--url', 'https://docs-one.test', '--repo', 'dhaupin/docs-one', '--profile', 'landing']);
+    assert.equal(conflict.status, 1);
+    assert.match(conflict.stderr, /--profile landing disagrees with this tree's own profile, docs/);
+    assert.equal(existsSync(join(dir, 'web', 'src', 'pages', 'Home.jsx')), false, 'a refusal writes nothing');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('create into a repo that already has files names the missing receipt and its fix', () => {
   const dir = tmp();
   try {
