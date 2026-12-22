@@ -61,7 +61,7 @@ Usage:
                              It prints a needs: list - site-owned files the new
                              shell imports and this tree lacks; --write-needs seeds
                              them, drafting pages/routes.jsx from site.config.js
-  coreforge check [dir]      the gates over the tree (this is the verb CI calls)
+  coreforge check [dir]      the gates over the tree, derived surfaces first (this is the verb CI calls)
   coreforge doctor [dir]     the truth battery: config, placeholder residue,
                              derived freshness, the lane, the receipt, then every
                              gate. --resolve also probes docs.url over the network.
@@ -489,6 +489,13 @@ async function checkTree(root, opts = {}) {
 
   // [gate, name, tier, when]
   const legs = [
+    // The derived surfaces come first: every gate below reads site.config.js or
+    // what `sync` renders from it, so a stale tree would be graded against the
+    // OLD identity. `check` is the verb CI calls, so it cannot be green on a
+    // tree nobody synced - doctor and build probe the same thing, and the
+    // stamped lane also runs `sync --check`, but a hand-rolled lane that copied
+    // only this verb had no probe at all.
+    ['gates/check-sync.mjs', 'sync', 1, () => needsSite],
     ['gates/check-docs-url.cjs', 'docs url', 1, () => existsSync(siteCfg)],
     // The site half of a monorepo: a package that declares docs must ship them.
     ['gates/check-docs-packages.cjs', 'docs packages', 1, () => existsSync(siteCfg) && docs],

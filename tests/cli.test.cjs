@@ -203,6 +203,48 @@ test('create + sync + doctor is a clean round trip', () => {
   }
 });
 
+test('a --repo that is neither owner/name nor a URL refuses before a file is written', () => {
+  // `--repo dhaupin` passed create's pre-write validation (which holds the
+  // url/docs subset and the answer rules, not the whole identity), stamped 98
+  // files, and then died in the derived-surface pass: `repo: must be an http(s)
+  // URL`. The tree it left behind failed its own doctor.
+  const dir = join(tmp(), 'tree');
+  try {
+    const r = cli(['create', dir, '--name', 'Bare Repo', '--url', 'https://bare-repo.test', '--repo', 'dhaupin']);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /create: FAIL \(the answers are not a valid identity/);
+    assert.match(r.stderr, /repo must be owner\/name or an absolute http\(s\) URL, got "dhaupin"/);
+    assert.equal(existsSync(dir), false, 'a refused answer set stamps nothing');
+  } finally {
+    rmSync(dirname(dir), { recursive: true, force: true });
+  }
+});
+
+test('check probes the derived surfaces, so a hand-rolled lane cannot be green on a stale tree', () => {
+  // `check` is the verb a CI lane copies. The stamped lane also runs
+  // `sync --check`, but a lane that copied only this verb graded a stale tree
+  // green - the web bundle imports web/src/site.config.js, so an identity
+  // edited without `coreforge sync` renders the OLD site in silence.
+  const dir = tmp();
+  try {
+    const created = cli(['create', dir, '--name', 'Sync Probe', '--url', 'https://sync-probe.test', '--repo', 'dhaupin/sync-probe']);
+    assert.equal(created.status, 0, created.stderr);
+    const cfg = join(dir, 'site.config.js');
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("name: 'Sync Probe'", "name: 'Sync Probed'"));
+    const stale = cli(['check', dir]);
+    assert.equal(stale.status, 1, stale.stdout + stale.stderr);
+    assert.match(stale.stdout, /SYNC: FAIL \(\d+ drifted file\(s\) - run `coreforge sync`\)/);
+    assert.match(stale.stdout, /web\/src\/site\.config\.js has DRIFTED/);
+    assert.match(stale.stderr, /coreforge check: sync FAILED/);
+    assert.equal(cli(['sync', '--root', dir]).status, 0);
+    const fresh = cli(['check', dir]);
+    assert.equal(fresh.status, 0, fresh.stdout + fresh.stderr);
+    assert.match(fresh.stdout, /SYNC: PASS \(the derived surfaces match site\.config\.js\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a path-less --docsUrl means the origin root, not a guessed slug path', () => {
   // `--docsUrl` names the whole mount: its origin is the host and its path the
   // baseurl. A path-less one fell back to `/{slug}` while the answer stayed as
