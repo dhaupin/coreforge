@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.10.5] - 2026-12-24
+
+### Changed
+- **The family engines move together** (prestruct `1.8.0`, poststruct `1.7.0`, packstruct `1.2.0`, freestruct `1.7.0`): the four pins the battery runs were a minor behind. prestruct 1.8.0 holds the identity to `site-identity` 1.0.1 and adds no engine change for a shell that reads the identity through the derived `ssr.config.js`; poststruct 1.7.0's `audit` and packstruct 1.2.0's `lint` both take every root a tree has (a monorepo's built dirs, a monorepo's packs roots) instead of silently reading the first one; freestruct 1.7.0 validates the identity through `site-identity` at load, so a credential-bearing `url` or an empty `description`/`author` is a fatal config error in the docs lane rather than a silent join into every canonical. The docs lane's reusable-workflow SHA moves with its version input (`b8abfbd` -> `55c6f39`), the adopter manifest takes the poststruct/packstruct pins, and the `MANIFEST.md` prestruct row is corrected - it read `^1.3.0`, a family floor, while the tree had been resolving `1.7.0` since that bump.
+- **A tier-3 receipt on the shipped tree**: `coreforge check --all` runs 44 gates with no failure (the default `check` skips 15 of them), and `doctor` reports 51 gates / 1 skipped / 0 fail. Both are recorded here because the release is the first cut since the tier-3 battery last ran whole.
+
 ## [1.10.4] - 2026-12-22
 
 ### Added

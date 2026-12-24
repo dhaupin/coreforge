@@ -1,3 +1,15 @@
+## 2026-12-24 - the 1.10.5 family pin pass (T365-CORE-RC69F)
+
+Four engines were a minor behind their published releases; the cut moves them and records what each one changes for a site:
+
+- **The pins**: prestruct `1.7.0` -> `1.8.0` (`web/package.json`), poststruct `1.6.1` -> `1.7.0` and packstruct `1.1.5` -> `1.2.0` (root devDependencies and the stamped adopter manifest), freestruct `1.6.0` -> `1.7.0` in `docs-deploy.yml` with the reusable workflow riding `55c6f39` (the `v1.7.0` commit) and the version input beside it.
+- **The `MANIFEST.md` prestruct row was wrong**, not just stale: it claimed `^1.3.0`, a family floor from the round that introduced the row, while the tree had been resolving `1.7.0` since that bump. It names the pin the tree installs now. That is the one row in the table that had drifted from the tree without a gate noticing, because a range reads as "a floor, not a pin" to `check-manifest-pins`.
+- **The one adopter-visible change**: freestruct 1.7.0 validates the identity through `site-identity` at load. A `url`/`docs.host` carrying credentials, a query, a fragment or a path - and an optional field declared as an empty string - is a fatal docs-lane error instead of a silent join into every canonical. The shell's `identity.mjs` already refused those shapes, so the two halves now say it in the same words.
+- **The two that change nothing here**: poststruct 1.7.0's `audit` and packstruct 1.2.0's `lint` take every root a tree has rather than the first. coreforge calls both single-root (one built tree, one packs root), so the shell's output is unchanged; `lint:packs`' JSON now carries `roots: [...]` with the aggregate fields keeping their 1.1 meaning.
+- **Three literals moved with the pins**: `tests/template.test.cjs` (adopter + dogfood poststruct, adopter packstruct) and `tests/lock-sync.test.cjs` (its fixture moves a stale prestruct pin to the shell's `1.8.0`).
+- **The cut needed more than a version bump**: the discussion gate refuses a release with no post (`docs/discussions/announcing-v1.10.5.md` + its index row, where 1.10.4's row also stopped saying "staged"), and the frontmatter gate refuses a `version:` that names the previous release on `connectors.md`, `release-lanes.md`, `theme.md`.
+- **Receipts**: `npm test` 935 pass / 0 fail (version-truth census included), `coreforge check` 40 gates 0 fail, `coreforge check --all` 44 PASS / 0 FAIL (the tier-3 battery's first whole run since 1.10.4), `doctor` 51 gates 1 skipped 0 fail, `template:check` PASS, `lint:packs` PASS, `lint:pins` PASS, web build 7/7 `BUILD=0`, stamp receipt adopted at 1.10.5.
+
 ## 2026-12-06 - the 1.3.0 cut prep (theme layer)
 
 The theme lane closed R1-R10 and the cut is packed to ship once:
