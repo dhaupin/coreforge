@@ -129,7 +129,7 @@ test('the adopter lanes carry the family tool slots (packstruct + the arm-gated 
   // arm-gated on the config (an unconfigured `crashtest run` is a hard exit 2,
   // never a pass - the family forbids theater).
   assert.match(test, /npm run lint:packs/, 'the adopter battery must run the packstruct lane')
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8')).devDependencies.packstruct, '1.1.5',
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8')).devDependencies.packstruct, '1.2.0',
     'the adopter manifest must declare packstruct, exactly - the lane has no install step to fall back on')
   assert.doesNotMatch(test, /npm install --no-save[^\n]*packstruct/, 'the adopter battery installs packstruct ad hoc again')
   assert.match(test, /hashFiles\('crashtest\.config\.js'\)/, 'the crashtest lane must arm-gate on the config')
@@ -201,7 +201,7 @@ test('the stamped battery audits the shipped tree (poststruct)', () => {
   const ADOPTER = path.join(ROOT, 'templates', 'adopter')
   const adopter = fs.readFileSync(path.join(ADOPTER, '.github', 'workflows', 'test.yml'), 'utf8')
   const adopterPkg = JSON.parse(fs.readFileSync(path.join(ADOPTER, 'package.json'), 'utf8'))
-  assert.equal(adopterPkg.devDependencies.poststruct, '1.6.1', 'the adopter manifest must declare poststruct, exactly')
+  assert.equal(adopterPkg.devDependencies.poststruct, '1.7.0', 'the adopter manifest must declare poststruct, exactly')
   // The audit rides the tree gate (`coreforge check` -> SHIPPED), which arms the
   // prose pack from a throwaway cwd. The lane must not write a poststruct
   // config: the gate would then hand poststruct the same pack twice
@@ -210,7 +210,7 @@ test('the stamped battery audits the shipped tree (poststruct)', () => {
   assert.doesNotMatch(adopter, /> poststruct\.config\.json/, 'the adopter battery writes a poststruct config the SHIPPED gate then duplicates')
   assert.doesNotMatch(adopter, /npm install --no-save[^\n]*poststruct/, 'the adopter battery installs poststruct ad hoc again')
   const own = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8')
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).devDependencies.poststruct, '1.6.1',
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).devDependencies.poststruct, '1.7.0',
     'the dogfood manifest must declare poststruct, exactly')
   assert.match(own, /check-shipped\.cjs/, 'the dogfood runs the audit through the gate wrapper')
   assert.doesNotMatch(own, /npm install --no-save[^\n]*poststruct/, 'the dogfood battery installs poststruct ad hoc again')

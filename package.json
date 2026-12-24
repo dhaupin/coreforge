@@ -1,6 +1,6 @@
 {
   "name": "coreforge",
-  "version": "1.10.4",
+  "version": "1.10.5",
   "type": "module",
   "description": "coreforge - the shell the struct family ships sites from: a landing rig, a docs rig, and the CI/release plumbing, all driven from one brand file. Extracted with receipts from the deployed crashtest web/docs engine.",
   "files": [
@@ -77,8 +77,8 @@
     "site-identity": "1.0.1"
   },
   "devDependencies": {
-    "packstruct": "1.1.5",
-    "poststruct": "1.6.1"
+    "packstruct": "1.2.0",
+    "poststruct": "1.7.0"
   },
   "exports": {
     "./presets": "./lib/presets.mjs",

@@ -140,12 +140,12 @@ test('update refreshes the lock when it moves a pin', () => {
   const { dir, webPkgPath } = behindTheShell()
   const updated = spawnSync(process.execPath, [CLI, 'update', dir], { cwd: REPO, encoding: 'utf8' })
   assert.equal(updated.status, 0, updated.stdout + updated.stderr)
-  assert.match(updated.stdout, /merged: web\/package\.json: .*devDependencies\.prestruct=1\.7\.0/)
+  assert.match(updated.stdout, /merged: web\/package\.json: .*devDependencies\.prestruct=1\.8\.0/)
   assert.match(updated.stdout, /lockRefreshed: web\/package\.json/)
 
   const lock = JSON.parse(readFileSync(join(dir, 'web', 'package-lock.json'), 'utf8'))
-  assert.equal(lock.packages['node_modules/prestruct'].version, '1.7.0', 'the lock moved with the pin')
-  assert.equal(JSON.parse(readFileSync(webPkgPath, 'utf8')).devDependencies.prestruct, '1.7.0')
+  assert.equal(lock.packages['node_modules/prestruct'].version, '1.8.0', 'the lock moved with the pin')
+  assert.equal(JSON.parse(readFileSync(webPkgPath, 'utf8')).devDependencies.prestruct, '1.8.0')
   assert.equal(gate(dir).code, 0, 'a clean npm ci would accept the tree the update left behind')
 })
 
