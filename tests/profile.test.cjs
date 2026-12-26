@@ -67,3 +67,16 @@ test('the retired app profile is refused as unknown, naming the known set', () =
   assert.match(r.out, /unknown profile "app" \(known: landing, content, docs, static\)/)
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+// An external app owns its route table, usually in the app's own ssr.config.
+// The profile name still has to be real, but the shell's required routes must
+// not force the app to duplicate them in site.config.js.
+test('profile:check does not require the shell routes for an external app', () => {
+  const dir = tempTree(
+    "export default { profile: 'landing', routes: [], web: { mode: 'external' }, docs: { enabled: false } }\n",
+  )
+  const r = run(path.join(dir, 'lib', 'gates', 'check-profile.cjs'), dir)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /PROFILE: PASS \(landing: Landing \+ docs; routes owned by the app\)/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})

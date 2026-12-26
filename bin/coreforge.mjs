@@ -37,7 +37,7 @@ import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.
 import { checkProfile } from '../lib/profiles.mjs'
 import { normalizePreset, applyPreset, resolvePreset } from '../lib/presets.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
-import { ownership, webDist, webRoot } from '../lib/ownership.mjs'
+import { ownership, webDist, webRoot, webApps } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
@@ -507,8 +507,10 @@ async function checkTree(root, opts = {}) {
     }
   }
   const web = has('web/src') && !docsOnly && !externalWeb
-  const distRel = webDist(siteCfgData)
-  const dist = has(distRel)
+  const APPS = webApps(siteCfgData)
+  const distTargets = APPS.length ? APPS : [{ name: 'web', dist: webDist(siteCfgData) }]
+  const distRel = distTargets[0].dist
+  const dist = distTargets.some((app) => has(app.dist))
   // `docs.enabled: false` is the tree saying it ships its own docs rig, so the
   // docs half the shell would grade is not here - and the directory is not the
   // evidence either way, because that is where the adopter's rig lives. One
@@ -577,8 +579,9 @@ async function checkTree(root, opts = {}) {
     ['gates/check-jekyll-filters.cjs', 'Liquid filters', 2, () => docs],
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly && !docsOff],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
-    // they drift, and only a clean install notices (issue #203).
-    ['gates/check-lock.cjs', 'lock', 2, () => has('package-lock.json') || (webRoot(siteCfgData) ? has(`${webRoot(siteCfgData)}/package-lock.json`) : false)],
+    // they drift, and only a clean install notices (issue #203). A fleet has a
+    // pair at every app root.
+    ['gates/check-lock.cjs', 'lock', 2, () => has('package-lock.json') || (APPS.length ? APPS : [{ root: webRoot(siteCfgData) }]).some((app) => app.root && has(`${app.root}/package-lock.json`))],
     ['gates/check-language.cjs', 'language', 2, () => true],
     // The docs half is the condition, not a marker file: `docs/fiction` was
     // never created by anything the shell ships, so the gate was unreachable
@@ -600,7 +603,7 @@ async function checkTree(root, opts = {}) {
     // would see false reds, so it stays behind --all until a runner it cannot
     // parse shows up twice (coreforge#261).
     ['gates/check-test-reach.cjs', 'test reach', 3, () => true],
-    ['gates/check-static-profile.cjs', 'static profile', 2, () => has(distRel)],
+    ['gates/check-static-profile.cjs', 'static profile', 2, () => dist],
     ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !externalWeb && has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
     // shell's copy with the stamped one only when both exist, and every other
@@ -647,10 +650,25 @@ async function checkTree(root, opts = {}) {
   // reader fixes thirteen things one run at a time, and the thirteen real
   // errors `sync` prints never appear. One refusal, then the battery.
   if (!needsSite) console.log(`coreforge ${verb}: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)`)
-  if (externalWeb) console.log(`coreforge ${verb}: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root ${webRoot(siteCfgData) || '.'}, dist ${distRel}); the identity, docs and output gates run against ${distRel}`)
+  if (externalWeb) {
+    if (APPS.length > 1) {
+      const roots = APPS.map((app) => `${app.root || '.'} -> ${app.dist}`).join(', ')
+      console.log(`coreforge ${verb}: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web apps ${roots}); the identity, docs and output gates run against the declared dists`)
+    } else {
+      console.log(`coreforge ${verb}: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root ${webRoot(siteCfgData) || '.'}, dist ${distRel}); the identity, docs and output gates run against ${distRel}`)
+    }
+  }
   const DIST_GATES = new Set(['gates/check-head.cjs', 'gates/check-shipped.cjs', 'gates/check-performance.cjs', 'gates/check-static-profile.cjs'])
   let failed = 0
   for (const [rel, name] of active) {
+    if (DIST_GATES.has(rel) && distTargets.length > 1) {
+      for (const target of distTargets) {
+        console.log(`coreforge ${verb}: ${name} for ${target.name} (${target.dist})`)
+        const r = spawnSync(process.execPath, [gate(rel), '--root', root, '--dist', target.dist], { stdio: 'inherit' })
+        if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED for ${target.name}`); failed++ }
+      }
+      continue
+    }
     const extra = DIST_GATES.has(rel) ? ['--dist', distRel] : []
     const r = spawnSync(process.execPath, [gate(rel), '--root', root, ...extra], { stdio: 'inherit' })
     if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED`); failed++ }
@@ -686,14 +704,17 @@ async function buildTree(root, argv = []) {
     for (const e of webErrors) console.error('  ' + e)
     return 1
   }
-  const webDir = join(root, webRoot(site))
-  if (!existsSync(join(webDir, 'package.json'))) {
-    console.error(`build: FAIL (${webDir} has no package.json - is this a stamped site?)`)
-    return 1
-  }
-  if (!existsSync(join(webDir, 'node_modules'))) {
-    const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: webDir, stdio: 'inherit' })
-    if (inst.status !== 0) return 1
+  const apps = webApps(site)
+  const webDirs = apps.length ? apps.map((app) => join(root, app.root)) : [join(root, webRoot(site))]
+  for (const webDir of webDirs) {
+    if (!existsSync(join(webDir, 'package.json'))) {
+      console.error(`build: FAIL (${webDir} has no package.json - is this a stamped site?)`)
+      return 1
+    }
+    if (!existsSync(join(webDir, 'node_modules'))) {
+      const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: webDir, stdio: 'inherit' })
+      if (inst.status !== 0) return 1
+    }
   }
   const args = [join(SELF, '..', 'lib', 'build.mjs'), '--root', root, ...argv]
   return spawnSync(process.execPath, args, { stdio: 'inherit' }).status ?? 1
