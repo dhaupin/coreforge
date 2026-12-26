@@ -393,7 +393,7 @@ test('coreforge release cut is the verb an adopter runs, and it names what is le
       assert.match(readFileSync(path.join(other, 'CHANGELOG.md'), 'utf8'), /## \[1\.1\.0\] - 2026-12-21/)
       const dangling = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', '--root'], { encoding: 'utf8' })
       assert.equal(dangling.status, 2)
-      assert.match(dangling.stderr, /FAIL \(--root needs a directory\)/)
+      assert.match(dangling.stderr, /FAIL \(--root needs a value \(got nothing\)\)/)
     } finally {
       rmSync(other, { recursive: true, force: true })
     }

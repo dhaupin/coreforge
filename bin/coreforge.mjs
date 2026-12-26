@@ -341,9 +341,19 @@ for (let i = 0; i < rest.length; i++) {
 // `--root <dir>` is the documented way to point a verb at another tree, and
 // every lib script already honors it; the dispatcher used to resolve `dir`
 // from the positional only, so `check --root <tree>` silently checked the cwd.
+// A flag with no value is a usage error, not the current directory: `check
+// --root` used to run the battery against cwd and exit on whatever it found.
+const flagArgs = rest.slice(0, rest.indexOf('--') === -1 ? rest.length : rest.indexOf('--'))
+for (const name of ['--root', '--dir']) {
+  const at = flagArgs.indexOf(name)
+  if (at !== -1 && (!flagArgs[at + 1] || flagArgs[at + 1].startsWith('--'))) {
+    console.error(`coreforge ${cmd}: FAIL (${name} needs a value (got nothing))`)
+    process.exit(2)
+  }
+}
 const flagValue = (name) => {
-  const i = rest.indexOf(name)
-  return i !== -1 ? rest[i + 1] : undefined
+  const i = flagArgs.indexOf(name)
+  return i !== -1 ? flagArgs[i + 1] : undefined
 }
 const dir = resolve(flagValue('--root') || positional[0] || flagValue('--dir') || '.')
 // A path the tool cannot read is a usage error, not a finding: `check /nope`
@@ -505,8 +515,8 @@ async function checkTree(root, opts = {}) {
   let siteCfgData = {}
   if (existsSync(siteCfg)) {
     try {
-      siteCfgData = (await import(pathToFileURL(siteCfg).href)).default || {}
-      externalWeb = siteCfgData.web?.mode === 'external'
+      siteCfgData = await loadSiteConfig(root)
+      externalWeb = siteCfgData?.web?.mode === 'external'
     } catch (e) {
       printRefusal(verb, e && e.message ? e.message : String(e))
       return 1
@@ -559,7 +569,7 @@ async function checkTree(root, opts = {}) {
     // shell-only: the prose-flow law is the shell's own writing discipline, and
     // an adopter's markdown is the adopter's (`coreforge prose` is their verb).
     ['gates/check-prose.cjs', 'prose', 1, () => has('MANIFEST.md')],
-    ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
+    ['gates/check-routes.cjs', 'routes', 2, () => !docsOnly && !externalWeb && has('web/src/pages/routes.jsx')],
     // the nav feeds every page: an internal link with no route is a site-wide
     // 404, and route:check never looked at the links the site writes.
     ['gates/check-nav.cjs', 'nav', 2, () => needsSite],
@@ -575,7 +585,7 @@ async function checkTree(root, opts = {}) {
     // A page on both halves lives once, and one half has no template engine:
     // a Liquid token is printed by the landing and evaluated by the docs lane
     // (a fence does not help - Liquid runs before markdown). coreforge#445.
-    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => has('web/src/shared') && docs],
+    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => !docsOnly && !externalWeb && has('web/src/shared') && docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     // The generated config names a plugin; the Gemfile (the adopter's) must
@@ -598,7 +608,7 @@ async function checkTree(root, opts = {}) {
     ['gates/check-overlays.cjs', 'overlays', 2, () => web],
     ['gates/check-feedback.cjs', 'feedback', 2, () => web],
     ['gates/check-tooltip.mjs', 'tooltip', 2, () => web],
-    ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css')],
+    ['gates/check-apps.mjs', 'apps', 2, () => !docsOnly && !externalWeb && has('web/src/apps-menu.css')],
     // reads the shipped output, so it wakes once there is a build to read.
     // The shell ships three preset packs and an adopter may ship their own; a
     // recipe that does not normalize should fail here, not in the `create` that
@@ -610,7 +620,7 @@ async function checkTree(root, opts = {}) {
     // parse shows up twice (coreforge#261).
     ['gates/check-test-reach.cjs', 'test reach', 3, () => true],
     ['gates/check-static-profile.cjs', 'static profile', 2, () => dist],
-    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !externalWeb && has('web/public/theme-boot.js')],
+    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !docsOnly && !externalWeb && has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
     // shell's copy with the stamped one only when both exist, and every other
     // rule (shape, uploaders, registries, connectors) is about the tree's own
@@ -669,13 +679,23 @@ async function checkTree(root, opts = {}) {
   for (const [rel, name] of active) {
     if (DIST_GATES.has(rel) && distTargets.length > 1) {
       for (const target of distTargets) {
+        // Performance is a pre-build-safe gate: with no dist it skips. Head,
+        // shipped and static-profile only wake when at least one dist exists,
+        // so their missing target is a real failure (explicit --dist).
+        if (rel === 'gates/check-performance.cjs' && !has(target.dist)) {
+          console.log(`coreforge ${verb}: ${name} for ${target.name} (${target.dist}) skipped - no build yet`)
+          continue
+        }
         console.log(`coreforge ${verb}: ${name} for ${target.name} (${target.dist})`)
         const r = spawnSync(process.execPath, [gate(rel), '--root', root, '--dist', target.dist], { stdio: 'inherit' })
         if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED for ${target.name}`); failed++ }
       }
       continue
     }
-    const extra = DIST_GATES.has(rel) ? ['--dist', distRel] : []
+    // Performance stays pre-build-safe: a derived dist that does not exist is
+    // not the explicit claim `check-head`/`check-shipped` treat as a failure.
+    const performanceNoDist = rel === 'gates/check-performance.cjs' && !dist
+    const extra = DIST_GATES.has(rel) && !performanceNoDist ? ['--dist', distRel] : []
     const r = spawnSync(process.execPath, [gate(rel), '--root', root, ...extra], { stdio: 'inherit' })
     if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED`); failed++ }
   }
@@ -699,6 +719,10 @@ async function buildTree(root, argv = []) {
   const refusal = await siteRefusal(root)
   if (refusal) {
     printRefusal('build', refusal)
+    return 1
+  }
+  if (!existsSync(siteCfg) && existsSync(join(root, '.coreforge', 'stamp.json'))) {
+    console.error('build: FAIL (this tree has a coreforge stamp but no site.config.js - restore the identity or re-create the tree)')
     return 1
   }
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))

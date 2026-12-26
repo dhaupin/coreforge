@@ -105,6 +105,8 @@ test('a root with an invalid identity is refused before it renders', async () =>
       writeFileSync(join(nullDir, 'package.json'), JSON.stringify({ name: 'nullish', version: '1.0.0' }))
       writeFileSync(join(nullDir, 'site.config.js'), 'module.exports = []\n')
       await assert.rejects(() => resolveBlock('docs-shell', { root: nullDir }), /must export an identity object/)
+      writeFileSync(join(nullDir, 'site.config.js'), 'module.exports = null\n')
+      await assert.rejects(() => resolveBlock('docs-shell', { root: nullDir }), /must export an identity object|expected an object/)
     } finally { rmSync(nullDir, { recursive: true, force: true }) }
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

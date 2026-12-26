@@ -57,6 +57,18 @@ test('an unknown flag is refused by name, for every verb (issue #404)', () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 });
 
+test('--root and --dir without a value are refused before the verb runs', () => {
+  const dir = tmp();
+  try {
+    for (const args of [['check', '--root'], ['sync', '--dir'], ['build', '--root', '--check'], ['doctor', '--root'], ['release-notes', '--root']]) {
+      const res = cli(args, { cwd: dir });
+      assert.equal(res.status, 2, `${args.join(' ')}: ${res.stdout}${res.stderr}`);
+      assert.match(res.stderr, /--(?:root|dir) needs a value \(got nothing\)/, args.join(' '));
+      assert.doesNotMatch(res.stderr, /node:internal/, `${args.join(' ')} leaked a stack trace`);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+});
+
 test('a known flag still reaches its verb (the guard is a gate, not a wall)', () => {
   // Run in an empty tree: the verb then fails for its own reason (no tree, no
   // args). The point is which sentence answers - a refusal from the guard means
@@ -71,7 +83,7 @@ test('a known flag still reaches its verb (the guard is a gate, not a wall)', ()
     publish: ['declare', '--check'],
     'verify-release': ['--npm'],
     release: ['cut', '--date', '2026-12-21'],
-    'release-notes': ['--root'],
+    'release-notes': ['--root', '.'],
     'lint-packs': ['--deep'],
     prose: ['--check'],
     blocks: ['--profile', 'docs-shell'],
@@ -633,6 +645,23 @@ test('a tree verb refuses a path that is not a directory, by name (issue #350)',
   try {
     const res = cli(['create', join(dir, 'fresh'), '--name', 'Fresh', '--url', 'https://fresh.example', '--repo', 'acme/fresh']);
     assert.notEqual(res.status, 2, `create must still scaffold into a new directory: ${res.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('sync refuses a file where a parent of a derived surface belongs', () => {
+  const dir = tmp();
+  try {
+    writeFileSync(join(dir, 'site.config.js'), readFileSync(join(REPO_ROOT, 'site.config.js'), 'utf8'));
+    mkdirSync(join(dir, 'web', 'src', 'shared'), { recursive: true });
+    writeFileSync(join(dir, 'web', 'src', 'shared', 'why.md'), readFileSync(join(REPO_ROOT, 'web', 'src', 'shared', 'why.md'), 'utf8'));
+    writeFileSync(join(dir, 'docs'), 'not a directory\n');
+    const res = cli(['sync', dir]);
+    assert.equal(res.status, 2, res.stdout + res.stderr);
+    assert.match(res.stderr, /a parent of a derived surface is not a directory[\s\S]*docs/);
+    assert.doesNotMatch(res.stderr, /node:fs:/, 'sync leaked a stack trace');
+    assert.equal(readFileSync(join(dir, 'docs'), 'utf8'), 'not a directory\n', 'the file was left alone');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
