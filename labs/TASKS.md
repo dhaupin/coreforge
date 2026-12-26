@@ -2432,3 +2432,10 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **`publish declare`** - passing a hardcoded `false` into `applyPublishers` erased a tree's `release.refuseZero` on every re-render, and the lane then shipped without the 0.x gate. Declare now preserves the value when the caller does not ask to change it, and renders from the value it wrote.
 - **`check-stamp-receipt`** - a non-`coreforge` package with a `MANIFEST.md` is an adopter, not the shell; its receipt names the installed coreforge version. The gate now skips it by package name instead of comparing the receipt to the adopter's own version.
 - **Receipts** - `tests/publish-render.test.cjs` pins the preserved `refuseZero` and the rendered `0.*` gate; `tests/stamp-receipt.test.cjs` pins the non-coreforge skip. Monoforge then runs `coreforge doctor` with 0 fails, `npm run check` green, and stamps a repo whose docs layout and CI lanes come from a fresh coreforge render.
+
+## 2026-12-26 - 1.11.0 corpus promoted to main (release held)
+
+- **Merged** - #507 (T376 blocks + T377 adopter receipt/`refuseZero`) into `staging` as `b449fa2`, then promoted `staging` -> `main` as `3cd5e33` (PR #509, `--merge` so staging stays an ancestor).
+- **Why** - coreforge#508 (filed from Gistory) asked for a 1.11.0 corpus that includes T372/T373/T375; the old `core/1.11.0-integration` at `2fcb339` predates them. Main at `3cd5e33` is now the release corpus; the integration branch is superseded.
+- **Not done** - no tag and no npm publish: the maintainer held the cut for this session. Gistory can pin `archive/3cd5e33.tar.gz` until the release; appstruct's scratch update to 1.11.0 passes doctor 47/0, check 36/0, build 7/7.
+- **Next** - `coreforge release cut 1.11.0` from `main` when the hold lifts, then appstruct -> 1.11.0, gistory -> `^1.11.0`, monoforge -> 1.11.0 + `sync:blocks`.
