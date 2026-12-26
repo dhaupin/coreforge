@@ -36,6 +36,29 @@ test('the renderer escapes HTML instead of trusting the source', async () => {
   assert.match(renderMarkdown('<script>alert(1)</script>'), /&lt;script&gt;/)
 })
 
+test('the renderer renders GFM pipe tables instead of leaking raw rows', async () => {
+  const { renderMarkdown } = await renderer()
+  const html = renderMarkdown('| File | What |\n| --- | --- |\n| `a` | <b> |\n')
+  assert.match(html, /<div class="table-scroll"><table><thead><tr><th>File<\/th><th>What<\/th><\/tr><\/thead>/)
+  assert.match(html, /<tbody><tr><td><code>a<\/code><\/td><td>&lt;b&gt;<\/td><\/tr><\/tbody>/)
+  assert.doesNotMatch(html, /^\|/m)
+  assert.match(renderMarkdown('File | What\n--- | ---\na | b\n'), /<th>File<\/th><th>What<\/th>/)
+})
+
+test('a shared page table renders as a table on the landing', async () => {
+  const { renderMarkdown } = await renderer()
+  const { sharedPages } = await shared()
+  const hasTable = (page) => page.body.split('\n').some((line, i, lines) =>
+    line.trim().startsWith('|') && i + 1 < lines.length && /^\|?\s*:?-{3,}/.test(lines[i + 1].trim()))
+  const pages = sharedPages(REPO).filter(hasTable)
+  assert.ok(pages.length, 'the shared pages still carry at least one table')
+  for (const page of pages) {
+    const html = renderMarkdown(page.body)
+    assert.match(html, /<table>/, `${page.file} table renders on the landing`)
+    assert.doesNotMatch(html, /^\|/m, `${page.file} leaves no raw table row`)
+  }
+})
+
 test('every shared page has a body and the frontmatter the projection needs', async () => {
   const { sharedPages } = await shared()
   const pages = sharedPages(REPO)

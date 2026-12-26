@@ -2341,3 +2341,10 @@ A base collision, caught by CI: this entry was allocated as T359 and the docs-fo
 
 Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 = 928; `npm run check` 0; `npm run lint:docs` 9/9; `npm run template` no diff; local Jekyll build clean.
 
+
+### T368-CORE-657ZY 2026-12-26 - shared page tables render on the landing
+
+- **Found** - while screenshotting the dogfood for the #153 CSS inventory, `/what` showed a literal `| File | What it carries |` paragraph. `web/src/shared/what.md` carries two pipe tables, and `sync` projects them into the docs lane where Jekyll renders them; `web/src/components/markdown.js` had no table branch, so the landing rendered the raw rows.
+- **Fix** - added a dependency-free GFM pipe-table branch (header, separator, body, bare or leading-pipe form), escaped and inline-formatted cells, and the `.table-scroll` wrapper the content layer already styles. The renderer comment and `AGENTS.md` house rule now name pipe tables in the shared subset.
+- **Receipt** - `tests/shared-content.test.cjs` renders a table with escaped HTML and a bare GFM table, and walks every shared page that carries a table so a future page cannot regress to raw rows. `templates/site/` regenerated; the landing build rendered `/what` as a real table.
+- **Verified** - `node --test tests/shared-content.test.cjs` 12/12, `npm test` 937 tests (937 pass, 0 skipped), `npm run check` 51 gates / 1 skipped / 0 fail, `doctor: 0 fail(s) - PASS`, `lint:docs` 0, `npm run build --prefix web` 7/7 pages, `sync:check` and `template:check` PASS.
