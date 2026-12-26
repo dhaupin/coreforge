@@ -2490,3 +2490,11 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Config ownership** - `lib/providers/config.mjs` is a narrow lexer edit over `site.config.js`: comments, spreads, nav, routes, and formatting stay put; a shape it cannot edit refuses by name. Both config and lock writes use sibling temp + rename.
 - **Receipt** - `tests/providers.test.cjs` now covers add/remove, refusal with unchanged bytes, and CLI add/remove; `docs/shell-cli.md` row, `changelog.d/t385-core-6ysvt.md`.
 - **Next** - `check-integrations`/doctor lock drift, then the island contract (`data-pre-props`, lazy registry, `check-islands`) and site-owned starter registration.
+
+## 2026-12-26 - app providers slice 3: lock gate + islands contract (T386-CORE-066DH)
+
+- **Lock gate** - `lib/gates/check-integrations.mjs` is tier 2 and wakes with `site.config.js`: it resolves every declared provider, compares the committed `coreforge.providers.lock.json` (source, version, roles, capabilities, files, hooks, env names, descriptor path/hash), and refuses a missing lock, a stale/extra entry, descriptor drift, or a missing provider by name. A built-in seed is allowed with a warning; a malformed lock is named through the JSON reader.
+- **Islands** - `web/src/islands.js` now accepts component or `{ load }` lazy registry entries, passes the JSON object from `data-pre-props`, keeps the fallback visible until a component resolves, and retries after a load failure. `web/src/AppIslands.jsx` documents both shapes; it stays site-owned.
+- **Island gate** - `lib/gates/check-islands.mjs` is tier 2: every literal placeholder has a registry entry, registry names are unique, and `data-pre-load` is `eager`, `visible`, or `idle`. The browser engine fails soft; this makes the source failure CI-visible.
+- **Receipt** - `tests/check-integrations.test.cjs` (7), `tests/check-islands.test.cjs` (6), `MANIFEST.md` rows, `changelog.d/t386-core-066dh.md`; `npm run check` runs both gates and the full suite covers the new tests.
+- **Next** - site-owned starter registration for an added provider (`app add` writing the registry/island scaffold), then the external/root app examples and railyard recipe JSON.

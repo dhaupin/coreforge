@@ -380,7 +380,7 @@ test('check --all and doctor stay green on a root app', () => {
     const doc = run([CLI, 'doctor', dir])
     const dout = `${doc.stdout}${doc.stderr}`
     assert.equal(doc.status, 0, dout)
-    assert.match(dout, /coreforge doctor: 30 gate\(s\) ran/)
+    assert.match(dout, /coreforge doctor: 31 gate\(s\) ran/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

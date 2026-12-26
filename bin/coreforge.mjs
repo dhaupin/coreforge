@@ -787,6 +787,12 @@ async function checkTree(root, opts = {}) {
     // `check-apps` reads the roster in site.config.js, not the web menu file:
     // an external app can own its menu at another path and still declare apps.
     ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css') || (Array.isArray(siteCfgData?.apps) && siteCfgData.apps.length > 0)],
+    // The island registry is site-owned; a placeholder with no entry silently
+    // leaves the fallback visible at runtime, so the source is graded in CI.
+    ['gates/check-islands.mjs', 'islands', 2, () => !docsOnly && !externalWeb && has('web/src/AppIslands.jsx')],
+    // integrations are optional; once a site declares one, its data-only
+    // descriptor and the committed provider lock must agree.
+    ['gates/check-integrations.mjs', 'integrations', 2, () => existsSync(siteCfg)],
     // reads the shipped output, so it wakes once there is a build to read.
     // The shell ships three preset packs and an adopter may ship their own; a
     // recipe that does not normalize should fail here, not in the `create` that
