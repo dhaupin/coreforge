@@ -87,6 +87,7 @@ docs/                   the Jekyll docs rig - the dogfood (index, why, what, how
                         an entry: check-docs-links refuses a page the menu does not reach
 .github/workflows/      docs-deploy.yml (a thin caller of the one docs lane in dhaupin/freestruct) + publish.yml (npm OIDC) + test.yml (the shell battery) + staging-ff-sync.yml
 labs/TASKS.md           the rolling work log - append entries as you ship
+labs/prd-app-providers.md  the 1.11 provider/attachment contract (design; not implemented yet)
 MANIFEST.md             every receipted file -> source SHA + engine pins (not a complete index)
 packs/README.md         the /packs contract (see below) - packs live in packs/public/<name>/
 ```

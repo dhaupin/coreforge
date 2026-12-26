@@ -30,7 +30,7 @@ One file, appended per landing/session, newest last, with receipts (files, gates
 
 ## Open asks (carry forward until landed)
 
-- _none yet - the 0.9.0 scaffold cut is the first entry below._
+- **1.11 app providers** - the contract is captured in `labs/prd-app-providers.md` (T383-CORE-8T043); slice 1 is the read-only descriptor/resolver/plan CLI.
 
 ---
 
@@ -2467,3 +2467,11 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Islands** - `web/src/AppIslands.jsx` is now site-owned: its own comment invites a site to register components, but the classifier read it as shell code, so an island table was an update conflict/overwrite. The engine (`web/src/islands.js`) stays shell-owned.
 - **Receipt** - `changelog.d/t382-core-v8pbd.md`; `tests/cli.test.cjs`, `tests/publish-lane-invariants.test.cjs`, `tests/release-verbs-named.test.cjs`, `tests/update.test.cjs`, `tests/content-shell.test.cjs`.
 - **Verify** - `npm test` 1009 pass / 0 fail (twice); `publish-render`, `publish-lane-invariants`, `release-verbs-named`, `update`, and `cli` pass.
+
+## 2026-12-26 - app providers: the 1.11 attachment contract (T383-CORE-8T043)
+
+- **The ask** - make appstruct easy to adopt without the "agency injected its stack" shape: one coreforge site must accept a full app platform, one a la carte capability, or an independently built package, then grow from static to islands to a full external app without rewriting the site. Railyard stays the orchestrator; coreforge owns build and the contract.
+- **The shape** - `labs/prd-app-providers.md` captures the full design: a data-only `coreforge.provider@1` descriptor (roles, capabilities, client islands, server, build, env, required hooks), `site.config.js` `integrations[]` plus a committed provider lock, one resolver for platform/a-la-carte/independent/builder paths, the static -> islands -> external ladder, named hooks, the prestruct-like island contract, `coreforge app plan/add/remove/list/validate/doctor` and `--json` for railyard.
+- **The boundary** - coreforge is the host, not the platform. Appstruct keeps its own runtime/project and ships a descriptor; coreforge never imports appstruct or gives it a special config branch. Providers cannot rewrite identity, theme, nav, or pages. Every add is planned, quoted, and reversible.
+- **Context** - #477 shipped the external root/nested app shape; T382-CORE-V8PBD made `web/src/AppIslands.jsx` site-owned and hardened release/CLI inputs. This document is the next slice's contract, not an implementation.
+- **Next** - slice 1: descriptor schema, resolver, and read-only `coreforge app list/plan/validate --json` with fixture providers, appstruct as the first descriptor fixture.
