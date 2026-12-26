@@ -2341,3 +2341,10 @@ A base collision, caught by CI: this entry was allocated as T359 and the docs-fo
 
 Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 = 928; `npm run check` 0; `npm run lint:docs` 9/9; `npm run template` no diff; local Jekyll build clean.
 
+
+### T367-CORE-MANR6 2026-12-26 - update --check stops claiming a write it never makes (coreforge#491)
+
+- **What the issue asked** - `update --check` and `--dry-run` printed `would change: site.config.js, web/src/pages/Kit.jsx, web/src/themes/default.css`, but the write run changed none of them: `report.siteChanged` is a site-owned notice, not a mutation. The label and the `next: run coreforge update to write those` line sent an adopter to a write that only re-baselines the receipt.
+- **The fix** - `siteChanged` leaves the `WOULD` mutation vocabulary and gets one label in both modes, `site-owned drift (kept): <files>`. A new `mutations` count separates actual writes from notices: `changed` still includes the drift (so `--check` exits 1), but the generic `next: run coreforge update to write those` only appears when there is a real write. Read-only mode adds `next: run coreforge update to re-baseline the receipt for those site-owned files - their bytes are left alone`.
+- **Receipt** - `tests/update.test.cjs` adds the same-fixture check/dry-run/write test: the `site-owned drift (kept):` line is byte-identical in all three runs, `README.md` keeps the site's bytes, and the next `--check` is `up to date`. The existing `siteChanged: README.md` assertion moves to the new label, and `docs/shell-cli.md` documents the label.
+- **Verified** - `node --test tests/update.test.cjs` 29/29; `npm test` 936 tests (933 pass, 3 skipped), `npm run check` 48 gates / 4 skipped / 0 fail, `doctor: 0 fail(s) - PASS`, `npm run lint:docs` 0, `sync:check` and `template:check` PASS.
