@@ -14,7 +14,7 @@ const { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync,
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { classify, webRoot, webDist, identityView, themeView } = require('../lib/ownership.mjs')
+const { classify, webRoot, webDist, identityView, themeView, webApps } = require('../lib/ownership.mjs')
 
 const REPO = resolve(dirname(__filename), '..')
 const CLI = join(REPO, 'bin', 'coreforge.mjs')
@@ -119,6 +119,16 @@ test('defaults are the shell layout: a stamp with no web.root is unchanged', () 
   assert.equal(themeView(nested), 'app/styles/tokens.css')
   assert.equal(webRoot({ web: { mode: 'external', root: '.' } }), '')
   assert.equal(webDist({ web: { mode: 'external', root: '.' } }), 'dist')
+  const fleet = { web: { mode: 'external', apps: [
+    { root: 'web/one' },
+    { root: 'app', dist: 'out', identityView: 'lib/site.ts', tokens: false },
+  ] } }
+  assert.equal(webRoot(fleet), 'web/one')
+  assert.equal(webDist(fleet), 'web/one/dist')
+  assert.deepEqual(webApps(fleet).map((app) => [app.name, app.root, app.dist, app.identityView, app.tokens]), [
+    ['one', 'web/one', 'web/one/dist', 'web/one/src/site.config.js', 'web/one/src/themes/active.css'],
+    ['app', 'app', 'app/out', 'app/lib/site.ts', null],
+  ])
 })
 
 test('the classifier: a root app owns its entry, src/, configs, functions and migrations', () => {

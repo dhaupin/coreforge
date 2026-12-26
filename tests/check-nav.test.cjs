@@ -101,6 +101,24 @@ test('docs.enabled:false leaves an app-owned docs nav alone', () => {
   }
 });
 
+test('an external app owns its nav vocabulary, even with a stale shell route list', () => {
+  const dir = stamp();
+  try {
+    const cfg = join(dir, 'site.config.js');
+    const src = readFileSync(cfg, 'utf8');
+    const external = src
+      .replace(/web:\s*\{\s*mode:\s*'shell',?\s*\},?/, "web: { mode: 'external', root: '.' },")
+      .replace(/nav:\s*\[/, "nav: [\n    { label: 'App-only', to: '/app-only' },");
+    assert.notEqual(external, src, 'fixture could not switch to an external app');
+    writeFileSync(cfg, external);
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /the app owns its route table/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a docs nav.yml that does not parse fails instead of passing the battery (#351)', () => {
   const dir = stamp();
   try {

@@ -78,12 +78,12 @@ Every path must stay inside the tree: an absolute path or a `..` segment is refu
 | `<root>/src/site.config.js` and `<root>/src/themes/active.css` (generated; the app imports both, and `identityView`/`tokens` move them) | the paper token, the no-flash boot, the webmanifest |
 | | `functions/`, `migrations/`, the service worker |
 
-What changes, all of it covered by `tests/web-external.test.cjs` and `tests/web-root.test.cjs`:
+What changes, all of it covered by `tests/web-external.test.cjs`, `tests/web-root.test.cjs` and `tests/web-apps.test.cjs`:
 
 - **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `<root>` path the shell did not generate, and the receipt drops the rows it used to claim. A root-level app's `index.html`, `src/`, `vite.config.*`, `ssr.config.js`, `functions/` and `migrations/` classify as the site's. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
 - **`sync` stops writing the shell's web projections** (`<root>/src/theme-paper.js`, `<root>/public/theme-boot.js`, `<root>/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports, at `identityView` and `tokens` or their defaults. `sync --check` agrees, so an app's own paper file is not called drift.
 - **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root <root>, dist <dist>); the identity, docs and output gates run against <dist>`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons, layout, mount and brand-census gates grade a layout the shell cannot see; the identity, docs, nav, meta, lock and output gates still apply, with `--dist` set from the identity, and the route-registry gate runs only when the shell's own `web/src/pages/routes.jsx` is there. The profile gate still rejects an unknown profile, but it does not require the external app to duplicate the shell's `/`, `/terms` and `/privacy` routes in `site.config.js` - those routes live in the app's own `ssr.config.js`. A tree that sets `docs.enabled: false` keeps its own docs rig (or none): `check-nav` does not grade its `docs/_data/nav.yml` against coreforge's permalinks, and `update` does not add the coreforge docs workflow back. The shipped leg reads the app's `poststruct.config.js` or `.mjs` as well as `.json` and preserves its `checks`, `packs`, `language.textDirs`, `scope.is404` and `maxWarnings`; a JS config (Gistory and Vant both ship one) is the tree's authoritative audit contract, not a reason to fall back to the shell defaults.
-- **`coreforge build` runs the app's own script in its own root**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
+- **`coreforge build` runs each app's own script in its own root**, then `build.postbuild` once (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits per declared `dist`, so every surface is held to the family's page contract.
 
 The two shapes that convert cleanly today are the root app and the nested app:
 
@@ -98,6 +98,23 @@ web: { mode: 'external', root: 'web/dashboard', dist: 'dist', build: 'build', id
 ```
 
 Use `false` for a view the app does not import. Leaving `identityView` or `tokens` unset makes `sync` write the default projection under the app root; that is right only for an app that imports it, and `sync` refuses to overwrite an existing file it did not generate.
+
+An app that ships more than one built surface under one identity (Vant has a dashboard, a home page and a relay) names the fleet instead of one root (Vant #816):
+
+```js
+web: {
+  mode: 'external',
+  apps: [
+    { name: 'dashboard', root: 'web/dashboard', build: 'build', identityView: false, tokens: false },
+    { name: 'home', root: 'web/home', build: 'build', identityView: false, tokens: false },
+    { name: 'relay', root: 'web/relay', build: 'build', identityView: false, tokens: false },
+  ],
+},
+```
+
+Each entry takes the same `root`, `dist`, `build`, `identityView` and `tokens` as the single-app form; `root` is required, `dist` defaults to `<root>/dist`, `build` to `build` in that root, and the view paths follow `identityView`/`tokens` with their usual defaults. `web.apps` cannot be combined with a top-level `web.root`, `web.dist`, `web.build`, `web.identityView` or `web.tokens` - put every field in the entry it belongs to. Duplicate roots and duplicate dists are refused by name, and every root must already exist.
+
+A fleet is one identity and one docs/release lane with several outputs: `sync` writes the identity and token views for every app that asks (shared paths are deduped), `build` runs each app's script in its own root and audits every declared `dist`, and `check` runs the head, shipped, performance and static-profile gates once per dist and the lock gate over every app's manifest/lock pair. The skip line names the whole fleet (`web apps web/dashboard -> web/dashboard/dist, web/home -> ...`) instead of one root. `update` leaves every app root alone, including the root app's `index.html` and `src/` and every nested `web/<name>/` tree. A Pages project still serves one output: point each surface's project at its own root and build, while coreforge holds them to the same identity and audits all of them.
 
 `create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, set the root fields, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
 
