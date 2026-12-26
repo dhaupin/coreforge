@@ -2375,3 +2375,9 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Receipt** - `tests/docs-rig.test.cjs` pins the search sink changes; `tests/shared-content.test.cjs` asserts `javascript:`, `data:`, and `//evil.example` links collapse to `#` while https, mailto, root-relative, and bare relative links survive. Both docs layout and renderer are regenerated into `templates/site/`.
 - **Security scan** - `npm audit --omit=dev` (root and `web/`) found 0 vulnerabilities. No tokens or secrets are introduced; the docs search remains a static same-origin call.
 - **Verified** - `node --test tests/docs-rig.test.cjs` 6/6, `node --test tests/shared-content.test.cjs` 11/11, `npm test` 937 tests (937 pass), `npm run check` 51 gates / 1 skipped / 0 fail, `doctor: 0 fail(s) - PASS`, `lint:docs` 0, `lint:pins` 26 refs all SHA-pinned, `sync:check` and `template:check` PASS, `npm run build --prefix web` 7/7 pages, `npm audit --omit=dev` 0 vulnerabilities (root and `web/`).
+
+### T370-CORE-8XAX6 2026-12-26 - QA matrix repairs
+
+- **Found** - `labs/qa-matrix.sh` printed `CREATE-FAIL docs-only` and a failing `landing-nodocs` doctor but exited 0, so a green shell hid two stale fixtures. The docs-only fixture's description was 63 chars (the identity window is 70-165), and the docs-off edit looked for `docs: { host:` while the generated config now puts `enabled: true` first, so the "no docs" tree still had docs and failed `DOCS LINKS` / `THEME-PARITY`.
+- **Fix** - lengthened the fixture description, rewrote the docs-off edit to flip `enabled: true` with an assert that the shape was found, made the CLI path repo-relative, and made the matrix exit 1 on any `CREATE-FAIL` / `DOCTOR-FAIL`. Suppressed the initial `landing-nodocs` line so the cell reports once.
+- **Receipt** - `bash labs/qa-matrix.sh` now prints 15 `OK` cells (12 profile x publisher x theme, 2 docs-only, 1 landing with docs disabled) and `QA MATRIX: PASS`; `bash -n` clean.
