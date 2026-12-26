@@ -7,7 +7,7 @@ Everything in a __NAME__ tree is one of three things: generated from the identit
 
 ## The identity
 
-`site.config.js` is the only file that knows who the site is. It holds the name, the public URL, the docs mount and base path, the theme pack and its localStorage keys, the nav vocabulary, the route table (which drives the sitemap and the prerender list), the app roster, and the maker line.
+`site.config.js` is the only file that knows who the site is. It holds the name, the public URL, the docs mount and base path, the theme pack and its localStorage keys, the nav vocabulary, the route table (which drives the sitemap and the prerender list), the app roster, the maker line, and the `web` switch - the shell's landing, or an external app at its own `root`.
 
 The bundle imports it directly. The three surfaces that cannot import JavaScript - Jekyll's `_config.yml`, the after-build layer's YAML, and the web manifest - are generated from it, and each generated file says so in its own header. A literal of the product name outside that file is a refusal, not a warning: that is the brand census.
 
@@ -29,6 +29,8 @@ The bundle imports it directly. The three surfaces that cannot import JavaScript
 | `docs/assets/site.css` | the docs chrome: header, sidebar, search modal |
 | `docs/assets/apps-menu.css` | the app roster's menu, in the pack's tokens |
 | `docs/_data/nav_packages.yml` | a package's section, written only when `docs.packages` is declared |
+
+An external app names `web.root`, so the web-generated files land under that root instead of `web/`; `theme-paper.js`, `theme-boot.js` and `site.webmanifest` are skipped because the app owns them, while `identityView` and `tokens` move the two files it imports (either may be `false`). DEPLOY.md at the repo root carries the full contract.
 
 A tree that shares its docs between packages gets one more generated surface per package; the docs lane's *A monorepo's docs* page is the reference for that axis. (It is a docs page, so it is not linked from here: this page renders on both halves, and the landing has no `/packages/` route to land on.)
 

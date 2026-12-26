@@ -104,7 +104,7 @@ export default {
   // An external web adopts an existing app (`update --adopt`); `create` stamps
   // the shell's web, so it always writes mode 'shell'. An app outside `web/`
   // names `root` ('.' for the repo root), `dist`, `build`, and optionally
-  // `identityView`/`tokens` - see DEPLOY.md.
+  // `identityView`/`tokens`; those paths are relative to `root` - see DEPLOY.md.
   web: {
     mode: 'shell',
   },

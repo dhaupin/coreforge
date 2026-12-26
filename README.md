@@ -21,6 +21,8 @@ Status: **1.10.5, the family pins move together.** The four engines the battery 
 | `.github/workflows/` | `docs-deploy.yml` (thin caller of THE one docs lane, `dhaupin/freestruct`'s `docs-lane.yml`), `publish.yml` (npm Trusted Publishing OIDC template), `test.yml` (the shell's own battery), `staging-ff-sync.yml` (fast-forward staging to main after a promotion) |
 | `MANIFEST.md`    | the receipts: every extracted file -> its source repo+SHA, engine pins, and the one review rule for bumping them   |
 
+An app that already has a web half does not need the landing rig: `web: { mode: 'external' }` keeps coreforge on the identity, docs and release lanes, names the app's `root`, `dist` and `build`, and leaves its entry, layout and routes to the site. DEPLOY.md carries the full contract, including the root-level shape and the output audits.
+
 ## The map (with the sibling docs)
 
 - [AGENTS.md](./AGENTS.md) - agent cheat sheet: layout, house rules, the version protocol, and the commands to run before any push

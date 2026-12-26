@@ -578,7 +578,7 @@ async function checkTree(root, opts = {}) {
     ['gates/check-theme-parity.cjs', 'theme parity', 2, () => web && !docsOnly && !docsOff],
     // a manifest and its lock are one claim; `npm ci` refuses the pair when
     // they drift, and only a clean install notices (issue #203).
-    ['gates/check-lock.cjs', 'lock', 2, () => has('web/package-lock.json') || has('package-lock.json')],
+    ['gates/check-lock.cjs', 'lock', 2, () => has('package-lock.json') || (webRoot(siteCfgData) ? has(`${webRoot(siteCfgData)}/package-lock.json`) : false)],
     ['gates/check-language.cjs', 'language', 2, () => true],
     // The docs half is the condition, not a marker file: `docs/fiction` was
     // never created by anything the shell ships, so the gate was unreachable

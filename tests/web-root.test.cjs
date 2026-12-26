@@ -10,7 +10,7 @@
 // pre-477 stamp.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } = require('node:fs')
+const { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, renameSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
 const { spawnSync } = require('node:child_process')
@@ -112,9 +112,9 @@ test('defaults are the shell layout: a stamp with no web.root is unchanged', () 
     assert.equal(identityView(site), 'web/src/site.config.js')
     assert.equal(themeView(site), 'web/src/themes/active.css')
   }
-  const nested = { web: { mode: 'external', root: 'app', dist: 'build-out', identityView: 'app/lib/site.ts', tokens: 'app/styles/tokens.css' } }
+  const nested = { web: { mode: 'external', root: 'app', dist: 'build-out', identityView: 'lib/site.ts', tokens: 'styles/tokens.css' } }
   assert.equal(webRoot(nested), 'app')
-  assert.equal(webDist(nested), 'build-out')
+  assert.equal(webDist(nested), 'app/build-out')
   assert.equal(identityView(nested), 'app/lib/site.ts')
   assert.equal(themeView(nested), 'app/styles/tokens.css')
   assert.equal(webRoot({ web: { mode: 'external', root: '.' } }), '')
@@ -133,7 +133,7 @@ test('the classifier: a root app owns its entry, src/, configs, functions and mi
   assert.equal(classify('site.config.js', site), 'site')
   assert.equal(classify('docs/index.md', site), 'site')
   // a nested root owns its own prefix, not the repo root
-  const nested = { web: { mode: 'external', root: 'app', identityView: 'app/lib/site.ts' } }
+  const nested = { web: { mode: 'external', root: 'app', identityView: 'lib/site.ts' } }
   assert.equal(classify('app/src/App.tsx', nested), 'site')
   assert.equal(classify('app/index.html', nested), 'site')
   assert.equal(classify('app/lib/site.ts', nested), 'generated')
@@ -371,6 +371,80 @@ test('check --all and doctor stay green on a root app', () => {
     const dout = `${doc.stdout}${doc.stderr}`
     assert.equal(doc.status, 0, dout)
     assert.match(dout, /coreforge doctor: 30 gate\(s\) ran/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+
+test('a nested root keeps dist, views and build relative to the app', () => {
+  const dir = rootApp()
+  try {
+    const app = join(dir, 'app')
+    mkdirSync(app, { recursive: true })
+    for (const name of ['src', 'index.html', 'vite.config.ts', 'ssr.config.js', 'build.cjs', 'functions', 'migrations']) {
+      renameSync(join(dir, name), join(app, name))
+    }
+    // a monorepo app carries its own package and install
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'app', private: true, scripts: { 'app:build': 'node build.cjs' } }, null, 2) + '\n')
+    writeFileSync(join(app, 'package-lock.json'), JSON.stringify({
+      name: 'app', lockfileVersion: 3, requires: true,
+      packages: { '': { name: 'app', scripts: { 'app:build': 'node build.cjs' } } },
+    }, null, 2) + '\n')
+    mkdirSync(join(app, 'node_modules'), { recursive: true })
+    // the old default views moved with src/; the nested app chooses new ones
+    rmSync(join(app, 'src', 'lib'), { recursive: true, force: true })
+    rmSync(join(app, 'src', 'themes'), { recursive: true, force: true })
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8')
+      .replace("root: '.'", "root: 'app'")
+      .replace("identityView: 'src/lib/site.config.ts'", "identityView: 'lib/site.config.ts'"))
+    const synced = run([CLI, 'sync', dir])
+    assert.equal(synced.status, 0, `${synced.stdout}${synced.stderr}`)
+    assert.ok(existsSync(join(app, 'lib', 'site.config.ts')))
+    assert.ok(existsSync(join(app, 'src', 'themes', 'active.css')))
+    const built = run([CLI, 'build', dir, '--verify'])
+    const bout = `${built.stdout}${built.stderr}`
+    assert.equal(built.status, 0, bout)
+    assert.ok(existsSync(join(app, 'dist', 'index.html')))
+    assert.equal(existsSync(join(dir, 'dist')), false, 'dist is relative to the app root')
+    const checked = run([CLI, 'check', dir])
+    const cout = `${checked.stdout}${checked.stderr}`
+    assert.equal(checked.status, 0, cout)
+    assert.match(cout, /web root app, dist app\/dist/)
+    assert.match(cout, /HEAD: PASS/)
+    assert.match(cout, /SHIPPED: PASS/)
+    assert.match(cout, /PERF: PASS/)
+    assert.match(cout, /graded: app\/package\.json \+ app\/package-lock\.json/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a missing web.root is refused before sync creates a tree', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("root: '.'", "root: 'app'"))
+    const r = run([CLI, 'sync', dir])
+    assert.notEqual(r.status, 0)
+    assert.match(`${r.stdout}${r.stderr}`, /web\.root "app" does not exist as a directory/)
+    assert.equal(existsSync(join(dir, 'app')), false, 'sync must not invent the app root')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the view paths carry the extension their consumer imports', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("identityView: 'src/lib/site.config.ts',", "identityView: 'src/lib/site.config.json',\n    tokens: 'src/theme.js',"))
+    const r = run([CLI, 'check', dir])
+    const out = `${r.stdout}${r.stderr}`
+    assert.notEqual(r.status, 0)
+    assert.match(out, /web\.identityView must name a JavaScript\/TypeScript module/)
+    assert.match(out, /web\.tokens must name a \.css file/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -57,6 +57,10 @@ npx __COREFORGE_CLI__ update
 
 `update` moves the shell into the tree without clobbering the site, and reports what it found: files it replaced, files the site had changed, and a `needs:` list for any hook the new version imports that this tree lacks. `--check` reports without writing, and `--write-needs` seeds the missing hooks.
 
+## Already have an app?
+
+`create` stamps the shell's landing, which is the wrong start for an app that already has an entry, layout and routes. Set `web: { mode: 'external' }` in `site.config.js` and name that half: `root` (`.` is the repo root), `dist`, `build`, and optionally `identityView`/`tokens`. __NAME__ keeps the identity, the docs lane, the release lanes and the output audits; `update` never touches the app's files, and `check` names the web-source gates it skips. Run `npx __COREFORGE_CLI__ update --adopt` once for the baseline receipt. DEPLOY.md at the repo root carries the full contract, including path safety and the generated views.
+
 ## When it refuses
 
 A refusal names the file and the line, and it stops at the first one. A generated file that has drifted says so and asks for `sync`. A literal in a stylesheet names the declaration and the token it wanted. A docs page missing a frontmatter field names the field. The point is that a red is a fix, not a mystery, and the next run proves it.
