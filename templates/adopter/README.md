@@ -17,6 +17,8 @@ npm run docs           # build the docs (needs Ruby + bundler)
 
 `npm test` runs the gates (`coreforge check`). `npm run sync` regenerates the docs config, the webmanifest, and the other non-JS surfaces from `site.config.js`; `npm run sync:check` refuses drift. `npx coreforge doctor` is the full truth battery.
 
+An external app runs its own install and build in `web.root`; the `--prefix web` commands above are the shell's default.
+
 ## Identity
 
 Edit `site.config.js`. It is the one identity file: the docs config, the webmanifest, and the SSR config all derive from it, and the brand census refuses a literal that lives anywhere else. The landing copy lives in `web/src/pages/Home.jsx`; the docs home in `docs/index.md`.

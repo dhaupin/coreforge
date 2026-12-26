@@ -12,6 +12,8 @@ Create a Pages project connected to __REPO_URL__. Use:
 
 The build runs `prestruct build`: it prerenders every route into `dist/`, writes `dist/robots.txt` from the `robots` block in `site.config.js`, and repairs the 404. Set the custom domain in the Pages project (the canonical URL is __SITE_URL__).
 
+An external web app replaces those three values with its own `web.root`, `web.build` and `web.dist` from `site.config.js`; coreforge reads the same fields for its output audits.
+
 ## The docs (GitHub Pages, the shared freestruct lane)
 
 `.github/workflows/docs-deploy.yml` calls the family's shared docs lane. Set the Pages source to GitHub Actions once, set the custom domain (__DOCS_HOST__), and let the workflow build and deploy on main and staging. The docs baseurl is generated from `site.config.js` into `docs/_config.yml`; run `npm run sync` before committing an identity change.
