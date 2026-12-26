@@ -1,0 +1,214 @@
+'use strict'
+
+// The read-only half of the app-provider contract: one descriptor shape for a
+// full platform, a one-capability package, and a local builder, and a plan that
+// names the hooks/config/lock it would write without writing anything.
+
+const test = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { spawnSync } = require('node:child_process')
+
+const ROOT = path.join(__dirname, '..')
+const CLI = path.join(ROOT, 'bin', 'coreforge.mjs')
+const providers = () => import('../lib/providers/plan.mjs')
+
+const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `coreforge-provider-${name}-`))
+
+const descriptor = (over = {}) => ({
+  contract: 'coreforge.provider@1',
+  id: 'demo',
+  version: '1.2.3',
+  roles: ['client'],
+  capabilities: ['booking'],
+  client: {
+    type: 'react-islands',
+    islands: [{ name: 'booking', entry: './client/Booking.jsx', load: 'visible' }],
+  },
+  requires: ['islands'],
+  ...over,
+})
+
+function providerDir(root, name = 'demo', over = {}) {
+  const dir = path.join(root, 'providers', name)
+  fs.mkdirSync(path.join(dir, 'client'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'coreforge.provider.json'), JSON.stringify(descriptor({ id: name, ...over }), null, 2))
+  fs.writeFileSync(path.join(dir, 'client', 'Booking.jsx'), 'export default function Booking() { return null }\n')
+  return dir
+}
+
+function siteFixture(name = 'demo') {
+  const root = tmp(name)
+  fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+  providerDir(root, name)
+  const site = {
+    web: { mode: 'shell' },
+    routes: [{ path: '/' }, { path: '/about' }],
+    integrations: [{ id: name, source: `./providers/${name}`, version: '1.2.3', capabilities: ['booking'] }],
+  }
+  fs.writeFileSync(path.join(root, 'site.config.js'), `module.exports = ${JSON.stringify(site, null, 2)}\n`)
+  return { root, site }
+}
+
+test('a provider descriptor validates structurally, including its island files', async () => {
+  const { validateProviderSource } = await providers()
+  const root = tmp('valid')
+  try {
+    const dir = providerDir(root, 'demo')
+    const result = validateProviderSource('./providers/demo', { root })
+    assert.equal(result.ok, true, result.errors.join('\n'))
+    assert.equal(result.descriptor.id, 'demo')
+    assert.deepEqual(result.files, ['client/Booking.jsx'])
+    assert.deepEqual(result.hooks, ['islands'])
+    assert.match(result.hash, /^[0-9a-f]{64}$/)
+    assert.equal(fs.existsSync(dir), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a descriptor refuses unknown roles, escaping paths, bad loads, and bad env names by name', async () => {
+  const { validateProviderSource } = await providers()
+  const root = tmp('invalid')
+  try {
+    providerDir(root, 'demo', {
+      roles: ['wizard'],
+      client: { type: 'react-islands', islands: [{ name: 'booking', entry: '../escape.jsx', load: 'soon' }] },
+      env: [{ name: 'lowercase', public: 'yes' }],
+    })
+    const result = validateProviderSource('./providers/demo', { root })
+    assert.equal(result.ok, false)
+    const all = result.errors.join('\n')
+    assert.match(all, /unknown role "wizard"/)
+    assert.match(all, /entry must stay inside its root/)
+    assert.match(all, /load must be eager, visible, or idle/)
+    assert.match(all, /env\[0\]\.name must be an uppercase environment name/)
+    assert.match(all, /env\[0\]\.public must be true or false/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a package resolves through package.json coreforge.provider, and a built-in id resolves without installing it', async () => {
+  const { validateProviderSource } = await providers()
+  const root = tmp('package')
+  try {
+    const pkg = path.join(root, 'node_modules', '@demo', 'provider')
+    fs.mkdirSync(path.join(pkg, 'client'), { recursive: true })
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({ name: '@demo/provider', version: '1.2.3', coreforge: { provider: 'hooks/provider.json' } }),
+    )
+    fs.mkdirSync(path.join(pkg, 'hooks'), { recursive: true })
+    fs.writeFileSync(path.join(pkg, 'hooks', 'provider.json'), JSON.stringify(descriptor(), null, 2))
+    fs.writeFileSync(path.join(pkg, 'client', 'Booking.jsx'), 'export default function Booking() { return null }\n')
+
+    const installed = validateProviderSource('@demo/provider', { root })
+    assert.equal(installed.ok, true, installed.errors.join('\n'))
+    assert.equal(installed.installed, true)
+    assert.equal(installed.builtin, false)
+
+    const builtin = validateProviderSource('appstruct', { root: ROOT })
+    assert.equal(builtin.ok, true, builtin.errors.join('\n'))
+    assert.equal(builtin.builtin, true)
+    assert.equal(builtin.installed, false)
+    assert.match(builtin.warnings.join('\n'), /built-in descriptor only/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('app list and app plan resolve a local provider and name the add/lock actions', async () => {
+  const { listIntegrations, planIntegration } = await providers()
+  const { root, site } = siteFixture()
+  try {
+    const list = listIntegrations(site, { root })
+    assert.equal(list.ok, true, list.errors.join('\n'))
+    assert.equal(list.integrations.length, 1)
+    assert.equal(list.integrations[0].id, 'demo')
+    assert.equal(list.integrations[0].installed, true)
+
+    const plan = planIntegration(site, { root, request: './providers/demo', capabilities: ['booking'] })
+    assert.equal(plan.ok, true, plan.errors.join('\n'))
+    assert.equal(plan.actions.some((a) => a.op === 'update' || a.op === 'noop'), true)
+    assert.equal(plan.actions.some((a) => a.target === 'coreforge.providers.lock.json'), true)
+
+    const added = planIntegration({ web: { mode: 'shell' } }, { root, request: './providers/demo' })
+    assert.equal(added.ok, true, added.errors.join('\n'))
+    assert.equal(added.actions[0].op, 'add')
+    assert.equal(added.integrations.some((i) => i.id === 'demo'), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a missing required hook and a capability the provider does not offer fail by name', async () => {
+  const { listIntegrations, planIntegration } = await providers()
+  const root = tmp('hooks')
+  try {
+    providerDir(root, 'demo')
+    const site = { web: { mode: 'shell' }, integrations: [{ id: 'demo', source: './providers/demo' }] }
+    const missing = listIntegrations(site, { root })
+    assert.equal(missing.ok, false)
+    assert.match(missing.errors.join('\n'), /demo requires the islands hook at web\/src\/AppIslands\.jsx/)
+
+    fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+    const badCap = planIntegration(site, { root, request: 'demo', capabilities: ['payments'] })
+    assert.equal(badCap.ok, false)
+    assert.match(badCap.errors.join('\n'), /capabilities not provided: payments/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an external app owns its hooks, so a provider requirement is reported as external, not missing', async () => {
+  const { listIntegrations } = await providers()
+  const root = tmp('external')
+  try {
+    providerDir(root, 'demo')
+    const result = listIntegrations(
+      { web: { mode: 'external' }, integrations: [{ id: 'demo', source: './providers/demo' }] },
+      { root },
+    )
+    assert.equal(result.ok, true, result.errors.join('\n'))
+    assert.equal(result.needs.some((n) => n.hook === 'islands' && n.status === 'external'), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the app CLI exposes list, plan, and validate with a JSON shape and named failures', () => {
+  const { root } = siteFixture('demo')
+  try {
+    const list = spawnSync(process.execPath, [CLI, 'app', 'list', root, '--json'], { encoding: 'utf8' })
+    assert.equal(list.status, 0, list.stdout + list.stderr)
+    const listJson = JSON.parse(list.stdout)
+    assert.equal(listJson.contract, 'coreforge.providers@1')
+    assert.equal(listJson.integrations[0].id, 'demo')
+
+    const plan = spawnSync(process.execPath, [CLI, 'app', 'plan', './providers/demo', root, '--capabilities', 'booking', '--json'], {
+      encoding: 'utf8',
+    })
+    assert.equal(plan.status, 0, plan.stdout + plan.stderr)
+    const planJson = JSON.parse(plan.stdout)
+    assert.equal(planJson.contract, 'coreforge.plan@1')
+    assert.equal(planJson.actions.some((a) => a.target === 'coreforge.providers.lock.json'), true)
+
+    const validate = spawnSync(process.execPath, [CLI, 'app', 'validate', './providers/demo', '--root', root, '--json'], {
+      encoding: 'utf8',
+    })
+    assert.equal(validate.status, 0, validate.stdout + validate.stderr)
+    assert.equal(JSON.parse(validate.stdout).descriptor.id, 'demo')
+
+    const missing = spawnSync(process.execPath, [CLI, 'app', 'plan', './providers/nope', root], { encoding: 'utf8' })
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /no provider/)
+    assert.doesNotMatch(missing.stderr, /node:internal/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})

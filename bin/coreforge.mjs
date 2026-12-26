@@ -39,6 +39,7 @@ import { normalizePreset, applyPreset, resolvePreset } from '../lib/presets.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { ownership, webDist, webRoot, webApps } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
+import { listIntegrations, planIntegration, validateProviderSource } from '../lib/providers/plan.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(SELF, '..')
@@ -80,6 +81,14 @@ Usage:
                              --check, --json) - the factory seam for a repo that
                              owns its shape. A tree/answers fill the identity;
                              without either the output stays tokenized.
+  coreforge app list [dir]   resolve the site's integrations[] and print what
+                             each provider is (--json is the railyard shape)
+  coreforge app plan <id|path> [dir]
+                             show the config/lock/hook diff for one provider;
+                             read-only by default (--capabilities a,b --json)
+  coreforge app validate <id|path>
+                             validate a provider descriptor on its own; a
+                             package's own CI can run this without a site
   coreforge prose [--check]  flow hard-wrapped prose in the given .md files
   coreforge lint-packs [dir] packstruct lint over the tree's own install
   coreforge --version        print the installed version
@@ -178,6 +187,7 @@ const VERB_FLAGS = {
   'lint-packs': ['--deep', '--json'],
   prose: ['--check'],
   blocks: ['--profile', '--out', '--answers', '--json', '--check'],
+  app: ['--json', '--capabilities'],
 }
 const SHARED_FLAGS = ['--root', '--dir']
 if (VERB_FLAGS[cmd]) {
@@ -207,6 +217,7 @@ if (VERB_FLAGS[cmd]) {
 const VALUE_FLAGS_BY_VERB = {
   create: [...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--template'],
   publish: ['--publishes'],
+  app: ['--capabilities'],
 }
 {
   const wanted = VALUE_FLAGS_BY_VERB[cmd] || []
@@ -220,6 +231,97 @@ const VALUE_FLAGS_BY_VERB = {
       process.exit(2)
     }
   }
+}
+
+if (cmd === 'app') {
+  const appFlag = (flag) => {
+    const i = rest.indexOf(flag)
+    return i === -1 ? null : rest[i + 1]
+  }
+  const positional = []
+  for (let i = 0; i < rest.length; i += 1) {
+    if (rest[i] === '--') { positional.push(...rest.slice(i + 1)); break }
+    if (rest[i].startsWith('--')) { if (rest[i] === '--capabilities') i += 1; continue }
+    positional.push(rest[i])
+  }
+  const sub = positional[0]
+  const dirAt = (n) => resolvePath(positional[n] || appFlag('--root') || appFlag('--dir') || '.')
+  const json = rest.includes('--json')
+  const fail = (message, code = 1) => {
+    if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', ok: false, error: message }, null, 2))
+    else console.error(`coreforge app: FAIL (${message})`)
+    process.exit(code)
+  }
+  const loadAt = async (dir) => {
+    try {
+      return await loadSiteConfig(dir)
+    } catch (e) {
+      if (!e || !e.code) throw e
+      fail(e.message)
+    }
+  }
+  if (sub === 'list') {
+    const root = dirAt(1)
+    const site = await loadAt(root)
+    const result = listIntegrations(site, { root })
+    if (json) console.log(JSON.stringify(result, null, 2))
+    else {
+      if (!result.ok) {
+        console.error(`APP LIST: FAIL (${result.errors.length} error(s))`)
+        for (const error of result.errors) console.error(`  ${error}`)
+      } else {
+        console.log(`APP LIST: PASS (${result.integrations.length} integration(s))`)
+        for (const entry of result.integrations) {
+          console.log(`  ${entry.id} ${entry.version} (${entry.builtin ? 'built-in' : entry.installed ? 'installed' : 'missing'})`)
+          console.log(`    roles: ${entry.roles.join(', ') || 'none'}`)
+          console.log(`    capabilities: ${entry.capabilities.join(', ') || 'none'}`)
+        }
+        for (const need of result.needs) console.log(`  NEED ${need.hook}: ${need.message}`)
+        for (const warning of result.warnings) console.log(`  WARN ${warning}`)
+      }
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'plan') {
+    const request = positional[1]
+    if (!request) fail('app plan needs a provider id or path', 2)
+    const root = dirAt(2)
+    const site = await loadAt(root)
+    const caps = (appFlag('--capabilities') || '').split(',').map((c) => c.trim()).filter(Boolean)
+    const result = planIntegration(site, { root, request, capabilities: caps })
+    if (json) console.log(JSON.stringify(result, null, 2))
+    else {
+      if (!result.ok) {
+        console.error(`APP PLAN: FAIL (${result.errors.length} error(s))`)
+        for (const error of result.errors) console.error(`  ${error}`)
+      } else {
+        console.log(`APP PLAN: PASS (${request})`)
+        for (const action of result.actions) console.log(`  ${action.op} ${action.target}: ${action.id}${action.version ? `@${action.version}` : ''}`)
+        for (const need of result.needs) console.log(`  NEED ${need.hook}: ${need.message}`)
+        console.log('  no writes (plan only)')
+      }
+      for (const warning of result.warnings) console.log(`  WARN ${warning}`)
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'validate') {
+    const source = positional[1]
+    if (!source) fail('app validate needs a provider id or path', 2)
+    const root = dirAt(2)
+    const result = validateProviderSource(source, { root })
+    if (json) console.log(JSON.stringify(result, null, 2))
+    else if (result.ok) {
+      console.log(`APP VALIDATE: PASS (${source}; ${result.descriptor.contract})`)
+      if (result.descriptorPath) console.log(`  descriptor: ${result.descriptorPath}`)
+      if (result.files.length) console.log(`  files: ${result.files.join(', ')}`)
+      for (const warning of result.warnings) console.log(`  WARN ${warning}`)
+    } else {
+      console.error(`APP VALIDATE: FAIL (${source})`)
+      for (const error of result.errors) console.error(`  ${error}`)
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  fail('usage - app list [dir] | app plan <id|path> [dir] | app validate <id|path>', 2)
 }
 
 if (cmd === 'publish') {

@@ -46,6 +46,9 @@ lib/                    the TOOL (versioned once, imported by adopters)
                         tests/census.test.cjs also pins the README's Status line to the root
   stamp.mjs / needs.mjs / scaffold.mjs   the create -> receipt -> update spine
   publish/              the lane renderer: render.cjs + lane/, and one module per registry (npm/crates/pypi/docker)
+  providers/            the app-provider contract: descriptor validation, local/package/built-in
+                        resolution, and the read-only app list/plan/validate answers. The
+                        default appstruct descriptor is data; the runtime stays appstruct's.
   sync.mjs              fans the identity out to the non-JS surfaces
   docs-packages.mjs     projects a package's docs under its mount (the monorepo axis)
   template.mjs          builds templates/site/ from the dogfood tree

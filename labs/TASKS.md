@@ -2475,3 +2475,11 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **The boundary** - coreforge is the host, not the platform. Appstruct keeps its own runtime/project and ships a descriptor; coreforge never imports appstruct or gives it a special config branch. Providers cannot rewrite identity, theme, nav, or pages. Every add is planned, quoted, and reversible.
 - **Context** - #477 shipped the external root/nested app shape; T382-CORE-V8PBD made `web/src/AppIslands.jsx` site-owned and hardened release/CLI inputs. This document is the next slice's contract, not an implementation.
 - **Next** - slice 1: descriptor schema, resolver, and read-only `coreforge app list/plan/validate --json` with fixture providers, appstruct as the first descriptor fixture.
+
+## 2026-12-26 - app providers slice 1: resolve, list, plan, validate (T384-CORE-VZRWR)
+
+- **Landed** - `lib/providers/contract.mjs`, `resolve.mjs`, and `plan.mjs`, plus the built-in `appstruct` descriptor and the `coreforge app list/plan/validate` verbs. The contract validates roles, capabilities, island entries/loads, server mounts, build scripts, env names, required hooks, path confinement, and local file existence; resolution supports local dirs/files, installed packages via `coreforge.provider.json` or `package.json` `coreforge.provider`, and built-in ids.
+- **Read-only** - `app plan` emits the planned `site.config.js` and `coreforge.providers.lock.json` actions, required-hook needs, island/mount collisions, and descriptor hash. It writes nothing; the materializer is the next slice.
+- **Fixture appstruct** - `lib/providers/descriptors/appstruct.json` is a data-only reference, not a runtime dependency. `app plan appstruct` on the dogfood passes against its site-owned island registry and warns that the runtime package is not installed.
+- **Receipt** - `tests/providers.test.cjs` (7 tests), `docs/shell-cli.md` row, `tests/cli.test.cjs` known-flag/doc coverage, `changelog.d/t384-core-vzrwr.md`.
+- **Next** - materializer (`app add/remove` + committed provider lock), then `check-integrations`/doctor and the island contract (`data-pre-props`, lazy registry, `check-islands`).
