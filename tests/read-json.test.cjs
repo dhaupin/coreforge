@@ -72,7 +72,7 @@ test('the gates that read a tree\'s JSON refuse by name and never print a stack'
 test('the stamp receipt refuses a malformed .coreforge/stamp.json by name too', () => {
   const root = tree({
     'MANIFEST.md': '# Manifest\n\n| file | sha |\n|---|---|\n',
-    'package.json': JSON.stringify({ name: 'fixture', version: '1.0.0' }),
+    'package.json': JSON.stringify({ name: 'coreforge', version: '1.0.0' }),
     '.coreforge/stamp.json': '{ "coreforge": "1.0.0", \n',
   })
   try {

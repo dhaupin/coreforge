@@ -57,3 +57,15 @@ test('a stamped site with no MANIFEST.md skips', () => {
   assert.equal(res.status, 0, res.stderr);
   assert.match(res.stdout, /SKIP \(no MANIFEST\.md/);
 });
+
+test('a non-coreforge tree that keeps its own MANIFEST skips too', () => {
+  // MANIFEST.md is not proof the tree IS this shell: a factory that adopted the
+  // shell keeps its own receipt naming the coreforge it installed (monoforge).
+  const res = runGate({
+    'MANIFEST.md': '| engine | pin | why |\n',
+    'package.json': { name: 'monoforge', version: '1.2.1' },
+    '.coreforge/stamp.json': { coreforge: '1.10.5', files: {} },
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /SKIP \(package monoforge is not coreforge/);
+});
