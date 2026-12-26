@@ -181,6 +181,82 @@ test('an external app owns its hooks, so a provider requirement is reported as e
   }
 })
 
+
+function bareSiteFixture(name = 'bare') {
+  const root = tmp(name)
+  fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+  providerDir(root, 'demo')
+  const site = { web: { mode: 'shell' }, routes: [{ path: '/' }] }
+  fs.writeFileSync(path.join(root, 'site.config.js'), `module.exports = ${JSON.stringify(site, null, 2)}\n`)
+  return { root, site }
+}
+
+test('app add writes site.config.js and the provider lock, and app remove reverses both', async () => {
+  const { addIntegration, removeIntegration } = await import('../lib/providers/materialize.mjs')
+  const { loadSiteConfig } = require('../lib/root.cjs')
+  const { root, site } = bareSiteFixture('materialize')
+  try {
+    const added = addIntegration(site, { root, request: './providers/demo', capabilities: ['booking'] })
+    assert.equal(added.entry.id, 'demo')
+    const loaded = await loadSiteConfig(root)
+    assert.equal(loaded.integrations.length, 1)
+    assert.equal(loaded.integrations[0].source, './providers/demo')
+    const lock = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
+    assert.equal(lock.contract, 'coreforge.providers@1')
+    assert.equal(lock.integrations[0].id, 'demo')
+    assert.equal(lock.integrations[0].descriptorSha256, added.plan.actions.find((a) => a.target === 'coreforge.providers.lock.json').hash)
+
+    const removed = removeIntegration(loaded, { root, id: 'demo' })
+    assert.equal(removed.removed, 1)
+    // Node caches an ESM config per path, so assert against the source rather
+    // than importing the same temp path twice in one process.
+    const afterSrc = fs.readFileSync(path.join(root, 'site.config.js'), 'utf8')
+    assert.doesNotMatch(afterSrc, /id['"]?\s*:\s*['"]demo['"]/)
+    const lockAfter = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
+    assert.deepEqual(lockAfter.integrations, [])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a refused app add leaves site.config.js and the lock untouched', async () => {
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const root = tmp('refuse')
+  try {
+    providerDir(root, 'demo', { roles: ['wizard'] })
+    fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+    const config = 'module.exports = { web: { mode: "shell" } }\n'
+    fs.writeFileSync(path.join(root, 'site.config.js'), config)
+    assert.throws(
+      () => addIntegration({ web: { mode: 'shell' } }, { root, request: './providers/demo' }),
+      /unknown role "wizard"/,
+    )
+    assert.equal(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), config)
+    assert.equal(fs.existsSync(path.join(root, 'coreforge.providers.lock.json')), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the app CLI adds and removes a provider without touching its source', () => {
+  const { root } = bareSiteFixture('cli-write')
+  try {
+    const add = spawnSync(process.execPath, [CLI, 'app', 'add', './providers/demo', root, '--json'], { encoding: 'utf8' })
+    assert.equal(add.status, 0, add.stdout + add.stderr)
+    assert.match(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), /integrations/)
+    assert.equal(fs.existsSync(path.join(root, 'providers', 'demo', 'client', 'Booking.jsx')), true)
+
+    const remove = spawnSync(process.execPath, [CLI, 'app', 'remove', 'demo', root, '--json'], { encoding: 'utf8' })
+    assert.equal(remove.status, 0, remove.stdout + remove.stderr)
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), /id: 'demo'|"id":"demo"/)
+    assert.equal(fs.existsSync(path.join(root, 'providers', 'demo', 'client', 'Booking.jsx')), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('the app CLI exposes list, plan, and validate with a JSON shape and named failures', () => {
   const { root } = siteFixture('demo')
   try {

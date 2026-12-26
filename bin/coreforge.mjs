@@ -40,6 +40,7 @@ import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { ownership, webDist, webRoot, webApps } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 import { listIntegrations, planIntegration, validateProviderSource } from '../lib/providers/plan.mjs'
+import { addIntegration, removeIntegration } from '../lib/providers/materialize.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(SELF, '..')
@@ -86,6 +87,12 @@ Usage:
   coreforge app plan <id|path> [dir]
                              show the config/lock/hook diff for one provider;
                              read-only by default (--capabilities a,b --json)
+  coreforge app add <id|path> [dir]
+                             write the integration to site.config.js and the
+                             provider lock; refuses a bad plan before writing
+  coreforge app remove <id> [dir]
+                             remove an integration and its lock entry; the
+                             provider's own files stay untouched
   coreforge app validate <id|path>
                              validate a provider descriptor on its own; a
                              package's own CI can run this without a site
@@ -303,6 +310,44 @@ if (cmd === 'app') {
       for (const warning of result.warnings) console.log(`  WARN ${warning}`)
     }
     process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'add') {
+    const request = positional[1]
+    if (!request) fail('app add needs a provider id or path', 2)
+    const root = dirAt(2)
+    const site = await loadAt(root)
+    const caps = (appFlag('--capabilities') || '').split(',').map((c) => c.trim()).filter(Boolean)
+    try {
+      const result = addIntegration(site, { root, request, capabilities: caps })
+      if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', ok: true, ...result }, null, 2))
+      else {
+        console.log(`APP ADD: PASS (${result.entry.id})`)
+        console.log(`  wrote site.config.js and ${result.lock}`)
+        for (const action of result.plan.actions) console.log(`  ${action.op} ${action.target}`)
+        for (const needed of result.plan.needs) console.log(`  NEED ${needed.hook}: ${needed.message}`)
+        for (const warning of result.plan.warnings) console.log(`  WARN ${warning}`)
+      }
+    } catch (e) {
+      fail(e.message)
+    }
+    process.exit(0)
+  }
+  if (sub === 'remove') {
+    const id = positional[1]
+    if (!id) fail('app remove needs an integration id', 2)
+    const root = dirAt(2)
+    const site = await loadAt(root)
+    try {
+      const result = removeIntegration(site, { root, id })
+      if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', ok: true, ...result }, null, 2))
+      else {
+        console.log(`APP REMOVE: PASS (${result.id})`)
+        console.log(`  removed ${result.removed} lock entry(ies); provider files untouched`)
+      }
+    } catch (e) {
+      fail(e.message)
+    }
+    process.exit(0)
   }
   if (sub === 'validate') {
     const source = positional[1]

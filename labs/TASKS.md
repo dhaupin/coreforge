@@ -2483,3 +2483,10 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Fixture appstruct** - `lib/providers/descriptors/appstruct.json` is a data-only reference, not a runtime dependency. `app plan appstruct` on the dogfood passes against its site-owned island registry and warns that the runtime package is not installed.
 - **Receipt** - `tests/providers.test.cjs` (7 tests), `docs/shell-cli.md` row, `tests/cli.test.cjs` known-flag/doc coverage, `changelog.d/t384-core-vzrwr.md`.
 - **Next** - materializer (`app add/remove` + committed provider lock), then `check-integrations`/doctor and the island contract (`data-pre-props`, lazy registry, `check-islands`).
+
+## 2026-12-26 - app providers slice 2: add/remove + provider lock (T385-CORE-6YSVT)
+
+- **Landed** - `coreforge app add <id|path>` and `app remove <id>`. Add consumes the T384 plan, refuses before writing on any descriptor/hook/capability/island/mount error, appends or replaces the `site.config.js` `integrations[]` entry, and writes `coreforge.providers.lock.json` with the descriptor path/hash, roles, capabilities, files, hooks, and env names. Remove reverses the config and lock entries and leaves provider files untouched.
+- **Config ownership** - `lib/providers/config.mjs` is a narrow lexer edit over `site.config.js`: comments, spreads, nav, routes, and formatting stay put; a shape it cannot edit refuses by name. Both config and lock writes use sibling temp + rename.
+- **Receipt** - `tests/providers.test.cjs` now covers add/remove, refusal with unchanged bytes, and CLI add/remove; `docs/shell-cli.md` row, `changelog.d/t385-core-6ysvt.md`.
+- **Next** - `check-integrations`/doctor lock drift, then the island contract (`data-pre-props`, lazy registry, `check-islands`) and site-owned starter registration.
