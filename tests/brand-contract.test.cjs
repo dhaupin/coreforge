@@ -234,6 +234,19 @@ test('the generated freestruct.config.yml is canon-shaped (origin-only url + bas
   assertFreestructConfigCanon(doc, site.docs.host, site.docs.baseurl)
 })
 
+test('the generated freestruct config keeps its JSON-LD key prose-safe', () => {
+  // poststruct's prose pack reads the tree's `language.textDirs`, and a docs
+  // lane that includes `docs` sees this YAML. A double-quoted JSON-LD key was
+  // two straight quotes in prose, so a real Gistory-shaped tree failed its own
+  // shipped leg after `coreforge sync` wrote the config. Single quotes are YAML
+  // and stay out of the prose rule.
+  const src = fs.readFileSync(path.join(REPO, 'docs', 'freestruct.config.yml'), 'utf8')
+  assert.match(src, /^  - '@type': Person$/m, 'the JSON-LD key must use YAML single quotes')
+  assert.doesNotMatch(src, /"@type"/, 'the generated config must not carry a straight double quote in the JSON-LD key')
+  const doc = yaml.load(src)
+  assert.equal(doc.jsonLd[0]['@type'], 'Person', 'the single-quoted key must still parse as @type')
+})
+
 test('the canon guard bites: the pre-fix shape (path baked into url, no basePath) fails it', () => {
   // What the generator emitted before the fix - the exact bytes that turned
   // the docs lane red. The guard must refuse it.

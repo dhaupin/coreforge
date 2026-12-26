@@ -1,0 +1,3 @@
+### Fixed
+- **Generated `docs/freestruct.config.yml` is prose-safe** (`lib/sync.mjs`): the JSON-LD maintainer block emitted `- "@type": Person`, and a tree whose poststruct config audits `docs` (`language.textDirs`) treated the two straight quotes as prose and failed its shipped leg after `coreforge sync`. The key now uses YAML single quotes (`'@type'`), which parses to the same field and stays out of the prose rule.
+- **`coreforge build` names a missing app root before npm runs** (`bin/coreforge.mjs`, `lib/build.mjs`): `sync` already refused a missing `web.root`, but `build` could run first and report the app directory as "has no package.json". It now fails with `web root "nope" does not exist as a directory` before prebuild hooks or npm start.
