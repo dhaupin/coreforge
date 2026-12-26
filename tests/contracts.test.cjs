@@ -49,7 +49,7 @@ test('R0 build lifecycle: an adopter build runs the lifecycle, not the raw web b
     adopter.scripts['build:web'],
     'the dogfood and the adopter must agree on the web-leg name',
   )
-  assert.match(read('lib/build.mjs'), /npm run build:web/, 'the lifecycle execs the shared web leg')
+  assert.match(read('lib/build.mjs'), /'build:web'/, 'the lifecycle execs the shared web leg')
 })
 
 test('R0 route table: routes.jsx and site.config.routes agree', () => {

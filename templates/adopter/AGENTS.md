@@ -16,6 +16,8 @@ This is a site built on the struct-family shell. `site.config.js` is the one ide
     .github/         the test/docs/staging/publish lanes
     .coreforge/      the stamp receipt (`stamp.json`); `updates/` is the conflict drop
 
+An external app (`web: { mode: 'external' }` in `site.config.js`) names its own `web.root`/`dist`/`build`; the `web/` paths above are the shell's default.
+
 ## Commands
     npm test             the gates (`coreforge check`)
     npm run check        the gates directly

@@ -58,7 +58,7 @@ test('a docs-disabled tree gets no docs lane back from update', () => {
 
     const update = spawnSync(process.execPath, [CLI, 'update', '--check', dir], { encoding: 'utf8' })
     assert.notEqual(update.status, 2, update.stdout + update.stderr)
-    // The site edited its own config, so `siteChanged:` is expected; a docs lane
+    // The site edited its own config, so `site-owned drift (kept):` is expected; a docs lane
     // is not.
     assert.doesNotMatch(update.stdout, /^added: docs\//m, 'update must not want the docs lane back')
   } finally {

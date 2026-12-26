@@ -1,0 +1,2 @@
+### Fixed
+- **The QA matrix can report its own failures** (`labs/qa-matrix.sh`): the script printed `CREATE-FAIL` / `DOCTOR-FAIL` but always exited 0, its docs-only fixture used a description shorter than the identity gate's 70-char minimum, and its docs-off edit targeted the old `docs: { host:` shape, so `landing-nodocs` never disabled docs and doctor failed on a tree the script had mislabeled. The script now uses a repo-relative CLI path, updates `enabled: true` directly, and exits non-zero on any bad cell. All 15 cells pass.
