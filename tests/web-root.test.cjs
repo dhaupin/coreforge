@@ -169,6 +169,8 @@ test('both generated views can be switched off for an app that imports none', ()
     assert.equal(existsSync(join(dir, 'src', 'themes', 'active.css')), false)
     const c = run([CLI, 'check', dir])
     assert.equal(c.status, 0, `${c.stdout}${c.stderr}`)
+    const b = run([CLI, 'build', dir])
+    assert.equal(b.status, 0, `${b.stdout}${b.stderr}`)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
