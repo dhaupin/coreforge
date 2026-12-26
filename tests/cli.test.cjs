@@ -69,6 +69,26 @@ test('--root and --dir without a value are refused before the verb runs', () => 
   } finally { rmSync(dir, { recursive: true, force: true }) }
 });
 
+test('a value flag cannot swallow the next flag', () => {
+  // `create --name --url https://x --repo owner/x` read `--url` as the name and
+  // then reported "two destinations" for the URL; the missing-value shape was
+  // invisible. `publish --publishes` fell through to "no publishers". Both are
+  // usage errors before a verb runs.
+  const cases = [
+    ['create', '--name'],
+    ['create', '--name', '--url', 'https://x.example.com', '--repo', 'dhaupin/x'],
+    ['create', '--dir', '--name', 'x'],
+    ['publish', 'declare', '--publishes'],
+  ];
+  for (const args of cases) {
+    const res = cli(args);
+    assert.equal(res.status, 2, `${args.join(' ')}: ${res.stdout}${res.stderr}`);
+    assert.match(res.stderr, /needs a value/, args.join(' '));
+    assert.doesNotMatch(res.stderr, /two destinations|no publishers/, `${args.join(' ')} misread the flag`);
+    assert.doesNotMatch(res.stderr, /node:internal/, `${args.join(' ')} leaked a stack trace`);
+  }
+});
+
 test('a known flag still reaches its verb (the guard is a gate, not a wall)', () => {
   // Run in an empty tree: the verb then fails for its own reason (no tree, no
   // args). The point is which sentence answers - a refusal from the guard means
@@ -79,7 +99,7 @@ test('a known flag still reaches its verb (the guard is a gate, not a wall)', ()
     sync: ['--check'],
     build: ['--root', '.'],
     update: ['--check'],
-    create: ['--name'],
+    create: ['--name', 'x'],
     publish: ['declare', '--check'],
     'verify-release': ['--npm'],
     release: ['cut', '--date', '2026-12-21'],

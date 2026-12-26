@@ -324,3 +324,57 @@ test('--publishes with nothing in it is still a refused request', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('publish declare refuses an injected cratesPackage before writing a lane', () => {
+  const CLI = path.join(REPO, 'bin', 'coreforge.mjs')
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-release-inject-cli-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }, null, 2))
+    fs.writeFileSync(path.join(dir, 'Cargo.toml'), '[package]\nname = "x"\nversion = "1.0.0"\n')
+    fs.writeFileSync(
+      path.join(dir, 'release.config.json'),
+      JSON.stringify({ publishers: ['npm', 'crates'], cratesPackage: "x'; echo PWNED; #" }),
+    )
+    const r = spawnSync(process.execPath, [CLI, 'publish', 'declare', dir], { encoding: 'utf8' })
+    assert.equal(r.status, 1, r.stdout + r.stderr)
+    assert.match(r.stderr, /cratesPackage must be a Cargo package name/)
+    assert.equal(fs.existsSync(path.join(dir, '.github', 'workflows', 'publish.yml')), false, 'a refused declaration wrote a lane')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('release values cannot inject the generated lane or its environment', () => {
+  const { laneFor } = require('../lib/publish/render.cjs')
+  const bad = "x'; echo PWNED; #"
+  const badSite = 'x; echo PWNED'
+  // Direct renderer calls are public API; the boundary belongs there too.
+  assert.throws(
+    () => renderPublishLane({ flavor: 'adopter', publishers: ['npm', 'crates'], cratesPackage: bad }),
+    /cratesPackage must be a Cargo package name/,
+  )
+  assert.throws(
+    () => renderPublishLane({ flavor: 'adopter', publishers: ['npm'], environments: { npm: "prod'; echo PWNED; #" } }),
+    /environment name \(letters, digits, space/,
+  )
+
+  // The site.config.js release line and the a la carte JSON both reach the
+  // same renderer; neither may smuggle shell syntax through a data field.
+  const site = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-release-inject-site-'))
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-release-inject-file-'))
+  try {
+    fs.writeFileSync(
+      path.join(site, 'site.config.js'),
+      `export default {\n  release: { publishers: ['npm','crates'], cratesPackage: '${badSite}' },\n}\n`,
+    )
+    assert.throws(() => laneFor(site), /release\.cratesPackage must be a Cargo package name/)
+    fs.writeFileSync(
+      path.join(bare, 'release.config.json'),
+      JSON.stringify({ publishers: ['npm', 'crates'], cratesPackage: bad }),
+    )
+    assert.throws(() => laneFor(bare), /release\.config\.json cratesPackage must be a Cargo package name/)
+  } finally {
+    fs.rmSync(site, { recursive: true, force: true })
+    fs.rmSync(bare, { recursive: true, force: true })
+  }
+})

@@ -200,6 +200,28 @@ if (VERB_FLAGS[cmd]) {
   }
 }
 
+// A value flag at the end, or followed by another flag, is a usage error - not
+// a value. `create --name --url ...` used to read `--url` as the name and then
+// treat the URL as a second destination, and `publish --publishes` fell
+// through to "no publishers". The same table the parser reads answers both.
+const VALUE_FLAGS_BY_VERB = {
+  create: [...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--template'],
+  publish: ['--publishes'],
+}
+{
+  const wanted = VALUE_FLAGS_BY_VERB[cmd] || []
+  const argv = rest.slice(0, rest.indexOf('--') === -1 ? rest.length : rest.indexOf('--'))
+  for (const name of wanted) {
+    const at = argv.indexOf(name)
+    if (at === -1) continue
+    const value = argv[at + 1]
+    if (value === undefined || value.startsWith('--')) {
+      console.error(`coreforge ${cmd}: FAIL (${name} needs a value (got ${value === undefined ? 'nothing' : JSON.stringify(value)}))`)
+      process.exit(2)
+    }
+  }
+}
+
 if (cmd === 'publish') {
   const sub = rest[0]
   if (sub !== 'declare') {
@@ -294,7 +316,14 @@ if (cmd === 'publish') {
       const siteText = existsSync(join(target, 'site.config.js')) ? readFileSync(join(target, 'site.config.js'), 'utf8') : ''
       const bareText = existsSync(join(target, 'release.config.json')) ? readFileSync(join(target, 'release.config.json'), 'utf8') : ''
       const m = siteText.match(/publishers: \[([^\]]*)\]/)
-      const bare = bareText ? JSON.parse(bareText) : null
+      let bare = null
+      if (bareText) {
+        try {
+          bare = JSON.parse(bareText)
+        } catch (e) {
+          throw new Error(`release.config.json: not valid JSON - ${String(e.message).split('\n')[0]}`)
+        }
+      }
       if (m) publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
       else if (bare && Array.isArray(bare.publishers)) publishers = normalizePublishers(bare.publishers.join(','))
       else throw new Error('no publishers declared (site.config.js release block or release.config.json); pass --publishes npm,pypi,crates')
