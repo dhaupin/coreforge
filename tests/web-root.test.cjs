@@ -14,7 +14,7 @@ const { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, existsSync,
 const { tmpdir } = require('node:os')
 const { join, dirname, resolve } = require('node:path')
 const { spawnSync } = require('node:child_process')
-const { classify, webRoot, webDist, identityView, themeView } = require('../lib/ownership.mjs')
+const { classify, webRoot, webDist, identityView, themeView, webApps } = require('../lib/ownership.mjs')
 
 const REPO = resolve(dirname(__filename), '..')
 const CLI = join(REPO, 'bin', 'coreforge.mjs')
@@ -119,6 +119,16 @@ test('defaults are the shell layout: a stamp with no web.root is unchanged', () 
   assert.equal(themeView(nested), 'app/styles/tokens.css')
   assert.equal(webRoot({ web: { mode: 'external', root: '.' } }), '')
   assert.equal(webDist({ web: { mode: 'external', root: '.' } }), 'dist')
+  const fleet = { web: { mode: 'external', apps: [
+    { root: 'web/one' },
+    { root: 'app', dist: 'out', identityView: 'lib/site.ts', tokens: false },
+  ] } }
+  assert.equal(webRoot(fleet), 'web/one')
+  assert.equal(webDist(fleet), 'web/one/dist')
+  assert.deepEqual(webApps(fleet).map((app) => [app.name, app.root, app.dist, app.identityView, app.tokens]), [
+    ['one', 'web/one', 'web/one/dist', 'web/one/src/site.config.js', 'web/one/src/themes/active.css'],
+    ['app', 'app', 'app/out', 'app/lib/site.ts', null],
+  ])
 })
 
 test('the classifier: a root app owns its entry, src/, configs, functions and migrations', () => {
@@ -445,6 +455,57 @@ test('the view paths carry the extension their consumer imports', () => {
     assert.notEqual(r.status, 0)
     assert.match(out, /web\.identityView must name a JavaScript\/TypeScript module/)
     assert.match(out, /web\.tokens must name a \.css file/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// The dashboard shape (vant's web/dashboard): a nested app under the shell's
+// web/ directory, with its own manifest, functions and public assets, and no
+// generated identity/token views. The app owns only its prefix; the sibling
+// web/ paths stay the shell's.
+test('a dashboard-style app under web/<name> keeps its own manifest and output', () => {
+  const dir = rootApp()
+  try {
+    const app = join(dir, 'web', 'dashboard')
+    mkdirSync(app, { recursive: true })
+    for (const name of ['src', 'index.html', 'vite.config.ts', 'ssr.config.js', 'build.cjs', 'functions', 'migrations']) {
+      renameSync(join(dir, name), join(app, name))
+    }
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'dashboard', private: true, scripts: { 'app:build': 'node build.cjs' } }, null, 2) + '\n')
+    writeFileSync(join(app, 'package-lock.json'), JSON.stringify({
+      name: 'dashboard', lockfileVersion: 3, requires: true,
+      packages: { '': { name: 'dashboard', scripts: { 'app:build': 'node build.cjs' } } },
+    }, null, 2) + '\n')
+    mkdirSync(join(app, 'node_modules'), { recursive: true })
+
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8')
+      .replace("root: '.'", "root: 'web/dashboard'")
+      .replace("identityView: 'src/lib/site.config.ts',", 'identityView: false,\n    tokens: false,'))
+
+    const synced = run([CLI, 'sync', dir])
+    assert.equal(synced.status, 0, `${synced.stdout}${synced.stderr}`)
+    const built = run([CLI, 'build', dir, '--verify'])
+    const bout = `${built.stdout}${built.stderr}`
+    assert.equal(built.status, 0, bout)
+    assert.ok(existsSync(join(app, 'dist', 'index.html')))
+    assert.equal(existsSync(join(dir, 'dist')), false, 'dist is relative to web/dashboard')
+
+    const checked = run([CLI, 'check', dir])
+    const cout = `${checked.stdout}${checked.stderr}`
+    assert.equal(checked.status, 0, cout)
+    assert.match(cout, /web root web\/dashboard, dist web\/dashboard\/dist/)
+    assert.match(cout, /LOCK: PASS/)
+    assert.match(cout, /graded: web\/dashboard\/package\.json \+ web\/dashboard\/package-lock\.json/)
+
+    const update = run([CLI, 'update', dir, '--check'])
+    const uout = `${update.stdout}${update.stderr}`
+    assert.equal(update.status, 0, uout)
+    assert.doesNotMatch(uout, /conflicts:/, uout)
+    for (const rel of ['web/dashboard/src/App.tsx', 'web/dashboard/index.html', 'web/dashboard/vite.config.ts', 'web/dashboard/ssr.config.js', 'web/dashboard/functions/', 'web/dashboard/migrations/']) {
+      assert.ok(!uout.includes(rel), `${rel} must not appear in the update report:\n${uout}`)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

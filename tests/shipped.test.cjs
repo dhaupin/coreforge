@@ -80,6 +80,45 @@ test('a filler word fails at the default budget and passes when the budget allow
   assert.match(lenient.stdout, /max-warnings 1/)
 })
 
+// Gistory and Vant ship a poststruct.config.js because comments and
+// scope.is404 are part of the contract. The gate used to read only .json, so
+// it replaced the site's budget and checks with the shell defaults; the JS
+// wrapper now imports the tree's config and leaves its numbers in place.
+test('a JS poststruct config owns its budget and checks', (t) => {
+  const live = join(ROOT, 'web', 'dist', 'index.html')
+  if (!existsSync(live)) {
+    t.skip('no web/dist - the build has not run in this checkout')
+    return
+  }
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-shipped-'))
+  cpSync(join(ROOT, 'web', 'dist'), join(root, 'web', 'dist'), { recursive: true })
+  const page = readFileSync(join(root, 'web', 'dist', 'index.html'), 'utf8').replace('</body>', '<p>We actually shipped it.</p></body>')
+  writeFileSync(join(root, 'web', 'dist', 'index.html'), page)
+  writeFileSync(join(root, 'poststruct.config.js'), 'export default { maxWarnings: 1 }\n')
+  const res = run(root)
+  assert.equal(res.status, 0, res.stdout + res.stderr)
+  assert.match(res.stdout, /site poststruct\.config\.js is authoritative/)
+})
+
+// A JS config may already name the family prose pack. The wrapper must see
+// that name and not arm the shell path beside it; two different installs of
+// the same pack collide by name inside poststruct.
+test('a JS config that names the prose pack itself is armed once', (t) => {
+  const packDir = join(ROOT, 'node_modules', 'poststruct', 'packs', 'public', 'prose')
+  const live = join(ROOT, 'web', 'dist', 'index.html')
+  if (!existsSync(live) || !existsSync(packDir)) {
+    t.skip('no web/dist or poststruct pack - build/install first')
+    return
+  }
+  const root = mkdtempSync(join(tmpdir(), 'coreforge-shipped-'))
+  cpSync(join(ROOT, 'web', 'dist'), join(root, 'web', 'dist'), { recursive: true })
+  writeFileSync(join(root, 'poststruct.config.js'), `export default { maxWarnings: 0, packs: [${JSON.stringify(packDir)}] }\n`)
+  const res = run(root)
+  const out = `${res.stdout}\n${res.stderr}`
+  assert.equal(res.status, 0, out)
+  assert.doesNotMatch(out, /pack name "prose" collides/, out)
+})
+
 // The budget is a tree's ratchet, declared once (issue #206). The shell's leg
 // and the tree's own `poststruct audit` must read one number, so a tree with a
 // backlog does not have to order its gates around this one - and demoting a
