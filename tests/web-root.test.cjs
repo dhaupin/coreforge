@@ -155,6 +155,25 @@ test('a web.root outside external mode is refused by name', () => {
   }
 })
 
+test('both generated views can be switched off for an app that imports none', () => {
+  const dir = rootApp()
+  try {
+    rmSync(join(dir, 'src', 'lib'), { recursive: true, force: true })
+    rmSync(join(dir, 'src', 'themes'), { recursive: true, force: true })
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8')
+      .replace("identityView: 'src/lib/site.config.ts',", 'identityView: false,\n    tokens: false,'))
+    const r = run([CLI, 'sync', dir])
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`)
+    assert.equal(existsSync(join(dir, 'src', 'lib', 'site.config.ts')), false)
+    assert.equal(existsSync(join(dir, 'src', 'themes', 'active.css')), false)
+    const c = run([CLI, 'check', dir])
+    assert.equal(c.status, 0, `${c.stdout}${c.stderr}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('sync writes the identity and token at the configured paths, not under web/', () => {
   const dir = rootApp()
   try {

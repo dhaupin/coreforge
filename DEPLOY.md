@@ -54,8 +54,8 @@ web: {
   root: '.',                              // default 'web'
   dist: 'dist',                           // default '<root>/dist'
   build: 'build',                         // npm script; default 'build:web' at the repo root
-  identityView: 'src/lib/site.config.ts', // default '<root>/src/site.config.js'
-  tokens: 'src/themes/active.css',        // default '<root>/src/themes/active.css'
+  identityView: 'src/lib/site.config.ts', // default '<root>/src/site.config.js'; false skips it
+  tokens: 'src/themes/active.css',        // default '<root>/src/themes/active.css'; false skips it
 },
 ```
 
