@@ -585,7 +585,7 @@ async function checkTree(root, opts = {}) {
     // A page on both halves lives once, and one half has no template engine:
     // a Liquid token is printed by the landing and evaluated by the docs lane
     // (a fence does not help - Liquid runs before markdown). coreforge#445.
-    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => !docsOnly && !externalWeb && has('web/src/shared') && docs],
+    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => !docsOnly && has('web/src/shared') && docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     // The generated config names a plugin; the Gemfile (the adopter's) must
@@ -608,7 +608,9 @@ async function checkTree(root, opts = {}) {
     ['gates/check-overlays.cjs', 'overlays', 2, () => web],
     ['gates/check-feedback.cjs', 'feedback', 2, () => web],
     ['gates/check-tooltip.mjs', 'tooltip', 2, () => web],
-    ['gates/check-apps.mjs', 'apps', 2, () => !docsOnly && !externalWeb && has('web/src/apps-menu.css')],
+    // `check-apps` reads the roster in site.config.js, not the web menu file:
+    // an external app can own its menu at another path and still declare apps.
+    ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css') || (Array.isArray(siteCfgData?.apps) && siteCfgData.apps.length > 0)],
     // reads the shipped output, so it wakes once there is a build to read.
     // The shell ships three preset packs and an adopter may ship their own; a
     // recipe that does not normalize should fail here, not in the `create` that

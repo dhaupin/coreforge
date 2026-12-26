@@ -597,3 +597,49 @@ test('build refuses a stale theme even when the identity view is app-owned', () 
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// The shared-page contract is not a web-source gate the app replaces: an
+// external app that keeps shell shared pages still has a landing half and a
+// docs half, so a Liquid token in that source must fail the same gate.
+test('an external app still grades its shared pages', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-web-root-shared-'))
+  try {
+    const created = run([CLI, 'create', '--dir', dir, '--name', 'appprobe', '--url', 'https://appprobe.example.com', '--repo', 'dhaupin/appprobe'])
+    assert.equal(created.status, 0, created.stderr || created.stdout)
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("web: {\n    mode: 'shell',\n  },", "web: {\n    mode: 'external',\n    root: 'web',\n  },"))
+    const shared = join(dir, 'web', 'src', 'shared', 'why.md')
+    writeFileSync(shared, readFileSync(shared, 'utf8') + '\n{{ site.name }}\n')
+    const r = run([CLI, 'check', dir])
+    const out = `${r.stdout}${r.stderr}`
+    assert.notEqual(r.status, 0)
+    assert.match(out, /coreforge check: shared pages/)
+    assert.match(out, /SHARED: FAIL \(/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// `check-apps` reads `site.config.apps`, not a web source file: an external
+// app's roster still needs its order graded even though it owns the menu.
+test('an external app still grades its app roster order', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'coreforge-web-root-apps-'))
+  try {
+    const created = run([CLI, 'create', '--dir', dir, '--name', 'appprobe', '--url', 'https://appprobe.example.com', '--repo', 'dhaupin/appprobe'])
+    assert.equal(created.status, 0, created.stderr || created.stdout)
+    const cfg = join(dir, 'site.config.js')
+    const config = readFileSync(cfg, 'utf8')
+      .replace("web: {\n    mode: 'shell',\n  },", "web: {\n    mode: 'external',\n    root: 'web',\n  },")
+      .replace('apps: [],', "apps: [\n    { order: 20, id: 'late', name: 'Late', url: 'https://late.example.com' },\n    { order: 10, id: 'early', name: 'Early', url: 'https://early.example.com' },\n  ],")
+    writeFileSync(cfg, config)
+    // The app owns the menu at another path; the roster is still the config's.
+    rmSync(join(dir, 'web', 'src', 'apps-menu.css'), { force: true })
+    const r = run([CLI, 'check', dir])
+    const out = `${r.stdout}${r.stderr}`
+    assert.notEqual(r.status, 0)
+    assert.match(out, /coreforge check: apps/)
+    assert.match(out, /APPS: FAIL/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
