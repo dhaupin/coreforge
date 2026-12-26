@@ -17,7 +17,7 @@ npm run docs           # build the docs (needs Ruby + bundler)
 
 `npm test` runs the gates (`coreforge check`). `npm run sync` regenerates the docs config, the webmanifest, and the other non-JS surfaces from `site.config.js`; `npm run sync:check` refuses drift. `npx coreforge doctor` is the full truth battery.
 
-An external app runs its own install and build in `web.root`; the `--prefix web` commands above are the shell's default.
+An external app runs its own install and build in `web.root`, or in each `web.apps` root; the `--prefix web` commands above are the shell's default.
 
 ## Identity
 
@@ -25,7 +25,7 @@ Edit `site.config.js`. It is the one identity file: the docs config, the webmani
 
 ## Already have an app?
 
-If this repo already had a web half, set `web: { mode: 'external' }` in `site.config.js` and name its `root`, `dist` and `build` (plus `identityView`/`tokens` when the generated views move). coreforge keeps the identity, the docs lane and the release lanes, and leaves the app's entry, layout and routes alone. See coreforge's DEPLOY.md for the full contract.
+If this repo already had a web half, set `web: { mode: 'external' }` in `site.config.js` and name its `root`, `dist` and `build` (plus `identityView`/`tokens` when the generated views move) - or name several roots with `web.apps`. coreforge keeps the identity, the docs lane and the release lanes, and leaves the app's entry, layout and routes alone. See coreforge's DEPLOY.md for the full contract.
 
 ## Deploy
 

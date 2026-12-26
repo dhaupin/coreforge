@@ -43,7 +43,7 @@ Each one owns its contract, and a gate reads the contract from the source.
 | `Icon.jsx` | one registry owns the path data; `aria-hidden` unless a label is passed | `check-icons` |
 | the field system - `.field`, `.field__control`, `.field__check` | every control opts into a shell class; naked browser chrome is refused | `check-forms` |
 
-Two more hold the frame around them. `check-a11y` proves the skip link is the first Tab stop, `<main id="main">` exists, and one `prefers-reduced-motion` guard resets animation and transition together. `check-contrast` reads eight surfaces and four pairs each at AA, and reports the lowest ratio it found.
+Two more hold the frame around them. `check-a11y` proves the skip link is the first Tab stop, `<main id="main">` exists, and one `prefers-reduced-motion` guard resets animation and transition together. `check-contrast` reads every surface the pack defines and four pairs each at AA, and reports the lowest ratio it found.
 
 ## Why the gates read source
 
@@ -80,7 +80,7 @@ The map is validated at the authoring point: keys must be CSS custom properties 
 
 ## The packs that ship
 
-Two packs ship today. `default` is the sea-ink theme the family uses, carried as the site's own `web/src/themes/default.css`. `coreforge-ledger` is a print-derived theme under `packs/public/coreforge-ledger/`: warm paper and graphite, a rust accent, and a compact rhythm. Pack names carry the project that owns them (`<project>-<pack>`), so two trees can never collide on a bare `ledger` - the rule the family is moving to, and the reason the shell renamed its own pack (the manifest keeps `renamedFrom: ["ledger"]` as the record). Pick one with `theme.pack` in `site.config.js`; `check-pack` validates the name, the manifest, and every shipped pack, and `tests/theme-swap.test.cjs` proves a swap changes rhythm as well as color.
+Two theme packs ship today (alongside the three `coreforge-preset-*` recipes). `default` is the sea-ink theme the family uses, carried as the site's own `web/src/themes/default.css`. `coreforge-ledger` is a print-derived theme under `packs/public/coreforge-ledger/`: warm paper and graphite, a rust accent, and a compact rhythm. Pack names carry the project that owns them (`<project>-<pack>`), so two trees can never collide on a bare `ledger` - the rule the family is moving to, and the reason the shell renamed its own pack (the manifest keeps `renamedFrom: ["ledger"]` as the record). Pick one with `theme.pack` in `site.config.js`; `check-pack` validates the name, the manifest, and every shipped pack, and `tests/theme-swap.test.cjs` proves a swap changes rhythm as well as color.
 
 In a stamped site, `packs/public/` is the site's own slot: the template ships it empty, and the pack you pick is a file the site owns, so a retune is a local edit and a rollback is a name change. To add a pack, create `packs/public/<name>/` with a `pack.json` (`schemaVersion: 1`, `name` matching the directory, `version`, `entry`) and the CSS it names. The pack must declare every color token and every scale token the layout reads, and each of its schemes needs both halves; `node lib/gates/check-theme-pack.cjs --pack <name>` tells you what is missing.
 

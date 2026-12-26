@@ -85,7 +85,7 @@ What changes, all of it covered by `tests/web-external.test.cjs`, `tests/web-roo
 - **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root <root>, dist <dist>); the identity, docs and output gates run against <dist>`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons, layout, mount and brand-census gates grade a layout the shell cannot see; the identity, docs, nav, meta, lock and output gates still apply, with `--dist` set from the identity, and the route-registry gate runs only when the shell's own `web/src/pages/routes.jsx` is there. The profile gate still rejects an unknown profile, but it does not require the external app to duplicate the shell's `/`, `/terms` and `/privacy` routes in `site.config.js` - those routes live in the app's own `ssr.config.js`. A tree that sets `docs.enabled: false` keeps its own docs rig (or none): `check-nav` does not grade its `docs/_data/nav.yml` against coreforge's permalinks, and `update` does not add the coreforge docs workflow back. The shipped leg reads the app's `poststruct.config.js` or `.mjs` as well as `.json` and preserves its `checks`, `packs`, `language.textDirs`, `scope.is404` and `maxWarnings`; a JS config (Gistory and Vant both ship one) is the tree's authoritative audit contract, not a reason to fall back to the shell defaults.
 - **`coreforge build` runs each app's own script in its own root**, then `build.postbuild` once (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits per declared `dist`, so every surface is held to the family's page contract.
 
-The two shapes that convert cleanly today are the root app and the nested app:
+The two single-root shapes that convert cleanly today are the root app and the nested app:
 
 ```js
 // Gistory-style: the app is the repo root.
@@ -191,7 +191,7 @@ Headings get a copyable `#` anchor on hover. The layout's script only touches `h
 
 The rule is `url === host + baseurl` (trailing slashes ignored), and `check-docs-url` enforces it - a footer link to a host nobody checked is exactly the bug the gate exists for. `create` takes `--docsHost`, `--docsBaseurl` and `--docsUrl`; without them it assumes `docs.<domain>`, which is only the first shape. A Pages org domain (`https://docs.example.org/<repo>`) is the third, and the gate reports the unfamiliar host as a note rather than a failure.
 
-GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `site.config.js`'s `docs.host`, `docs.baseurl` and `docs.url` to YOUR deploy location FIRST, then run `coreforge sync`: `docs/_config.yml` is generated from them, and the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter means the workflow only fires on `docs/**` changes, so landing edits never cost a docs deploy.
+GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `site.config.js`'s `docs.host`, `docs.baseurl` and `docs.url` to YOUR deploy location FIRST, then run `coreforge sync`: `docs/_config.yml` is generated from them, and the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter fires on `docs/**`, `site.config.js`, `lib/sync.mjs` and the workflow itself; a landing-only edit still costs no docs deploy.
 
 The docs lane is **one canonical reusable workflow**, owned by `dhaupin/freestruct` (`.github/workflows/docs-lane.yml`). It carries the runbook once - Jekyll, the hardened pagefind scrape, the pinned freestruct post-build layer, the optional crashtest dogfood campaign, the Pages artifact upload - with inputs (`docs-path` / `ruby-version` / `node-version` / `pagefind-version` / `freestruct-version` / `freestruct-cmd` / `strict` / `crashtest-ref`) and a `pagefind-version` output. Each repo keeps only a thin caller that sets its own inputs, permissions, concurrency group, and deploy job. A caller pins the lane by SHA: `uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@<sha>`; the caller must grant `pages: write` + `id-token: write` for the deploy half.
 
@@ -203,7 +203,7 @@ This is the consolidation: `coreforge` used to ship its own fork (`docs-build.ym
 
 1. **CI covers staging as well as main** - `test.yml` pushes on both `main` and `staging`, so a red battery red-lights the integration branch before a promotion, not after.
 2. **Any deploy job is gated to `main`.** `docs-deploy.yml` now builds on `staging` too (a docs change that breaks the build should fail there), but its `deploy` job carries `if: github.ref == 'refs/heads/main'`. This is the trap point: once `staging` is in a trigger list, the trigger no longer keeps its content out of production - the job guard does.
-3. **After every promotion, fast-forward staging to main:**
+3. **After every promotion, fast-forward staging to main.** The `staging-ff-sync` workflow does this on a push to `main`; the manual equivalent is:
    ```bash
    git push origin origin/main:staging     # ff, non-destructive
    ```
@@ -301,7 +301,7 @@ node bin/coreforge.mjs update . --check        # must print "up to date"
 #    docs/discussions/announcing-vX.Y.Z.md + its row in docs/discussions/index.md
 
 # 5. the gates, once more (prepublishOnly runs this set anyway)
-npm test && npm run check && npm run lint:docs && npm run check:pack
+npm test && npm run check && npm run lint:docs && npm run lint:pins && npm run check:pack
 
 # 6. ship the branch: PR -> staging -> merge -> PR -> main -> merge
 #    (staging is a fast-forward mirror; never tag on a branch)

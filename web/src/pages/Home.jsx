@@ -47,19 +47,20 @@ const AUDIENCE = [
 const VERBS = [
   { glyph: '1', name: 'create', sig: 'create [dir]', what: <>stamp the shell into a repo from a <code>site.json</code> answer file or flags - never clobbering an existing file</> },
   { glyph: '2', name: 'sync', sig: 'sync [dir]', what: <>regenerate the derived surfaces from <code>site.config.js</code>; <code>--check</code> refuses drift instead of writing</> },
-  { glyph: '3', name: 'build', sig: 'build [dir]', what: 'install the web deps if needed, then run the engine build (prerender plus the 404 repair)' },
+  { glyph: '3', name: 'build', sig: 'build [dir]', what: 'install the web deps if needed, then run the engine build (prerender, postbuild, and the output audits)' },
   { glyph: '4', name: 'update', sig: 'update [dir]', what: <>move a tree onto this shell version: replace the shell, keep the site, and print a <code>needs:</code> list for any hook the new version imports. <code>--check</code> reports, <code>--adopt</code> records the receipt</> },
   { glyph: '5', name: 'check', sig: 'check [dir]', what: 'run the gates over the tree - the verb CI calls' },
   { glyph: '✓', name: 'doctor', sig: 'doctor [dir]', what: 'the truth battery: config, placeholder residue, derived freshness, then the gates. Exit 0 is PASS only when nothing failed' },
   { glyph: '⇪', name: 'publish declare', sig: 'publish declare', what: <>write the release lane from the tree&rsquo;s own <code>release:</code> declaration; <code>--check</code> refuses a lane that is not the one this tool renders</> },
 ]
 
-/** The four-step adoption path. */
+/** The five-step adoption path. */
 const STEPS = [
   { n: '01', title: 'Create', body: <>Answer three questions - name, url, repo - and coreforge stamps the whole shell: <code>web/</code>, <code>docs/</code>, <code>site.config.js</code>, the packs slot, and the CI lanes that belong to you.</> },
-  { n: '02', title: 'Rebrand', body: <>Edit <code>site.config.js</code> once: the identity, the nav vocabulary, the routes. The JS surfaces import it; sync regenerates the rest. The census refuses a literal anywhere else.</> },
+  { n: '02', title: 'Rebrand', body: <>Edit <code>site.config.js</code> once: the identity, the nav vocabulary, the routes. The bundle reads its generated view; sync regenerates the rest. The census refuses a literal anywhere else.</> },
   { n: '03', title: 'Write', body: 'Replace the sample pages with yours. Keep the route shape; the sitemap, the prerender list, and the per-page meta all read from the same route table.' },
   { n: '04', title: 'Gate it', body: <><code>npm run check</code> runs the gates; the docs lane builds, seo-checks, and deploys on push. Generated green is never shipped - doctor proves it.</> },
+  { n: '05', title: 'Ship', body: <><code>npx {site.name} update</code> keeps the shell current without clobbering your site; the docs lane deploys on main and the web half goes to its host.</> },
 ]
 
 /** Why a team adopts the rig. */
@@ -69,7 +70,7 @@ const WHY_ADOPT = [
   { glyph: '⬡', title: 'Gates, not memory', body: 'Frontmatter, links, style, fiction signatures, the Liquid filter trap, theme parity, the brand census - each a gate that names file:line. A bug caught twice becomes a gate the same day.' },
   { glyph: '⌁', title: 'Prerender that hydrates clean', body: 'prestruct bakes one directory per route; the theme bootstraps with no flash; both switch icons always render, so the baked bytes and the hydrated DOM agree exactly.' },
   { glyph: '⊞', title: 'CI and release plumbing included', body: 'A thin docs-deploy caller of the one family docs lane, a staging fast-forward, and an npm Trusted-Publishing release ladder - wired, pinned, and proven.' },
-  { glyph: '✓', title: 'Receipts, not claims', body: <>Every extracted file names its source repo + SHA in <code>MANIFEST.md</code>; every engine pin is deliberate. The rig takes a fix FROM a sibling repo, never invents a shape from memory.</> },
+  { glyph: '✓', title: 'Receipts, not claims', body: <>Every receipted file names its source repo + SHA in <code>MANIFEST.md</code>; every engine pin is deliberate. The rig takes a fix FROM a sibling repo, never invents a shape from memory.</> },
 ]
 
 export default function Home() {
@@ -215,7 +216,7 @@ export default function Home() {
         <div className="wrap">
           <h2 className="section-title">How it works</h2>
           <p className="sub">
-            Four steps from an empty repo to a shipped, gated site.
+            Five steps from an empty repo to a shipped, gated site.
           </p>
           <div className="pipeline">
             {STEPS.map((s) => (

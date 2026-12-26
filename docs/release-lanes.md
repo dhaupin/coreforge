@@ -8,7 +8,7 @@ version: 1.10.5
 
 # Publish and release, two lanes
 
-Two jobs, no overlap, in one file. A tree that declares a publisher gets one `publish.yml`, and it chains them with `needs:`: `publish` is the only job that publishes to a registry, `release` runs after it and owns everything on the GitHub side - the release object, the assets, the notes, and any other linkage a tree wants after a cut - and `verify` proves both halves. The mirror never publishes.
+Two roles and a verify job, no overlap, in one file. A tree that declares a publisher gets one `publish.yml`, and it chains them with `needs:`: `publish` is the only job that publishes to a registry, `release` runs after it and owns everything on the GitHub side - the release object, the assets, the notes, and any other linkage a tree wants after a cut - and `verify` proves both halves. The mirror never publishes.
 
 The split exists because the two halves fail differently. A publish is irreversible - once a tarball is on the registry, it is there - so it gets the hard gates: OIDC only, the tag must equal the packaged version, the version must not already be served, and the contents are inspected before anything is minted. A mirror is repeatable: attach assets, rewrite notes, re-fire a downstream job. A failed mirror should never touch a registry, and a re-run mirror must never risk a second publish.
 

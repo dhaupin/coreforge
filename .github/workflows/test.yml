@@ -67,8 +67,9 @@ jobs:
         with:
           node-version: '22'
 
-      # Hermetic install against the committed root lockfile (the one root
-      # devDependency is js-yaml, for the birth-gate's YAML parse).
+      # Hermetic install against the committed root lockfile. The root has
+      # js-yaml + site-identity runtime deps and exact packstruct/poststruct
+      # devDeps; the birth-gate's YAML parse is why js-yaml is direct.
       - name: Install (root, hermetic)
         run: npm ci --no-fund --no-audit
 

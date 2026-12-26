@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the flowforge shell. The released version lives in `package.json` + `web/package.json` (kept equal by a same-commit bump - the Version protocol lives in [AGENTS.md](./AGENTS.md)). Releases go out on `vX.Y.Z` git tags via npm Trusted Publishing - the runbook is [DEPLOY.md](./DEPLOY.md).
+All notable changes to the coreforge shell. The released version lives in `package.json` + `web/package.json` (kept equal by a same-commit bump - the Version protocol lives in [AGENTS.md](./AGENTS.md)). Releases go out on `vX.Y.Z` git tags via npm Trusted Publishing - the runbook is [DEPLOY.md](./DEPLOY.md).
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/). `packs/<name>/pack.json` manifests carry THEIR OWN semver, independent of the CLI/shell - see [packs/README.md](./packs/README.md).
 

@@ -2,7 +2,8 @@
  * site.config.js - THE site identity, authored once, read everywhere.
  *
  * This is the one file an adopter edits for identity. Everything else derives
- * from it: the JS surfaces import it directly (no generation, no drift), and
+ * from it: the bundle imports the generated ESM view (`web/src/site.config.js`,
+ * or an external app's `identityView`), and
  * `npm run sync` fans the non-JS surfaces out of it (web/ssr.config.js,
  * docs/freestruct.config.yml, docs/_config.yml,
  * web/public/site.webmanifest). The brand census gate refuses an identity
@@ -104,7 +105,8 @@ export default {
   // An external web adopts an existing app (`update --adopt`); `create` stamps
   // the shell's web, so it always writes mode 'shell'. An app outside `web/`
   // names `root` ('.' for the repo root), `dist`, `build`, and optionally
-  // `identityView`/`tokens`; those paths are relative to `root` - see DEPLOY.md.
+  // `identityView`/`tokens`; those paths are relative to `root`. Several built
+  // surfaces use `web.apps` instead. See DEPLOY.md.
   web: {
     mode: 'shell',
   },
