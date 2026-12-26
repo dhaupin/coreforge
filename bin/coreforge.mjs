@@ -318,7 +318,7 @@ if (cmd === 'publish') {
     // tree's current answer alone.
     const boolFlag = (on, off) => (rest.includes(on) ? true : rest.includes(off) ? false : null)
     const knobs = { tagTrigger: boolFlag('--tag-trigger', '--no-tag-trigger'), environments: boolFlag('--environments', '--no-environments') }
-    if (!applyPublishers(target, publishers, false, null, pkg, knobs)) {
+    if (!applyPublishers(target, publishers, null, null, pkg, knobs)) {
       console.error('publish declare: FAIL (no release line to declare publishers in - site.config.js `release: { ... }` or release.config.json)')
       process.exit(1)
     }

@@ -709,6 +709,23 @@ test('declare writes the shell flavor in the shell tree - one flavor reader, two
   }
 })
 
+test("declaring publishers preserves a tree's own refuseZero gate (never silently flips it off)", () => {
+  // `publish declare` passed a hardcoded false into applyPublishers, so every
+  // re-render erased a tree's 0.x refusal and the lane shipped without it.
+  const { applyPublishers } = require('../lib/publish/render.cjs')
+  const dir = mkdtempSync(join(tmpdir(), 'ff-refuse-zero-'))
+  try {
+    mkdirSync(join(dir, '.github', 'workflows'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.0.0' }))
+    writeFileSync(join(dir, 'site.config.js'), "export default {\n  release: { publishers: ['npm'], refuseZero: true },\n}\n")
+    assert.equal(applyPublishers(dir, ['npm'], null), true)
+    assert.match(readFileSync(join(dir, 'site.config.js'), 'utf8'), /refuseZero: true/)
+    assert.match(readFileSync(join(dir, '.github', 'workflows', 'publish.yml'), 'utf8'), /0\.\*\) echo "publish gate: refusing/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a docker publisher composes a second job that builds in a dry-run and pushes only outside one', () => {
   // Docker Hub is the one connector with a stored credential, so the job that
   // logs in, pushes and proves is the one that must never run in a dry-run -

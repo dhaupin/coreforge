@@ -1,0 +1,3 @@
+### Fixed
+- `publish declare` no longer overwrites a tree's `release.refuseZero` with `false` when re-rendering the lane. It preserved neither the config value nor the gate: every declaration erased a 0.x refusal, and the rendered lane shipped without it. The flag is now left alone unless an explicit caller changes it, and the lane reads the value back from the config it just wrote.
+- `check-stamp-receipt` skips a tree whose package is not `coreforge` even when it carries a `MANIFEST.md`. A factory that adopted the shell keeps its own manifest and its receipt names the coreforge it installed, not its own package version; the gate read that as a stale shell receipt and failed a truthful tree (monoforge 1.2.1 at coreforge 1.10.5).
