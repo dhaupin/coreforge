@@ -138,7 +138,8 @@ test('app list and app plan resolve a local provider and name the add/lock actio
 
     const added = planIntegration({ web: { mode: 'shell' } }, { root, request: './providers/demo' })
     assert.equal(added.ok, true, added.errors.join('\n'))
-    assert.equal(added.actions[0].op, 'add')
+    assert.equal(added.actions.find((a) => a.target === 'site.config.js').op, 'add')
+    assert.equal(added.actions.some((a) => a.target === 'web/src/AppIslands.jsx' && a.name === 'booking'), true)
     assert.equal(added.integrations.some((i) => i.id === 'demo'), true)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
@@ -206,6 +207,7 @@ test('app add writes site.config.js and the provider lock, and app remove revers
     assert.equal(lock.contract, 'coreforge.providers@1')
     assert.equal(lock.integrations[0].id, 'demo')
     assert.equal(lock.integrations[0].descriptorSha256, added.plan.actions.find((a) => a.target === 'coreforge.providers.lock.json').hash)
+    assert.match(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"booking": \{ load: \(\) => import\("\.\.\/\.\.\/providers\/demo\/client\/Booking\.jsx"\) \}/)
 
     const removed = removeIntegration(loaded, { root, id: 'demo' })
     assert.equal(removed.removed, 1)
@@ -215,6 +217,27 @@ test('app add writes site.config.js and the provider lock, and app remove revers
     assert.doesNotMatch(afterSrc, /id['"]?\s*:\s*['"]demo['"]/)
     const lockAfter = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
     assert.deepEqual(lockAfter.integrations, [])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+test('a provider island name that the site registry already owns refuses app add', async () => {
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const root = tmp('collision')
+  try {
+    providerDir(root, 'demo')
+    fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+    const registry = "export const islands = {\n  booking: Existing,\n}\n"
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), registry)
+    fs.writeFileSync(path.join(root, 'site.config.js'), 'module.exports = { web: { mode: "shell" } }\n')
+    assert.throws(
+      () => addIntegration({ web: { mode: 'shell' } }, { root, request: './providers/demo' }),
+      /island "booking" is already registered in web\/src\/AppIslands\.jsx/,
+    )
+    assert.equal(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), registry)
+    assert.equal(fs.existsSync(path.join(root, 'coreforge.providers.lock.json')), false)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -247,10 +270,12 @@ test('the app CLI adds and removes a provider without touching its source', () =
     assert.equal(add.status, 0, add.stdout + add.stderr)
     assert.match(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), /integrations/)
     assert.equal(fs.existsSync(path.join(root, 'providers', 'demo', 'client', 'Booking.jsx')), true)
+    assert.match(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"booking": \{ load:/)
 
     const remove = spawnSync(process.execPath, [CLI, 'app', 'remove', 'demo', root, '--json'], { encoding: 'utf8' })
     assert.equal(remove.status, 0, remove.stdout + remove.stderr)
     assert.doesNotMatch(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), /id: 'demo'|"id":"demo"/)
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"booking": \{ load:/)
     assert.equal(fs.existsSync(path.join(root, 'providers', 'demo', 'client', 'Booking.jsx')), true)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })

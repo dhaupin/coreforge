@@ -2498,3 +2498,10 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Island gate** - `lib/gates/check-islands.mjs` is tier 2: every literal placeholder has a registry entry, registry names are unique, and `data-pre-load` is `eager`, `visible`, or `idle`. The browser engine fails soft; this makes the source failure CI-visible.
 - **Receipt** - `tests/check-integrations.test.cjs` (7), `tests/check-islands.test.cjs` (6), `MANIFEST.md` rows, `changelog.d/t386-core-066dh.md`; `npm run check` runs both gates and the full suite covers the new tests.
 - **Next** - site-owned starter registration for an added provider (`app add` writing the registry/island scaffold), then the external/root app examples and railyard recipe JSON.
+
+## 2026-12-26 - app providers slice 4: starter island registration (T387-CORE-24644)
+
+- **Landed** - `coreforge app add` now registers each local/package provider's `client.islands` in the site-owned `web/src/AppIslands.jsx` as a lazy loader (`{ load: () => import(...) }`). The plan names the registry write, refuses a name the site already owns before writing anything, and skips built-in descriptors (no local source) with the existing warning. `app remove` removes the registry entries recorded in the lock.
+- **One parser** - `lib/islands.mjs` reads/appends/removes registry entries without reformatting the site file; `check-islands` uses it too.
+- **Receipt** - `tests/providers.test.cjs` now covers generated registration, removal, and collision refusal; `MANIFEST.md`, `docs/shell-cli.md`, `changelog.d/t387-core-24644.md`.
+- **Next** - `appstruct` provider package/descriptor handoff and a root-app/gistory example, then the railyard `doctor` recipe JSON.
