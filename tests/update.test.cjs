@@ -135,7 +135,7 @@ test('update moves an unmodified shell, conflicts a modified one, and never clob
     assert.match(up.stdout, /updated: .*site\.config\.js, web\/src\/components\/Footer\.jsx/)
     assert.match(up.stdout, /added: web\/src\/components\/Smoke\.jsx/)
     assert.match(up.stdout, /conflicts: web\/src\/components\/Nav\.jsx/)
-    assert.match(up.stdout, /siteChanged: README\.md/)
+    assert.match(up.stdout, /site-owned drift \(kept\): README\.md/)
     assert.match(up.stdout, /merged: package\.json: .*scripts\.smoke/)
 
     assert.match(readFileSync(join(dir, 'web', 'src', 'components', 'Footer.jsx'), 'utf8'), /new footer/)
@@ -168,6 +168,45 @@ test('update moves an unmodified shell, conflicts a modified one, and never clob
     const resolved = cli(['update', dir, '--template', nt.templates, '--version', '9.9.9', '--check'])
     assert.equal(resolved.status, 0, resolved.stdout + resolved.stderr)
     assert.match(resolved.stdout, /up to date/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+    rmSync(nt.root, { recursive: true, force: true })
+  }
+})
+
+test('update --check and the write run name site-owned drift the same way and leave the bytes alone', () => {
+  const dir = tmp('coreforge-site-drift-')
+  const nt = newTemplate()
+  try {
+    stamp(dir, 'driftforge')
+    const readme = join(dir, 'README.md')
+    appendFileSync(readme, '\nsite local\n')
+    const kept = readFileSync(readme)
+    appendFileSync(join(nt.templates, 'adopter', 'README.md'), '\nshell template moved\n')
+
+    const check = cli(['update', dir, '--template', nt.templates, '--check'])
+    assert.equal(check.status, 1, check.stdout + check.stderr)
+    const checkLine = check.stdout.split('\n').find((line) => line.startsWith('site-owned drift (kept):'))
+    assert.ok(checkLine, check.stdout)
+    assert.match(checkLine, /README\.md/)
+    assert.doesNotMatch(check.stdout, /would change|siteChanged/)
+    assert.match(check.stdout, /next: run coreforge update to re-baseline the receipt/)
+
+    const dry = cli(['update', dir, '--template', nt.templates, '--dry-run'])
+    assert.equal(dry.status, 0, dry.stdout + dry.stderr)
+    const dryLine = dry.stdout.split('\n').find((line) => line.startsWith('site-owned drift (kept):'))
+    assert.equal(dryLine, checkLine)
+
+    const up = cli(['update', dir, '--template', nt.templates])
+    assert.equal(up.status, 0, up.stdout + up.stderr)
+    const writeLine = up.stdout.split('\n').find((line) => line.startsWith('site-owned drift (kept):'))
+    assert.equal(writeLine, checkLine)
+    assert.deepEqual(readFileSync(readme), kept, 'a site-owned file must keep its bytes')
+
+    const after = cli(['update', dir, '--template', nt.templates, '--check'])
+    assert.equal(after.status, 0, after.stdout + after.stderr)
+    assert.doesNotMatch(after.stdout, /site-owned drift/)
+    assert.match(after.stdout, /up to date/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
     rmSync(nt.root, { recursive: true, force: true })

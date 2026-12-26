@@ -1,5 +1,7 @@
 # The coreforge update model
 
+> Status: the design note that shipped the 1.0.1 update model. The classifier has grown since (the site-owned page hooks, the generated views, and the external-app paths from #477); `lib/ownership.mjs` is the current contract where this note and the code disagree.
+
 This is the design note for making the coreforge template white-label and keeping a stamped site current without ever clobbering the site's own work. It is the "discussion" for the richer add: the shell becomes a release framework a product like railyard can take over, not a one-shot copy.
 
 ## The problem
@@ -12,9 +14,9 @@ The update model has to do two things at once: tell a site that the shell moved,
 
 Every file in a stamped site is one of three things. The class is a contract, not a convention, and the same classifier is used by `create`, `update`, `template`, and the tests.
 
-- **shell-owned** - the shell's code: `web/src` (except the content pages), `web/scripts` (except the art data), `web/ssr.config.js`, `web/vite.config.js`, `web/index.html`, the `_headers`/`_redirects`, `docs/_layouts`, `docs/_freestuct`, `docs/Gemfile`, `docs/cli.md`, `.github/**`, `.gitignore`, and the packs shell files. A shell-owned file may be replaced when the site has not modified it. If the site has modified it, the update never touches it; it writes the new version beside it and reports the conflict.
+- **shell-owned** - the shell's code: `web/src` (except the content pages), `web/scripts` (except the art data), `web/ssr.config.js`, `web/vite.config.js`, `web/index.html`, the `_headers`/`_redirects`, `docs/_layouts`, `docs/_freestruct`, `docs/Gemfile`, `docs/shell-cli.md`, `.github/**`, `.gitignore`, and the packs shell files. A shell-owned file may be replaced when the site has not modified it. If the site has modified it, the update never touches it; it writes the new version beside it and reports the conflict.
 - **site-owned** - the site's identity and content: `site.config.js`, the root and web `package.json`, `web/src/pages/Home.jsx`, `Privacy.jsx`, `Terms.jsx`, `docs/index.md`, `docs/discussions/**`, `docs/_data/nav.yml`, the brand art (`web/public/icon*`, `og-image.png`, `brand-mark.json`, `docs/icon.svg`), the site's `packs/public/**`, and the repository docs (`README`, `CHANGELOG`, `DEPLOY`, `LICENSE`, `AGENTS`, `labs/**`). The update never overwrites a site-owned file. It can merge managed keys into the JSON manifests (scripts, engines, devDependencies) and it can propose the new `site.config.js` keys, but the site decides.
-- **generated** - `docs/_config.yml`, `docs/freestuct.config.yml`, `web/public/site.webmanifest`, the lockfiles, and the build outputs. These are not updated by hand; `coreforge sync` regenerates them from `site.config.js` after the shell moves.
+- **generated** - `docs/_config.yml`, `docs/freestruct.config.yml`, `web/public/site.webmanifest`, the lockfiles, and the build outputs. These are not updated by hand; `coreforge sync` regenerates them from `site.config.js` after the shell moves.
 
 The classifier lives in `lib/ownership.mjs` and is exported, so a test can prove the contract rather than trusting a comment.
 
@@ -57,13 +59,13 @@ The site owns its content and its identity; the shell owns its code. A conflict 
 
 ## The railyard seam
 
-Raileyard is the fleet door. Its `create` verb already drives coreforge; it can pass the identity (name, url, repo, docs host, tagline, description) through the answers file. Its fleet check can run `coreforge update --check` in each mount, collect the reports, and open one PR per site with the safe updates. The family data (the roster and the apps menu) is injected, not baked into the template: the template carries an optional `site.apps` array (empty by default), and railyard fills it from the family pack. A plain white-label site is clean; a family site gets the launcher.
+railyard is the fleet door. Its `create` verb already drives coreforge; it can pass the identity (name, url, repo, docs host, tagline, description) through the answers file. Its fleet check can run `coreforge update --check` in each mount, collect the reports, and open one PR per site with the safe updates. The family data (the roster and the apps menu) is injected, not baked into the template: the template carries an optional `site.apps` array (empty by default), and railyard fills it from the family pack. A plain white-label site is clean; a family site gets the launcher.
 
 The same split is what lets a product take the shell over: the shell is the release framework, the identity and the family data are inputs, and the update is a report plus a safe merge.
 
 ## The family apps menu
 
-The govstruct site already carries the suite launcher (`AppsMenu.jsx`, `apps-menu.html`, the docs include, `family.generated.json`). The shell should carry the component, not the roster: `site.apps` is an optional list of `{ label, href, icon? }`; when it is empty the header and docs render nothing extra, when it is populated the launcher appears on both faces. The sync writes the static docs partial from the same array, so web and docs cannot disagree. Raileyard fills `site.apps` from the family pack; govstruct keeps its richer status/family islands as product, not shell.
+The govstruct site already carries the suite launcher (`AppsMenu.jsx`, `apps-menu.html`, the docs include, `family.generated.json`). The shell should carry the component, not the roster: `site.apps` is an optional list of `{ label, href, icon? }`; when it is empty the header and docs render nothing extra, when it is populated the launcher appears on both faces. The sync writes the static docs partial from the same array, so web and docs cannot disagree. railyard fills `site.apps` from the family pack; govstruct keeps its richer status/family islands as product, not shell.
 
 This is the next tranche after the update mechanism: first make the shell white-label and updatable, then give it the optional launcher.
 

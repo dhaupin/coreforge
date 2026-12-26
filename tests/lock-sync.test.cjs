@@ -102,6 +102,22 @@ test('a root pair is graded when both halves exist, and refuses drift (coreforge
   assert.match(stale.out, /package\.json: left-pad wants \^2\.0\.0, package-lock\.json holds 1\.3\.0/)
 })
 
+test('a nested web.root is where the second pair lives (#477)', () => {
+  const dir = tmp()
+  writeFileSync(join(dir, 'site.config.js'), "module.exports = { web: { mode: 'external', root: 'app' } }\n")
+  mkdirSync(join(dir, 'app'))
+  writeFileSync(join(dir, 'app', 'package.json'), JSON.stringify({ name: 'app', version: '1.0.0', devDependencies: { prestruct: '1.8.0' } }, null, 2))
+  writeFileSync(join(dir, 'app', 'package-lock.json'), JSON.stringify({
+    name: 'app', version: '1.0.0', lockfileVersion: 3, requires: true,
+    packages: { '': { name: 'app', version: '1.0.0', devDependencies: { prestruct: '1.8.0' } }, 'node_modules/prestruct': { version: '1.8.0' } },
+  }, null, 2))
+  const r = gate(dir)
+  assert.equal(r.code, 0, r.out)
+  assert.match(r.out, /graded: app\/package\.json \+ app\/package-lock\.json/)
+  assert.doesNotMatch(r.out, /graded: web\/package/)
+})
+
+
 test('a lock with no manifest is named too (coreforge#480)', () => {
   const dir = tmp()
   mkdirSync(join(dir, 'web'))

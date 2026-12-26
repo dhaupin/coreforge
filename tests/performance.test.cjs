@@ -27,6 +27,7 @@ function tempTree(jsBytes) {
   fs.mkdirSync(path.join(dir, 'web', 'dist', 'assets'), { recursive: true })
   fs.copyFileSync(path.join(REPO, 'site.config.js'), path.join(dir, 'site.config.js'))
   fs.copyFileSync(path.join(REPO, 'lib', 'root.cjs'), path.join(dir, 'lib', 'root.cjs'))
+  fs.copyFileSync(path.join(REPO, 'lib', 'ownership.mjs'), path.join(dir, 'lib', 'ownership.mjs'))
   fs.copyFileSync(path.join(REPO, 'lib', 'gates', 'check-performance.cjs'), path.join(dir, 'lib', 'gates', 'check-performance.cjs'))
   if (jsBytes) fs.writeFileSync(path.join(dir, 'web', 'dist', 'assets', 'app.js'), crypto.randomBytes(jsBytes))
   fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(dir, 'node_modules'), 'dir')

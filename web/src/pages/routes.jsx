@@ -1,9 +1,9 @@
 /**
- * routes.jsx - the site's extra client routes, one { path, element } per page.
+ * routes.jsx - the site's client routes, one { path, element } per page.
  *
- * The shell AppLayout renders the built-in routes (home, terms, privacy,
- * not-found) and then these. Keep the paths in sync with site.config.js (the
- * sitemap/SSR list) and pages/seo.js (the extra prerender routes).
+ * AppLayout renders this list and then the shell's NotFound. Keep the paths in
+ * sync with site.config.js (the sitemap/SSR list) and pages/seo.js (the extra
+ * prerender routes).
  *
  * Site-owned: `update` never overwrites this file.
  */

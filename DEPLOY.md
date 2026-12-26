@@ -2,9 +2,13 @@
 
 The setup: **static sites** (a landing shell, a docs rig, and room for more) plus an optional npm package, all deployable with the workflows this rig ships. The box contents live in [README.md](./README.md); agent conventions live in [AGENTS.md](./AGENTS.md); version bumps are logged in [CHANGELOG.md](./CHANGELOG.md). Nothing here needs a database, a key, or a server - the rig's shell is static all the way out.
 
+Links: [site](https://coreforge.creadev.org) · [docs](https://docs.creadev.org/coreforge) · [npm](https://www.npmjs.com/package/coreforge) · [Creadev.org](https://creadev.org).
+
 ## 1. The landing (`web/`, prestruct)
 
 The build command is `prestruct build` (via `npm run build --prefix web`); it compiles/URLs the app graph, prerenders **every route** into `web/dist/<route>/index.html`, and injects the brand meta from `web/ssr.config.js`. Whatever static host serves `dist/` per-path with 404 -> the prerendered `404.html` will run it as-is (Cloudflare Pages is the family default - `web/public/_headers` and `_redirects` ship the CSP and the do-NOT-SPA-fallback wisdom).
+
+The settings below are the shell's landing. An app that brings its own web half sets `web.mode: 'external'` and names its own root and output - see [An app whose web half is the product](#an-app-whose-web-half-is-the-product-webmode-external).
 
 ### Cloudflare Pages project settings
 
@@ -22,7 +26,7 @@ Healthy = the build's last line reads `N/N pages rendered` with N equal to your 
 
 ### The static profile (no client bundle)
 
-`coreforge create --profile static` stamps the same shell with one difference: the build ships the prerendered HTML and no client runtime. The identity file carries `profile: 'static'`, the `web/ssr.config.js` adapter turns that into prestruct's `hydrate: false`, and the emitted pages carry no `<script type="module">` and no `modulepreload` - the bundle those tags named is deleted from `dist/assets`, while the stylesheet and the site's own `theme-boot.js` stay. `coreforge check` proves it after the fact: the `static-profile` gate reads the built output and refuses a client entry, a bundle, or a `<pre-island>` placeholder nothing can mount.
+`coreforge create --preset coreforge-preset-static` stamps the same shell with one difference: the build ships the prerendered HTML and no client runtime. The identity file carries `profile: 'static'`, the `web/ssr.config.js` adapter turns that into prestruct's `hydrate: false`, and the emitted pages carry no `<script type="module">` and no `modulepreload` - the bundle those tags named is deleted from `dist/assets`, while the stylesheet and the site's own `theme-boot.js` stay. `coreforge check` proves it after the fact: the `static-profile` gate reads the built output and refuses a client entry, a bundle, or a `<pre-island>` placeholder nothing can mount.
 
 The trade-off, stated rather than hidden: every navigation is a full page load, there are no SPA transitions, and islands do not run. Choose it for content that is read rather than operated on - marketing pages, docs, a generated viewer - where the 466 KB a content page used to carry bought nothing. The other profiles are unchanged: they still hydrate, and their `ssr.config.js` does not carry the key at all.
 
@@ -46,23 +50,42 @@ web: {
 },
 ```
 
+An app that is not under `web/` names its own root (issue #477):
+
+```js
+web: {
+  mode: 'external',
+  root: '.',                              // default 'web'
+  dist: 'dist',                           // default '<root>/dist'
+  build: 'build',                         // npm script; default 'build:web' at the repo root
+  identityView: 'src/lib/site.config.ts', // default '<root>/src/site.config.js'; false skips it
+  tokens: 'src/themes/active.css',        // default '<root>/src/themes/active.css'; false skips it
+},
+```
+
+With no `root` and no `build`, the shell runs `npm run build:web` at the repo root exactly as every pre-477 stamp did, and `dist` stays `web/dist`. Naming a `root` (including `.`) runs `build` in that directory unless `build` names another script, and the output audits read its `dist`. Explicit `dist`, `identityView` and `tokens` are relative to that `root`, the same frame as their defaults: a nested app at `app/` with `dist: 'out'` writes `app/out`.
+
+In the Pages project, set **Root directory** to `web.root` (leave it empty for `.`), **Build output directory** to `web.dist` relative to that root (`dist`, or `web/dist` when no root is named), and **Build command** to `npm run <web.build>` when `web.build` is set, `npm run build` when only `root` is set, or `npm run build:web` with an empty root when neither is named.
+
+Every path must stay inside the tree: an absolute path or a `..` segment is refused by name, `root: '.'` is the one root spelling allowed, and `dist`, `identityView` and `tokens` must name something below it. `web.root` must already exist as a directory - `sync` refuses before creating it - `identityView` must name a JS/TS module and `tokens` a `.css` file. `build` is a plain npm script name (letters, digits, `: . _ -`), so nothing in the identity can smuggle shell syntax into the build command. `sync` also refuses to overwrite a file at a configured `identityView`/`tokens` path unless the file carries its generated banner - pointing either at an app's own config is a refusal, not a silent replacement. Changing a view path leaves the old generated file in place; delete it when you move the path.
+
 | the shell keeps | the app owns |
 | --- | --- |
-| the identity (`site.config.js`, `sync`, the gates that read it) | `web/src` - the entry, the layout, the routes |
-| the docs lane (`docs/`, the Jekyll rig, the shared pages) | `web/index.html` |
-| the publish and release lanes | `web/vite.config.*` |
-| `coreforge build`'s lifecycle and the output audits | `web/ssr.config.js` - the app's adapter |
-| `web/src/site.config.js` and `web/src/themes/active.css` (generated; the app imports both) | the paper token, the no-flash boot, the webmanifest |
+| the identity (`site.config.js`, `sync`, the gates that read it) | `<root>/src` - the entry, the layout, the routes (`web/src` by default, `src` for a root app) |
+| the docs lane (`docs/`, the Jekyll rig, the shared pages) | `<root>/index.html` |
+| the publish and release lanes | `<root>/vite.config.*` |
+| `coreforge build`'s lifecycle and the output audits | `<root>/ssr.config.js` - the app's adapter |
+| `<root>/src/site.config.js` and `<root>/src/themes/active.css` (generated; the app imports both, and `identityView`/`tokens` move them) | the paper token, the no-flash boot, the webmanifest |
 | | `functions/`, `migrations/`, the service worker |
 
-What changes, all of it covered by `tests/web-external.test.cjs`:
+What changes, all of it covered by `tests/web-external.test.cjs` and `tests/web-root.test.cjs`:
 
-- **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `web/` path the shell did not generate, and the receipt drops the rows it used to claim. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
-- **`sync` stops writing the shell's web projections** (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `web/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports. `sync --check` agrees, so an app's own paper file is not called drift.
-- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons and mount gates grade a layout the shell cannot see; the identity, docs, nav, meta, routes, lock and output gates still apply.
-- **`coreforge build` runs the app's own `build:web`**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
+- **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `<root>` path the shell did not generate, and the receipt drops the rows it used to claim. A root-level app's `index.html`, `src/`, `vite.config.*`, `ssr.config.js`, `functions/` and `migrations/` classify as the site's. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
+- **`sync` stops writing the shell's web projections** (`<root>/src/theme-paper.js`, `<root>/public/theme-boot.js`, `<root>/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports, at `identityView` and `tokens` or their defaults. `sync --check` agrees, so an app's own paper file is not called drift.
+- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root <root>, dist <dist>); the identity, docs and output gates run against <dist>`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons, layout, mount and brand-census gates grade a layout the shell cannot see; the identity, docs, nav, meta, lock and output gates still apply, with `--dist` set from the identity, and the route-registry gate runs only when the shell's own `web/src/pages/routes.jsx` is there.
+- **`coreforge build` runs the app's own script in its own root**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
 
-`create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
+`create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, set the root fields, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
 
 ### When your output is generated elsewhere
 
@@ -79,7 +102,7 @@ git diff --exit-code -- web
 
 If that diff is noisy, the generator is nondeterministic (timestamps, absolute paths, hash-ordered JSON) - fix the generator rather than skipping the gate, because the committed bytes are the deploy.
 
-The audits need no shell, so they read your output directly. Both take `--root` and `--dist`; `--dist` is relative to `--root`, absolute paths work, and it defaults to `web/dist`:
+The audits need no shell, so they read your output directly. Both take `--root` and `--dist`; `--dist` is relative to `--root`, absolute paths work, and it defaults to the tree's configured `web.dist` (`web/dist` for a shell tree).
 
 ```bash
 node node_modules/coreforge/lib/gates/check-head.cjs --root . --dist web
@@ -95,7 +118,7 @@ test -f web/index.html && test -f web/404.html
 ! grep -rInE 'file://|/Users/|/home/[a-z]' web
 ```
 
-What this mode deliberately does not give you: `create` and `update` (there is no stamp, so there is nothing to stamp or update), the shell gates (`check-theme-parity`, `check-brand-census`, the docs gates - they read `site.config.js`, the theme pack, or a Jekyll tree), and `coreforge build` (it runs `npm run build:web`; call your generator and then the two audits above). Two files worth copying by hand if you want them: `web/public/_headers` (CSP, HSTS, nosniff, frame denial) and `web/public/_redirects` (the no-SPA-fallback rule, with the loop it prevents written beside it).
+What this mode deliberately does not give you: `create` and `update` (there is no stamp, so there is nothing to stamp or update), the shell gates (`check-theme-parity`, `check-brand-census`, the docs gates - they read `site.config.js`, the theme pack, or a Jekyll tree), and `coreforge build` as a generator driver (it runs the shell's `npm run build:web`; call your generator and then the two audits above). Two files worth copying by hand if you want them: `web/public/_headers` (CSP, HSTS, nosniff, frame denial) and `web/public/_redirects` (the no-SPA-fallback rule, with the loop it prevents written beside it).
 
 **Brand art ships as a neutral placeholder.** The icon (`web/public/icon.svg` + the PNG ladder), the OG card (`web/public/og-image.png`), the docs icon (`docs/icon.svg`), and `web/scripts/brand-mark.json` are placeholders - the shell's own mark is never stamped. Replace them with your own art:
 
@@ -137,7 +160,7 @@ Headings get a copyable `#` anchor on hover. The layout's script only touches `h
 
 The rule is `url === host + baseurl` (trailing slashes ignored), and `check-docs-url` enforces it - a footer link to a host nobody checked is exactly the bug the gate exists for. `create` takes `--docsHost`, `--docsBaseurl` and `--docsUrl`; without them it assumes `docs.<domain>`, which is only the first shape. A Pages org domain (`https://docs.example.org/<repo>`) is the third, and the gate reports the unfamiliar host as a note rather than a failure.
 
-GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `docs/_config.yml`'s `url` + `baseurl` to YOUR deploy location FIRST - the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter means the workflow only fires on `docs/**` changes, so landing edits never cost a docs deploy.
+GitHub Pages territory: `.github/workflows/docs-deploy.yml` is a thin caller of THE one docs lane (`dhaupin/freestruct`'s `.github/workflows/docs-lane.yml`), which runs gates -> Jekyll -> freestruct (pinned) -> pagefind -> Pages artifact upload. Set `site.config.js`'s `docs.host`, `docs.baseurl` and `docs.url` to YOUR deploy location FIRST, then run `coreforge sync`: `docs/_config.yml` is generated from them, and the layout composes canonical/OG/pagefind/logo paths from it. Without the pagefind index the search modal reports that honestly (it never pretends to search). The `paths:` filter means the workflow only fires on `docs/**` changes, so landing edits never cost a docs deploy.
 
 The docs lane is **one canonical reusable workflow**, owned by `dhaupin/freestruct` (`.github/workflows/docs-lane.yml`). It carries the runbook once - Jekyll, the hardened pagefind scrape, the pinned freestruct post-build layer, the optional crashtest dogfood campaign, the Pages artifact upload - with inputs (`docs-path` / `ruby-version` / `node-version` / `pagefind-version` / `freestruct-version` / `freestruct-cmd` / `strict` / `crashtest-ref`) and a `pagefind-version` output. Each repo keeps only a thin caller that sets its own inputs, permissions, concurrency group, and deploy job. A caller pins the lane by SHA: `uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@<sha>`; the caller must grant `pages: write` + `id-token: write` for the deploy half.
 
@@ -173,7 +196,7 @@ The Version protocol (also in [AGENTS.md](./AGENTS.md)): bump `package.json` + `
 `site.config.js` declares where the tree publishes (`release.publishers`), and `coreforge publish declare` writes the lane that matches: the declaration and the workflow move together or neither does. Four rules hold the ladder, and each one is a cut that used to die on the tag:
 
 - **npm is declared first, in every lane.** The tag == version gate lives in the npm job and every other publisher waits for it. A set that omits npm gets it added, and `create` prints that line rather than widening the request in silence.
-- **No publisher, no lane.** A stamp with no `--publishes` declares `release.publishers: []` and ships **no** `publish.yml`; the other lanes (test, docs-deploy, staging fast-forward) still land. `coreforge publish declare --publishes npm` renders the lane when the tree decides to cut - the declaration and the workflow still move together. This is what the CLI's own refusal always said ("drop `--publishes` to stamp without a lane") and what the template did not do: it shipped an npm lane to every three-page site, and the lane could only fail at the cut (a website is `"private": true`, and npm refuses a private package).
+- **No publisher, no lane.** A stamp with no `--publishes` declares `release.publishers: []` and ships **no** `publish.yml`; the other lanes (test, docs-deploy, staging fast-forward) still land. `coreforge publish declare --publishes npm` renders the lane when the tree decides to cut - remove `"private": true` from `package.json` in the same step, then the declaration and the workflow still move together. This is what the CLI's own refusal always said ("drop `--publishes` to stamp without a lane") and what the template did not do: it shipped an npm lane to every three-page site, and the lane could only fail at the cut (a website is `"private": true`, and npm refuses a private package).
 - **Declaring npm asks to publish, so the manifest follows.** A tree that does declare npm gets `"private": true` removed at stamp time (DEPLOY's release runbook is where a hand-edit used to be required); a tree that declares nothing stays private, with no lane to trip over.
 - **The two halves are switches, not site types.** `--docs-only` (profile `docs`) turns the web half off; `docs.enabled: false` turns the docs half off, and any profile may set it - a landing tree with no docs lane is `profile: 'landing'` + `docs: { enabled: false }` + `docs/` removed + `coreforge sync`. `create` stamps both halves, so that shape arrives by editing the config and deleting `docs/` (the `update` lane will not write it back). The retired `app` profile was this switch spelled as a type.
 - **The package name is the slug, not the display name.** npm validates it at publish time, after the tag exists: `--name "Vant OS"` used to stamp `"name": "Vant OS"` and the cut died with `Invalid name`. `package.json` carries `vant-os` now, or the package name from a bare `--npm` answer (`--npm @vant/os`); a name that slugs to nothing (no latin characters) is refused before a file is written.
@@ -246,7 +269,7 @@ node bin/coreforge.mjs update . --check        # must print "up to date"
 #    leaves an empty [Unreleased] on top, consumes the fragments)
 #    docs/discussions/announcing-vX.Y.Z.md + its row in docs/discussions/index.md
 
-# 5. the gates, once more (prepublishOnly runs the first three anyway)
+# 5. the gates, once more (prepublishOnly runs this set anyway)
 npm test && npm run check && npm run lint:docs && npm run check:pack
 
 # 6. ship the branch: PR -> staging -> merge -> PR -> main -> merge
@@ -357,7 +380,7 @@ Nothing, and that is a contract rather than an omission:
 
 - Neither directory is stamped by `create`; both are **site-owned**, so `coreforge update` reports no conflict for them and never writes into them.
 - `coreforge check` grades the identity, the docs half, and the shell's own source. It does not read the functions tree or the schema, and no gate names a file in them.
-- `coreforge build` runs the web build, the postbuild hooks, and the two output audits - all of which read `web/dist`. `/api/*` is not prerendered because it is not a route in `site.config.js`; a route list is what prestruct renders, and a function path belongs to Pages, not to the prerender.
+- `coreforge build` runs the web build, the postbuild hooks, and the two output audits - all of which read the configured `dist` (`web/dist` by default, `web.dist` for an external app). `/api/*` is not prerendered because it is not a route in `site.config.js`; a route list is what prestruct renders, and a function path belongs to Pages, not to the prerender.
 - `tests/app-boundary.test.cjs` holds all of the above: a stamped tree with `functions/api/health.ts` and `migrations/0001_init.sql` passes `check --all`, and the build audits pass without reading either file.
 
 ## The two lanes

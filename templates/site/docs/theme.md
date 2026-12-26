@@ -66,6 +66,8 @@ theme: {
 
 `sync` appends that map as a `:root` block after the pack in **both** generated surfaces - `web/src/themes/active.css` and `docs/assets/docs-theme.css` - so the web and the docs cannot disagree, and the override wins by source order. This is the seam a re-stamp leaves alone: the shell is replaced, the pack stays the pack, and the site's palette lives in its own config.
 
+An external app moves the web sheet with `web.tokens` (relative to its `web.root`); the docs sheet stays `docs/assets/docs-theme.css`, so both halves still paint from the same pack.
+
 The map is validated at the authoring point: keys must be CSS custom properties (`--name`), and values may not carry `;`, `{` or `}` - an override is a declaration, never a rule. A site that needs more than tokens (new components, a different skeleton) owns a stylesheet, not an override.
 
 ## The docs lane reads this pack
@@ -84,7 +86,7 @@ In a stamped site, `packs/public/` is the site's own slot: the template ships it
 
 ## Picking a pack when you stamp
 
-`__COREFORGE_CLI__ create <dir> --theme coreforge-ledger` vendors the chosen pack into the site's own `packs/public/coreforge-ledger/` and writes `theme.pack: 'coreforge-ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The pre-rename name `--theme ledger` refuses, and the refusal names the new one (`it was renamed "coreforge-ledger" - pass --theme coreforge-ledger`): a rename is recorded, never aliased, because an alias that outlives its rename is a permanent second name for a pack that no longer has that name. The same run accepts `--layout <pack>` (a pack at `packs/public/<name>/` with a `layout.jsx`) and `--profile <name>`. A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
+`__COREFORGE_CLI__ create <dir> --theme coreforge-ledger` vendors the chosen pack into the site's own `packs/public/coreforge-ledger/` and writes `theme.pack: 'coreforge-ledger'`, so the first `sync` renders `active.css` and the docs theme from it. The pre-rename name `--theme ledger` refuses, and the refusal names the new one (`it was renamed "coreforge-ledger" - pass --theme coreforge-ledger`): a rename is recorded, never aliased, because an alias that outlives its rename is a permanent second name for a pack that no longer has that name. The same run accepts `--layout <pack>` (a pack at `packs/public/<name>/` with a `layout.jsx`), `--preset <name>` (a recipe pack at `packs/public/<name>/preset.mjs`), and `--profile <name>` (landing, content, docs, static). A name that resolves to nothing refuses before a single file is written, and `--profile` is checked against the route set the template actually ships, so a profile the shell cannot satisfy refuses now instead of failing `profile:check` later.
 
 ## The cascade: shell, pack, overrides, site files
 
