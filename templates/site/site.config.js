@@ -102,7 +102,9 @@ export default {
   // docs lane, the publish/release lanes and the output audits, but it never
   // writes or judges the web source - and `update` reports no conflict for it.
   // An external web adopts an existing app (`update --adopt`); `create` stamps
-  // the shell's web, so it always writes mode 'shell'.
+  // the shell's web, so it always writes mode 'shell'. An app outside `web/`
+  // names `root` ('.' for the repo root), `dist`, `build`, and optionally
+  // `identityView`/`tokens` - see DEPLOY.md.
   web: {
     mode: 'shell',
   },

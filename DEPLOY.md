@@ -61,6 +61,8 @@ web: {
 
 With no `root` and no `build`, the shell runs `npm run build:web` at the repo root exactly as every pre-477 stamp did, and `dist` stays `web/dist`. Naming a `root` (including `.`) runs `build` in that directory unless `build` names another script, and the output audits read its `dist`.
 
+Every path must stay inside the tree: an absolute path or a `..` segment is refused by name, `root: '.'` is the one root spelling allowed, and `dist`, `identityView` and `tokens` must name something below it. `build` is a plain npm script name (letters, digits, `: . _ -`), so nothing in the identity can smuggle shell syntax into the build command. `sync` also refuses to overwrite a file at a configured `identityView`/`tokens` path unless the file carries its generated banner - pointing either at an app's own config is a refusal, not a silent replacement. Changing a view path leaves the old generated file in place; delete it when you move the path.
+
 | the shell keeps | the app owns |
 | --- | --- |
 | the identity (`site.config.js`, `sync`, the gates that read it) | `<root>/src` - the entry, the layout, the routes (`web/src` by default, `src` for a root app) |

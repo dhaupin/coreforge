@@ -46,22 +46,24 @@ const PAGE = `<!doctype html>
 <body><a class="skip-link" href="#main">Skip to content</a><main id="main"><h1>Fixture page</h1></main></body></html>
 `
 
-const BUILD = `const { mkdirSync, writeFileSync } = require('node:fs')
-mkdirSync('dist', { recursive: true })
-writeFileSync('dist/index.html', ${JSON.stringify(PAGE)})
-writeFileSync('dist/robots.txt', 'User-agent: *\\nAllow: /\\nSitemap: https://example.com/sitemap.xml\\n')
-writeFileSync('dist/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc><lastmod>2026-12-12</lastmod></url></urlset>\\n')
+const buildScript = (dist = 'dist') => `const { mkdirSync, writeFileSync } = require('node:fs')
+mkdirSync('${dist}', { recursive: true })
+mkdirSync('${dist}/assets', { recursive: true })
+writeFileSync('${dist}/index.html', ${JSON.stringify(PAGE)})
+writeFileSync('${dist}/assets/app.js', 'console.log(1)\\n')
+writeFileSync('${dist}/robots.txt', 'User-agent: *\\nAllow: /\\nSitemap: https://example.com/sitemap.xml\\n')
+writeFileSync('${dist}/sitemap.xml', '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc><lastmod>2026-12-12</lastmod></url></urlset>\\n')
 `
 
-const CONFIG = `web: {
+const configFor = ({ dist = 'dist', tokens = null } = {}) => `web: {
     mode: 'external',
     root: '.',
-    dist: 'dist',
+    dist: '${dist}',
     build: 'app:build',
     identityView: 'src/lib/site.config.ts',
-  },`
+${tokens ? `    tokens: '${tokens}',\n` : ''}  },`
 
-function writeFiles(dir) {
+function writeFiles(dir, dist = 'dist') {
   mkdirSync(join(dir, 'src', 'lib'), { recursive: true })
   mkdirSync(join(dir, 'src', 'components'), { recursive: true })
   mkdirSync(join(dir, 'functions'), { recursive: true })
@@ -72,17 +74,17 @@ function writeFiles(dir) {
   writeFileSync(join(dir, 'index.html'), '<!doctype html><html lang="en"><head><title>App</title></head><body><div id="root"></div></body></html>\n')
   writeFileSync(join(dir, 'vite.config.ts'), 'export default {}\n')
   writeFileSync(join(dir, 'ssr.config.js'), 'export default {}\n')
-  writeFileSync(join(dir, 'build.cjs'), BUILD)
+  writeFileSync(join(dir, 'build.cjs'), buildScript(dist))
 }
 
-function rootApp() {
+function rootApp(opts = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-web-root-'))
   const created = run([CLI, 'create', '--dir', dir, '--name', 'appprobe', '--url', 'https://appprobe.example.com', '--repo', 'dhaupin/appprobe'])
   assert.equal(created.status, 0, `create failed: ${created.stderr || created.stdout}`)
 
   const cfg = join(dir, 'site.config.js')
   const src = readFileSync(cfg, 'utf8')
-  const next = src.replace(/web:\s*\{\s*mode:\s*'shell',?\s*\},?/, CONFIG)
+  const next = src.replace(/web:\s*\{\s*mode:\s*'shell',?\s*\},?/, configFor(opts))
   assert.notEqual(next, src, 'fixture could not flip web.mode')
   writeFileSync(cfg, next)
 
@@ -96,7 +98,7 @@ function rootApp() {
   rmSync(join(dir, 'web'), { recursive: true, force: true })
   const navPath = join(dir, 'docs', '_data', 'nav.yml')
   writeFileSync(navPath, readFileSync(navPath, 'utf8').replace(/  - title: (?:Why a shell|What it is|How to adopt)\n    url: \/(?:why|what|how)\/\n/g, ''))
-  writeFiles(dir)
+  writeFiles(dir, opts.dist)
 
   const synced = run([CLI, 'sync', dir])
   assert.equal(synced.status, 0, `sync failed: ${synced.stdout}${synced.stderr}`)
@@ -110,6 +112,13 @@ test('defaults are the shell layout: a stamp with no web.root is unchanged', () 
     assert.equal(identityView(site), 'web/src/site.config.js')
     assert.equal(themeView(site), 'web/src/themes/active.css')
   }
+  const nested = { web: { mode: 'external', root: 'app', dist: 'build-out', identityView: 'app/lib/site.ts', tokens: 'app/styles/tokens.css' } }
+  assert.equal(webRoot(nested), 'app')
+  assert.equal(webDist(nested), 'build-out')
+  assert.equal(identityView(nested), 'app/lib/site.ts')
+  assert.equal(themeView(nested), 'app/styles/tokens.css')
+  assert.equal(webRoot({ web: { mode: 'external', root: '.' } }), '')
+  assert.equal(webDist({ web: { mode: 'external', root: '.' } }), 'dist')
 })
 
 test('the classifier: a root app owns its entry, src/, configs, functions and migrations', () => {
@@ -123,6 +132,12 @@ test('the classifier: a root app owns its entry, src/, configs, functions and mi
   // the shell's own surfaces keep their classification
   assert.equal(classify('site.config.js', site), 'site')
   assert.equal(classify('docs/index.md', site), 'site')
+  // a nested root owns its own prefix, not the repo root
+  const nested = { web: { mode: 'external', root: 'app', identityView: 'app/lib/site.ts' } }
+  assert.equal(classify('app/src/App.tsx', nested), 'site')
+  assert.equal(classify('app/index.html', nested), 'site')
+  assert.equal(classify('app/lib/site.ts', nested), 'generated')
+  assert.notEqual(classify('src/App.tsx', nested), 'site')
 })
 
 test('a path field that escapes the tree is refused at the cause', () => {
@@ -232,6 +247,130 @@ test('update reports no conflict for the root app files or the shell web templat
     for (const f of ['index.html', 'vite.config.ts', 'ssr.config.js', 'src/App.tsx', 'web/']) {
       assert.ok(!out.includes(f), `${f} must not appear in the update report:\n${out}`)
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a configured dist, build --verify and check grade the same custom output', () => {
+  const dir = rootApp({ dist: 'out' })
+  try {
+    const b = run([CLI, 'build', dir, '--verify'])
+    const bout = `${b.stdout}${b.stderr}`
+    assert.equal(b.status, 0, bout)
+    assert.match(bout, /HEAD: PASS/)
+    assert.match(bout, /SHIPPED: PASS/)
+    assert.match(bout, /PERF: PASS/)
+    assert.ok(existsSync(join(dir, 'out', 'index.html')))
+    assert.equal(existsSync(join(dir, 'dist')), false, 'the default dist must not be invented')
+    const c = run([CLI, 'check', dir])
+    const cout = `${c.stdout}${c.stderr}`
+    assert.equal(c.status, 0, cout)
+    assert.match(cout, /web root ., dist out/)
+    assert.match(cout, /PERF: PASS/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a configured token projection lands at its own path', () => {
+  const dir = rootApp({ tokens: 'src/styles/tokens.css' })
+  try {
+    const css = readFileSync(join(dir, 'src', 'styles', 'tokens.css'), 'utf8')
+    assert.match(css, /--paper:/)
+    assert.equal(existsSync(join(dir, 'src', 'themes', 'active.css')), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('dist must name a directory below the site root', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("dist: 'dist'", "dist: '.'"))
+    const r = run([CLI, 'check', dir])
+    assert.notEqual(r.status, 0)
+    assert.match(`${r.stdout}${r.stderr}`, /web\.dist must name a path below the site root, not '\.'/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('a web.build with shell operators is refused, not exec\'d', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("build: 'app:build'", "build: 'app:build; echo pwned'"))
+    const r = run([CLI, 'check', dir])
+    assert.notEqual(r.status, 0)
+    assert.match(`${r.stdout}${r.stderr}`, /web\.build must be a plain npm script name/)
+    // `build` must refuse it too, before npm gets a chance to run it
+    const b = run([CLI, 'build', dir])
+    assert.notEqual(b.status, 0)
+    assert.match(`${b.stdout}${b.stderr}`, /build: FAIL \(site\.config\.js web config is invalid/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('build refuses a web.root that climbs out of the tree', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("root: '.'", "root: '../outside'"))
+    const r = run([CLI, 'build', dir])
+    const out = `${r.stdout}${r.stderr}`
+    assert.notEqual(r.status, 0)
+    assert.match(out, /build: FAIL \(site\.config\.js web config is invalid/)
+    assert.match(out, /web\.root must stay inside the site root/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+test('the two generated views cannot point at one file', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("identityView: 'src/lib/site.config.ts',", "identityView: 'src/./shared-view.css',\n    tokens: 'src/shared-view.css',"))
+    const r = run([CLI, 'check', dir])
+    assert.notEqual(r.status, 0)
+    assert.match(`${r.stdout}${r.stderr}`, /web\.identityView and web\.tokens must be different paths/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('sync refuses to overwrite a custom view that it did not generate', () => {
+  const dir = rootApp()
+  try {
+    const app = join(dir, 'src', 'App.tsx')
+    const before = readFileSync(app, 'utf8')
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("identityView: 'src/lib/site.config.ts'", "identityView: 'src/App.tsx'"))
+    const r = run([CLI, 'sync', dir])
+    const out = `${r.stdout}${r.stderr}`
+    assert.notEqual(r.status, 0)
+    assert.match(out, /src\/App\.tsx already exists and was not generated by coreforge sync/)
+    assert.equal(readFileSync(app, 'utf8'), before, 'the app file must be untouched')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('check --all and doctor stay green on a root app', () => {
+  const dir = rootApp()
+  try {
+    const built = run([CLI, 'build', dir])
+    assert.equal(built.status, 0, `${built.stdout}${built.stderr}`)
+    const all = run([CLI, 'check', dir, '--all'])
+    const aout = `${all.stdout}${all.stderr}`
+    assert.equal(all.status, 0, aout)
+    assert.doesNotMatch(aout, /LAYOUT: FAIL/)
+    const doc = run([CLI, 'doctor', dir])
+    const dout = `${doc.stdout}${doc.stderr}`
+    assert.equal(doc.status, 0, dout)
+    assert.match(dout, /coreforge doctor: 30 gate\(s\) ran/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

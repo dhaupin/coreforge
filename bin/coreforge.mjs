@@ -31,7 +31,7 @@ import { resolve as resolvePath } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { docsDisabled } from '../lib/root.cjs'
-import { validateIdentity, validateRenderable, validateMount, validateAnswers } from '../lib/identity.mjs'
+import { validateIdentity, validateRenderable, validateMount, validateAnswers, validateWeb } from '../lib/identity.mjs'
 import { siteFromAnswers, shipsWeb, templateFiles, templateSource, isBinary, sha256, hashFor, fill } from '../lib/scaffold.mjs'
 import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.mjs'
 import { checkProfile } from '../lib/profiles.mjs'
@@ -613,7 +613,7 @@ async function checkTree(root, opts = {}) {
     ['gates/check-ownership.mjs', 'ownership', 3, () => true],
     ['gates/check-pack.mjs', 'pack', 3, () => has('packs')],
     ['gates/check-profile.cjs', 'profile', 2, () => needsSite],
-    ['gates/check-layout.cjs', 'layout', 3, () => has('packs')],
+    ['gates/check-layout.cjs', 'layout', 3, () => has('packs') && !externalWeb],
     ['gates/check-birth-gate.cjs', 'birth-gate', 3, () => has('.coreforge')],
     // The two receipts that live beside the gates, not in lib/gates: a tree whose
     // `uses:` ref floats, or whose prestruct pin drifts, passed `coreforge check`
@@ -680,6 +680,12 @@ async function buildTree(root, argv = []) {
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   if (docsOnly) { console.log('build: docs-only shell - no web build'); return 0 }
   const site = existsSync(siteCfg) ? await loadSiteConfig(root) : {}
+  const webErrors = validateWeb(site)
+  if (webErrors.length) {
+    console.error(`build: FAIL (site.config.js web config is invalid (${webErrors.length} error(s))):`)
+    for (const e of webErrors) console.error('  ' + e)
+    return 1
+  }
   const webDir = join(root, webRoot(site))
   if (!existsSync(join(webDir, 'package.json'))) {
     console.error(`build: FAIL (${webDir} has no package.json - is this a stamped site?)`)
