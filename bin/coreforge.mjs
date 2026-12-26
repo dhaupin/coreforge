@@ -75,6 +75,11 @@ Usage:
                              about to ship, fold changelog.d/ fragments into it,
                              leave an empty [Unreleased] (--date YYYY-MM-DD)
   coreforge release-notes    extract the CHANGELOG section for a version
+  coreforge blocks [dir]     render one named shell block (--profile <name>,
+                             --out <dir>, --root <site>, --answers <site.json>,
+                             --check, --json) - the factory seam for a repo that
+                             owns its shape. A tree/answers fill the identity;
+                             without either the output stays tokenized.
   coreforge prose [--check]  flow hard-wrapped prose in the given .md files
   coreforge lint-packs [dir] packstruct lint over the tree's own install
   coreforge --version        print the installed version
@@ -172,6 +177,7 @@ const VERB_FLAGS = {
   'release-notes': [],
   'lint-packs': ['--deep', '--json'],
   prose: ['--check'],
+  blocks: ['--profile', '--out', '--answers', '--json', '--check'],
 }
 const SHARED_FLAGS = ['--root', '--dir']
 if (VERB_FLAGS[cmd]) {
@@ -312,7 +318,7 @@ if (cmd === 'publish') {
     // tree's current answer alone.
     const boolFlag = (on, off) => (rest.includes(on) ? true : rest.includes(off) ? false : null)
     const knobs = { tagTrigger: boolFlag('--tag-trigger', '--no-tag-trigger'), environments: boolFlag('--environments', '--no-environments') }
-    if (!applyPublishers(target, publishers, false, null, pkg, knobs)) {
+    if (!applyPublishers(target, publishers, null, null, pkg, knobs)) {
       console.error('publish declare: FAIL (no release line to declare publishers in - site.config.js `release: { ... }` or release.config.json)')
       process.exit(1)
     }
@@ -1380,5 +1386,6 @@ else if (cmd === 'release') code = releaseVerb(rest)
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
 else if (cmd === 'prose') code = passthrough('unwrap-prose.cjs', rest, process.cwd())
+else if (cmd === 'blocks') code = passthrough('blocks.mjs', rest, process.cwd())
 else { console.error(`coreforge: unknown verb "${cmd}"\n`); console.log(Help); code = 2 }
 process.exit(code)
