@@ -59,7 +59,7 @@ npx coreforge update
 
 ## Already have an app?
 
-`create` stamps the shell's landing, which is the wrong start for an app that already has an entry, layout and routes. Set `web: { mode: 'external' }` in `site.config.js` and name that half: `root` (`.` is the repo root), `dist`, `build`, and optionally `identityView`/`tokens`. coreforge keeps the identity, the docs lane, the release lanes and the output audits; `update` never touches the app's files, and `check` names the web-source gates it skips. Run `npx coreforge update --adopt` once for the baseline receipt. DEPLOY.md at the repo root carries the full contract, including path safety and the generated views.
+`create` stamps the shell's landing, which is the wrong start for an app that already has an entry, layout and routes. Set `web: { mode: 'external' }` in `site.config.js` and name that half: `root` (`.` is the repo root), `dist`, `build`, and optionally `identityView`/`tokens` - or name several roots with `web.apps: [{ root, dist?, build?, identityView?, tokens? }]`. coreforge keeps the identity, the docs lane, the release lanes and the output audits; `update` never touches the app's files, and `check` names the web-source gates it skips. Run `npx coreforge update --adopt` once for the baseline receipt. DEPLOY.md at the repo root carries the full contract, including path safety and the generated views.
 
 ## When it refuses
 

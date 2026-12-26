@@ -1,6 +1,6 @@
 # The coreforge update model
 
-> Status: the design note that shipped the 1.0.1 update model. The classifier has grown since (the site-owned page hooks, the generated views, and the external-app paths from #477); `lib/ownership.mjs` is the current contract where this note and the code disagree.
+> Status: the design note that shipped the 1.0.1 update model. The classifier has grown since (the site-owned page hooks, the generated views, and the external-app paths from #477 and the fleet form from #816); `lib/ownership.mjs` is the current contract where this note and the code disagree.
 
 This is the design note for making the coreforge template white-label and keeping a stamped site current without ever clobbering the site's own work. It is the "discussion" for the richer add: the shell becomes a release framework a product like railyard can take over, not a one-shot copy.
 
