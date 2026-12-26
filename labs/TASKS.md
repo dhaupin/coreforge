@@ -2511,3 +2511,8 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Docs** - `docs/apps.md` is the public seam: config entry, descriptor example, `app list/plan/add/remove/validate`, lazy island registration and `data-pre-props`, shell/external/nested shapes, lock, and `check-integrations`/`check-islands`. Added to `docs/_data/nav.yml` and regenerated into `templates/site/`.
 - **Status** - `labs/prd-app-providers.md` records the landed file layout, phase status (1-3 done, 4-5 partial), and the decisions the first slices took (name, descriptor sources, built-in data, committed lock, islands as the external composition default, template seam, island rules).
 - **Receipt** - `changelog.d/t388-core-dad4z.md`; `npm run check` and `npm run lint:docs` cover the new page.
+
+## 2026-12-26 - external apps own their islands on app add (T389-CORE-3HHP9)
+
+- **Fixed** - `app plan`/`app add` treated every new provider's `client.islands` as a shell-registry write, so a root/external app with no `web/src/AppIslands.jsx` could not add a provider. External mode now skips the shell registry, warns that the app owns it, and writes only the config and lock; shell sites keep the T387 lazy registration and collision refusal.
+- **Receipt** - `tests/providers.test.cjs` covers an external root app with no `web/`; `docs/apps.md` states the ownership; `changelog.d/t389-core-3hhp9.md`.

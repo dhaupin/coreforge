@@ -223,6 +223,28 @@ test('app add writes site.config.js and the provider lock, and app remove revers
 })
 
 
+
+test('an external root app owns its island registration; app add writes no shell registry', async () => {
+  const { planIntegration } = await providers()
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const root = tmp('external-add')
+  try {
+    providerDir(root, 'demo')
+    const site = { web: { mode: 'external', root: '.', dist: 'dist' } }
+    fs.writeFileSync(path.join(root, 'site.config.js'), `module.exports = ${JSON.stringify(site, null, 2)}\n`)
+    const plan = planIntegration(site, { root, request: './providers/demo' })
+    assert.equal(plan.ok, true, plan.errors.join('\n'))
+    assert.equal(plan.actions.some((a) => a.target === 'web/src/AppIslands.jsx'), false)
+    assert.match(plan.warnings.join('\n'), /external app owns its client island registration/)
+    const added = addIntegration(site, { root, request: './providers/demo' })
+    assert.equal(added.entry.id, 'demo')
+    assert.equal(fs.existsSync(path.join(root, 'web', 'src', 'AppIslands.jsx')), false)
+    assert.equal(fs.existsSync(path.join(root, 'coreforge.providers.lock.json')), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a provider island name that the site registry already owns refuses app add', async () => {
   const { addIntegration } = await import('../lib/providers/materialize.mjs')
   const root = tmp('collision')

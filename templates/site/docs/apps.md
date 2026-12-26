@@ -56,7 +56,7 @@ __NAME__ app remove booking
 
 Roles describe what kind of provider this is: a platform provider such as appstruct, a capability provider such as booking, or a thin build provider. Capabilities are the public verbs the site can request; a capability the descriptor does not advertise is refused by name. Hooks are the parts of the shell the provider expects (`islands`, `functions`, `build`, and the rest of the hook table). Env names are declared, never injected.
 
-`__NAME__ app add` registers a local or package provider's client islands in the site-owned `web/src/AppIslands.jsx` as lazy `{ load: () => import(...) }` entries. A name the registry already owns refuses before any file is touched. A built-in descriptor such as `appstruct` has no local source to import; it writes only the config and lock, with a warning that the runtime package still has to be installed by the app.
+`__NAME__ app add` registers a local or package provider's client islands in a shell site's `web/src/AppIslands.jsx` as lazy `{ load: () => import(...) }` entries. An external app owns its own registry; __NAME__ writes no shell registry entry for it and says so in the plan. A name the registry already owns refuses before any file is touched. A built-in descriptor such as `appstruct` has no local source to import; it writes only the config and lock, with a warning that the runtime package still has to be installed by the app.
 
 An island receives its props as serializable JSON:
 
