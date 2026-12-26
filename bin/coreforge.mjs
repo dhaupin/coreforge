@@ -705,14 +705,20 @@ async function buildTree(root, argv = []) {
     return 1
   }
   const apps = webApps(site)
-  const webDirs = apps.length ? apps.map((app) => join(root, app.root)) : [join(root, webRoot(site))]
+  const webDirs = apps.length
+    ? apps.map((app) => ({ label: app.root || '.', dir: join(root, app.root) }))
+    : [{ label: webRoot(site) || '.', dir: join(root, webRoot(site)) }]
   for (const webDir of webDirs) {
-    if (!existsSync(join(webDir, 'package.json'))) {
-      console.error(`build: FAIL (${webDir} has no package.json - is this a stamped site?)`)
+    if (!existsSync(webDir.dir) || !statSync(webDir.dir).isDirectory()) {
+      console.error(`build: FAIL (web root ${JSON.stringify(webDir.label)} does not exist as a directory - name the app's root)`)
       return 1
     }
-    if (!existsSync(join(webDir, 'node_modules'))) {
-      const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: webDir, stdio: 'inherit' })
+    if (!existsSync(join(webDir.dir, 'package.json'))) {
+      console.error(`build: FAIL (${webDir.dir} has no package.json - is this a stamped site?)`)
+      return 1
+    }
+    if (!existsSync(join(webDir.dir, 'node_modules'))) {
+      const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: webDir.dir, stdio: 'inherit' })
       if (inst.status !== 0) return 1
     }
   }
