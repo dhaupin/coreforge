@@ -56,7 +56,7 @@ test('a placeholder with no registry entry fails by file and name', () => {
   try {
     const result = run(root)
     assert.equal(result.status, 1)
-    assert.match(result.stderr, /web\/src\/pages\/Home\.jsx: <pre-island> "booking" has no web\/src\/AppIslands\.jsx entry/)
+    assert.match(result.stderr, /web\/src\/pages\/Home\.jsx: <pre-island> "site:booking" has no web\/src\/AppIslands\.jsx entry/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -81,7 +81,7 @@ test('a duplicate registry key fails by name', () => {
   try {
     const result = run(root)
     assert.equal(result.status, 1)
-    assert.match(result.stderr, /island "booking" is registered twice/)
+    assert.match(result.stderr, /island "site:booking" is registered twice/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -97,6 +97,33 @@ test('a commented-out or nested loader does not invent or lose a registry name',
     const result = run(root)
     assert.equal(result.status, 0, result.stdout + result.stderr)
     assert.match(result.stdout, /ISLANDS: PASS \(1 registered, 1 placeholder/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+test('a provider island is namespaced and must belong to a declared integration', () => {
+  const root = fixture(
+    "export const islands = {\n  'demo:booking': { load: () => import('./islands/Booking.jsx') },\n}\n",
+    "export default function Home() { return <pre-island data-pre-island=\"demo:booking\" /> }\n",
+  )
+  try {
+    fs.writeFileSync(path.join(root, 'site.config.js'), "module.exports = { integrations: [{ id: 'demo', source: 'demo' }] }\n")
+    const result = run(root)
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /provider 1/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an island with an undeclared namespace fails by name', () => {
+  const root = fixture("export const islands = {\n  'other:booking': Booking,\n}\n")
+  try {
+    const result = run(root)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /unknown namespace "other"/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }

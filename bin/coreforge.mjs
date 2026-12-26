@@ -41,6 +41,8 @@ import { ownership, webDist, webRoot, webApps } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 import { listIntegrations, planIntegration, validateProviderSource } from '../lib/providers/plan.mjs'
 import { addIntegration, removeIntegration } from '../lib/providers/materialize.mjs'
+import { envReport, probeHealth } from '../lib/providers/health.mjs'
+import { readRecipe, RECIPE_CONTRACT } from '../lib/providers/recipe.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(SELF, '..')
@@ -93,6 +95,12 @@ Usage:
   coreforge app remove <id> [dir]
                              remove an integration and its lock entry; the
                              provider's own files stay untouched
+  coreforge app recipe <file> [dir]
+                             resolve a railyard recipe (identity answers, web shape,
+                             providers) without writing; --json is the seam
+  coreforge app health [dir]
+                             env presence (names only) and declared health endpoints;
+                             --resolve probes them, --base sets the origin
   coreforge app validate <id|path>
                              validate a provider descriptor on its own; a
                              package's own CI can run this without a site
@@ -194,7 +202,7 @@ const VERB_FLAGS = {
   'lint-packs': ['--deep', '--json'],
   prose: ['--check'],
   blocks: ['--profile', '--out', '--answers', '--json', '--check'],
-  app: ['--json', '--capabilities'],
+  app: ['--json', '--capabilities', '--resolve', '--base'],
 }
 const SHARED_FLAGS = ['--root', '--dir']
 if (VERB_FLAGS[cmd]) {
@@ -224,7 +232,7 @@ if (VERB_FLAGS[cmd]) {
 const VALUE_FLAGS_BY_VERB = {
   create: [...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--template'],
   publish: ['--publishes'],
-  app: ['--capabilities'],
+  app: ['--capabilities', '--base'],
 }
 {
   const wanted = VALUE_FLAGS_BY_VERB[cmd] || []
@@ -248,7 +256,7 @@ if (cmd === 'app') {
   const positional = []
   for (let i = 0; i < rest.length; i += 1) {
     if (rest[i] === '--') { positional.push(...rest.slice(i + 1)); break }
-    if (rest[i].startsWith('--')) { if (rest[i] === '--capabilities') i += 1; continue }
+    if (rest[i].startsWith('--')) { if (rest[i] === '--capabilities' || rest[i] === '--base' || rest[i] === '--root' || rest[i] === '--dir') i += 1; continue }
     positional.push(rest[i])
   }
   const sub = positional[0]
@@ -282,6 +290,7 @@ if (cmd === 'app') {
           console.log(`  ${entry.id} ${entry.version} (${entry.builtin ? 'built-in' : entry.installed ? 'installed' : 'missing'})`)
           console.log(`    roles: ${entry.roles.join(', ') || 'none'}`)
           console.log(`    capabilities: ${entry.capabilities.join(', ') || 'none'}`)
+          if (entry.islands?.length) console.log(`    islands: ${entry.islands.map((island) => `${island.id} (${island.load})`).join(', ')}`)
         }
         for (const need of result.needs) console.log(`  NEED ${need.hook}: ${need.message}`)
         for (const warning of result.warnings) console.log(`  WARN ${warning}`)
@@ -349,6 +358,59 @@ if (cmd === 'app') {
     }
     process.exit(0)
   }
+  if (sub === 'recipe') {
+    const file = positional[1]
+    if (!file) fail('app recipe needs a recipe file', 2)
+    const root = dirAt(2)
+    let result
+    try {
+      result = readRecipe(resolvePath(file), { root, version: pkg.version })
+    } catch (e) {
+      fail(e.message)
+    }
+    if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', recipeContract: RECIPE_CONTRACT, ...result }, null, 2))
+    else if (result.ok) {
+      console.log(`APP RECIPE: PASS (${result.recipe.name}; ${result.recipe.answers.name}; ${result.integrations.length} integration(s))`)
+      console.log(`  web: ${result.site.web?.mode || 'shell'}${result.site.web?.root ? ` ${result.site.web.root}` : ''}`)
+      for (const entry of result.integrations) console.log(`  ${entry.id} ${entry.version} (${entry.builtin ? 'built-in' : entry.installed ? 'installed' : 'missing'})`)
+      for (const need of result.plan?.needs || []) console.log(`  NEED ${need.hook}: ${need.message}`)
+      console.log('  no writes (recipe resolution only)')
+    } else {
+      console.error('APP RECIPE: FAIL')
+      for (const error of result.errors) console.error(`  ${error}`)
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'health') {
+    const root = dirAt(1)
+    const site = await loadAt(root)
+    const base = appFlag('--base') || site.url || null
+    let report
+    try {
+      report = envReport(site, { root, base })
+      if (rest.includes('--resolve')) report = await probeHealth(report)
+    } catch (e) {
+      fail(e.message)
+    }
+    if (json) console.log(JSON.stringify(report, null, 2))
+    else if (report.ok) {
+      console.log(`APP HEALTH: PASS (${report.integrations.length} integration(s))`)
+      for (const entry of report.integrations) {
+        const missing = entry.env.filter((row) => row.required && !row.present).map((row) => row.name)
+        const envLine = missing.length ? `missing ${missing.join(', ')}` : entry.env.length ? 'env present' : 'no env declared'
+        const health = entry.health ? `; health ${entry.health.status}${entry.health.url ? ` ${entry.health.url}` : ''}` : ''
+        console.log(`  ${entry.id}: ${envLine}${health}`)
+        for (const row of entry.env) console.log(`    ${row.present ? 'SET' : 'MISSING'} ${row.name} (${row.public ? 'public' : 'private'})`)
+      }
+    } else {
+      console.error('APP HEALTH: FAIL')
+      for (const error of report.errors) console.error(`  ${error}`)
+      for (const entry of report.integrations) {
+        for (const row of entry.env) console.error(`  ${row.present ? 'SET' : 'MISSING'} ${entry.id}:${row.name} (${row.public ? 'public' : 'private'})`)
+      }
+    }
+    process.exit(report.ok ? 0 : 1)
+  }
   if (sub === 'validate') {
     const source = positional[1]
     if (!source) fail('app validate needs a provider id or path', 2)
@@ -366,7 +428,7 @@ if (cmd === 'app') {
     }
     process.exit(result.ok ? 0 : 1)
   }
-  fail('usage - app list [dir] | app plan <id|path> [dir] | app validate <id|path>', 2)
+  fail('usage - app list [dir] | app plan <id|path> [dir] | app add <id|path> [dir] | app remove <id> [dir] | app health [dir] | app recipe <file> [dir] | app validate <id|path>', 2)
 }
 
 if (cmd === 'publish') {

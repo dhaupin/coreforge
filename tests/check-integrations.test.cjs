@@ -23,7 +23,7 @@ const descriptor = () => ({
   roles: ['client'],
   capabilities: ['booking'],
   client: { type: 'react-islands', islands: [{ name: 'booking', entry: './client/Booking.jsx', load: 'visible' }] },
-  requires: ['islands'],
+  requires: ['coreforge:islands'],
 })
 
 function fixture() {

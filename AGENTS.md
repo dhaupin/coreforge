@@ -46,9 +46,12 @@ lib/                    the TOOL (versioned once, imported by adopters)
                         tests/census.test.cjs also pins the README's Status line to the root
   stamp.mjs / needs.mjs / scaffold.mjs   the create -> receipt -> update spine
   publish/              the lane renderer: render.cjs + lane/, and one module per registry (npm/crates/pypi/docker)
+  contributions.mjs     the namespace classifier: `${namespace}:${name}` for hooks and islands,
+                        the coreforge/site/dependency/provider layers, and the reserved names
   providers/            the app-provider contract: descriptor validation, local/package/built-in
-                        resolution, and the read-only app list/plan/validate answers. The
-                        default appstruct descriptor is data; the runtime stays appstruct's.
+                        resolution, app list/plan/add/remove/validate/health, and the railyard
+                        recipe resolver. The default appstruct descriptor is data; the runtime
+                        stays appstruct's.
   sync.mjs              fans the identity out to the non-JS surfaces
   docs-packages.mjs     projects a package's docs under its mount (the monorepo axis)
   template.mjs          builds templates/site/ from the dogfood tree
@@ -90,7 +93,9 @@ docs/                   the Jekyll docs rig - the dogfood (index, why, what, how
                         an entry: check-docs-links refuses a page the menu does not reach
 .github/workflows/      docs-deploy.yml (a thin caller of the one docs lane in dhaupin/freestruct) + publish.yml (npm OIDC) + test.yml (the shell battery) + staging-ff-sync.yml
 labs/TASKS.md           the rolling work log - append entries as you ship
-labs/prd-app-providers.md  the 1.11 provider/attachment contract (design; not implemented yet)
+examples/app-shapes/    the two real shapes 1.11 must ingest - a root-level app (gistory) and
+                        nested web roots (vant) - each a recipe.json + the minimal web half
+labs/prd-app-providers.md  the 1.11 provider/attachment contract (design + landed status)
 MANIFEST.md             every receipted file -> source SHA + engine pins (not a complete index)
 packs/README.md         the /packs contract (see below) - packs live in packs/public/<name>/
 ```
@@ -124,6 +129,8 @@ The tool (`lib/`) and the site (`web/` + `docs/` + `site.config.js`) are separat
 12. **The battery is the receipt, and the PR is where it is earned.** `test.yml` runs on every pull request (no branch filter), so a change merged to `staging` should carry a green `battery` check on its own PR - `gh pr checks <n>` shows it, and a missing run is a missing receipt rather than a pass (issue #339: three PRs merged in one session with only `Cloudflare Pages` on them, so the first CI grade any of them got was the promotion to `main`). If the check is absent, wait for it or push again; a local battery is the same commands but not the same environment. **`Closes #NNN` does not close anything here.** The keyword only fires against the repository's DEFAULT branch, and every PR in this rig targets `staging` - so a merged fix leaves its issue open unless someone closes it, and the queue then reports work that is already done (#325 sat open for days after #340 shipped its slice; five more were found in one session). Close the issue by hand when the PR merges, naming the PR and the task key.
 
 13. **A monorepo's docs are projected, not copied.** `docs.packages: [{ dir, mount }]` gives a package a section of the one docs site, defaulting to `release.packages` and to the package directory's basename, so a tree declares its packages once and the release half and the site half cannot disagree about them. `sync` projects `<dir>/docs/*.md` into `docs/<mount>/` (GENERATED, the same contract a shared page has) and derives `docs/_data/nav_packages.yml`, which the layout renders after the site's own nav; `check-docs-packages` refuses a declared-but-empty package by name, a missing or hand-edited projection, a mount a site page already owns, and a package page with no `description` - at the source file, never on the generated copy. One identity per tree still holds: no per-package config, no per-package domain, nothing the brand census gate cannot see.
+
+14. **A contribution is namespaced by layer.** `coreforge`, `prestruct`, `freestruct`, `site`, and an app provider all have islands or hooks, and a bare `islands` names none of them. Every contribution is `${namespace}:${name}`: `coreforge:islands` is the site-owned shell registry, `prestruct:islands` is the prerender runtime, `freestruct:postBuild` is a docs post-render hook, and `appstruct:booking` is one provider island. A provider id may not shadow `coreforge`, `site`, `prestruct`, or `freestruct`; a bare hook in `requires` is refused with the owning namespace. Island registry keys follow the same rule: a bare key is `site:<name>`, a provider island is `<provider-id>:<name>`, so two providers can both offer `booking` without a collision. The classifier lives once in `lib/contributions.mjs`; the contract, plan, gates, and docs read it rather than respelling the rule.
 
 ## Posting to GitHub from here
 

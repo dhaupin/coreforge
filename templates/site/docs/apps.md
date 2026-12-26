@@ -24,16 +24,32 @@ export default {
 }
 ```
 
-`id` is the local name, `source` is a package, a path, or a built-in id, and `capabilities` narrows what the site actually uses. `__NAME__ app add` writes both this entry and `__NAME__.providers.lock.json`; `__NAME__ app remove` reverses the generated half. The lock records the descriptor path and hash, roles, capabilities, files, hooks, and env names, so a later descriptor edit is drift rather than a silent upgrade.
+`id` is the local name and the provider's namespace, `source` is a package, a path, or a built-in id, and `capabilities` narrows what the site actually uses. `__NAME__ app add` writes both this entry and `__NAME__.providers.lock.json`; `__NAME__ app remove` reverses the generated half. The lock records the descriptor path and hash, roles, capabilities, files, hooks, islands, and env names, so a later descriptor edit is drift rather than a silent upgrade.
 
 ```bash
 __NAME__ app validate ./providers/booking
 __NAME__ app plan ./providers/booking --capabilities booking
 __NAME__ app add ./providers/booking --capabilities booking
 __NAME__ app remove booking
+__NAME__ app health .              # env presence; --resolve probes health endpoints
+__NAME__ app recipe <recipe.json> .
 ```
 
-`app list` and `app plan` accept `--json`; the shape is the railyard contract (`__NAME__.providers@1`, `__NAME__.plan@1`). A plan is the review artifact: the same object the add command consumes, with the config, lock, island, and hook actions it would take. If the plan has an error, nothing is written.
+`app list`, `app plan`, `app health`, and `app recipe` accept `--json`; the shape is the railyard contract (`__NAME__.providers@1`, `__NAME__.plan@1`). A plan is the review artifact: the same object the add command consumes, with the config, lock, island, and hook actions it would take. If the plan has an error, nothing is written.
+
+## Namespaces belong to the layer, not the name
+
+An island and a hook are words every layer uses, and they are not interchangeable. __NAME__'s island registry is the site-owned map the shell mounts; prestruct's islands are the runtime that performs the mounting; freestruct's hooks are post-render injection slots; a provider's island is one component it offers. `islands` alone therefore names nothing. Every contribution is `${namespace}:${name}`:
+
+| namespace | layer | owns |
+| --- | --- | --- |
+| `__COREFORGE_CLI__:*` | shell | the site-owned file slots (`__COREFORGE_CLI__:islands`, `__COREFORGE_CLI__:functions`, `__COREFORGE_CLI__:build`, ...) |
+| `site` | site | a local island (`site:booking`, or the bare `booking` shorthand) |
+| `prestruct` | dependency | prerender/runtime hooks and islands (`prestruct:islands`) |
+| `freestruct` | dependency | docs post-render hooks (`freestruct:postBuild`) |
+| a provider id | provider | that provider's islands and capabilities (`appstruct:booking`) |
+
+The namespace is the owner, not a decoration. `__COREFORGE_CLI__:islands` and `prestruct:islands` can both exist in one plan and mean different things; a bare `requires: ["islands"]` is refused with the namespace that owns it. A provider id may not shadow `__COREFORGE_CLI__:*`, `site`, `prestruct`, or `freestruct`.
 
 ## The provider side
 
@@ -46,25 +62,25 @@ __NAME__ app remove booking
   "capabilities": ["booking"],
   "client": {
     "type": "react-islands",
-    "islands": [{ "name": "booking", "entry": "./client/Booking.jsx", "load": "visible" }]
+    "islands": [{ "name": "checkout", "entry": "./client/Checkout.jsx", "load": "visible" }]
   },
-  "server": { "type": "prestruct-functions", "base": "/api/booking" },
-  "env": [{ "name": "BOOKING_API_KEY", "required": true }],
-  "requires": ["islands", "functions"]
+  "server": { "kind": "pages-functions", "base": "/api/booking", "health": "/api/booking/health" },
+  "env": [{ "name": "BOOKING_API_KEY", "public": false, "required": true }],
+  "requires": ["__COREFORGE_CLI__:islands", "__COREFORGE_CLI__:functions"]
 }
 ```
 
-Roles describe what kind of provider this is: a platform provider such as appstruct, a capability provider such as booking, or a thin build provider. Capabilities are the public verbs the site can request; a capability the descriptor does not advertise is refused by name. Hooks are the parts of the shell the provider expects (`islands`, `functions`, `build`, and the rest of the hook table). Env names are declared, never injected.
+Roles describe what kind of provider this is: a platform provider such as appstruct, a capability provider such as booking, or a thin build provider. Capabilities are the public verbs the site can request; a capability the descriptor does not advertise is refused by name. Hooks are the parts of a layer the provider expects: `__COREFORGE_CLI__:islands`, `__COREFORGE_CLI__:functions`, `__COREFORGE_CLI__:build`, and the rest of the __NAME__ hook table, or a dependency requirement such as `prestruct:islands`. A dependency requirement is reported, never satisfied by the shell. Env names are declared, never injected; `app health` checks presence and never reads or prints a value.
 
-`__NAME__ app add` registers a local or package provider's client islands in a shell site's `web/src/AppIslands.jsx` as lazy `{ load: () => import(...) }` entries. An external app owns its own registry; __NAME__ writes no shell registry entry for it and says so in the plan. A name the registry already owns refuses before any file is touched. A built-in descriptor such as `appstruct` has no local source to import; it writes only the config and lock, with a warning that the runtime package still has to be installed by the app.
+`__NAME__ app add` registers a local or package provider's client islands in a shell site's `web/src/AppIslands.jsx` as lazy `{ load: () => import(...) }` entries. The registry key is the namespaced id (`booking:checkout` for provider `booking`), so two providers may each offer a local `checkout` without colliding; a site-owned island stays `checkout` and is classified `site:checkout`. An external app owns its own registry; __NAME__ writes no shell registry entry for it and says so in the plan. A name the registry already owns refuses before any file is touched. A built-in descriptor such as `appstruct` has no local source to import; it writes only the config and lock, with a warning that the runtime package still has to be installed by the app.
 
 An island receives its props as serializable JSON:
 
 ```jsx
-<pre-island data-pre-island="booking" data-pre-props='{"service":"cut"}' />
+<pre-island data-pre-island="booking:checkout" data-pre-props='{"service":"cut"}' />
 ```
 
-`data-pre-load` is `eager`, `visible`, or `idle`. `check-islands` refuses a placeholder with no registry entry, a duplicate registry name, and an unknown strategy; the engine itself fails soft in the browser so a missing island never takes down the page.
+`data-pre-load` is `eager`, `visible`, or `idle`. `check-islands` refuses a placeholder with no registry entry, a duplicate registry name, an unknown strategy, and an island namespace that no declared integration owns; the engine itself fails soft in the browser so a missing island never takes down the page.
 
 ## App shapes, no layout lock-in
 
@@ -78,7 +94,23 @@ export default {
 }
 ```
 
-A root app (the gistory shape) can therefore add appstruct without moving into `web/`. A nested app (the vant shape) can keep its web roots where they are. The gates grade the declared dist, not a hard-coded directory, and no gate reads a layout class as a brand fact.
+A root app (the gistory shape; the shell's `examples/app-shapes/gistory-root/` is the fixture) can therefore add appstruct without moving into `web/`. A nested app (the vant shape; the shell's `examples/app-shapes/vant-nested/` is the fixture) can keep its web roots where they are - one `web.apps` entry per root, each with its own dist, identity view, tokens, and build script. The gates grade the declared dist, not a hard-coded directory, and no gate reads a layout class as a brand fact.
+
+## A railyard recipe
+
+Railyard selects a recipe and opens the PR; __NAME__ resolves it without writing. A recipe is data:
+
+```json
+{
+  "contract": "__NAME__.recipe@1",
+  "name": "gistory-root",
+  "answers": { "name": "Gistory", "url": "https://gistory.creadev.org", "repo": "https://github.com/__AUTHOR__/gistory", "description": "..." },
+  "web": { "mode": "external", "root": ".", "dist": "dist", "identityView": "src/site.config.js", "tokens": "src/themes/active.css", "build": "build" },
+  "integrations": []
+}
+```
+
+`answers` is the same answer set `create` consumes, `web` is the same shape `site.config.js` carries, and `integrations` is the same provider list. `__NAME__ app recipe <file> [dir] --json` validates all three and returns the resolved plan; it writes no config, no lock, and no file. A provider with no build contract is refused by name rather than guessed at.
 
 `__COREFORGE_CLI__ check` runs both provider gates: `check-integrations` resolves every declared descriptor and compares the committed lock field by field; `check-islands` holds the site-owned registry and the page placeholders together. `__COREFORGE_CLI__ doctor` runs the same battery. Neither gate imports the provider runtime at build time.
 

@@ -254,7 +254,11 @@ A railyard recipe is data: identity answers, preset, provider list, and an optio
 ```text
 lib/providers/contract.mjs        validate coreforge.provider@1
 lib/providers/resolve.mjs         descriptor lookup, package/local/built-in resolution
-lib/providers/plan.mjs            diff, collisions, hooks, env names, registry actions
+lib/contributions.mjs             namespaced hook/island classifier (shell/site/dependency/provider)
+lib/providers/plan.mjs            diff, collisions, namespaced hooks, env names, registry actions
+lib/providers/health.mjs          env presence + declared health endpoints
+lib/providers/recipe.mjs          coreforge.recipe@1 resolution (railyard seam)
+examples/app-shapes/              gistory root + vant nested recipe/tree fixtures
 lib/providers/config.mjs          narrow site.config.js integrations[] lexer edit
 lib/providers/materialize.mjs     add/remove writes, lock/receipt
 lib/providers/descriptors/appstruct.json   the default descriptor (data only)
@@ -271,12 +275,14 @@ docs/apps.md                      adopter-facing seam, commands, shapes, gates
 1. **Contract + resolver + read-only CLI.** DONE (T384): descriptor schema, local/package/built-in lookup, `app list`, `app plan`, `app validate`, `--json`, fixture providers, appstruct as the first built-in data descriptor.
 2. **Materializer + lock + doctor.** DONE (T385/T386): `app add/remove`, `coreforge.providers.lock.json`, narrow config/registry edits, `check-integrations`, and lock drift. Provider files are never copied or edited.
 3. **Island contract.** DONE (T386/T387): lazy `{ load }` registry, `data-pre-props`, `check-islands`, starter registration on `app add`, collision refusal, `app remove` reversal. `island new` remains a convenience, not a correctness gap.
-4. **Server/srv role + appstruct baseline.** PARTIAL: the descriptor validates `server.base`/`type`, role, env names, and mounts, and plan refuses collisions. Env-presence and health checks, and the hair-salon example, are still open.
-5. **External/platform layout + railyard recipe JSON.** PARTIAL: `web.mode: 'external'`/`web.root`/identity view/dist already ship (issue #477), and docs/apps.md documents the shapes. The recipe JSON and a gistory/vant example tree are still open.
+4. **Server/srv role + appstruct baseline.** DONE (T391-CORE-8YTY2): the descriptor validates `server.base`/`kind`/`health`, role, env names (including optional `required: false`), and mounts; `coreforge app health` checks env presence without reading values and probes declared health endpoints with `--resolve`. The appstruct baseline is the built-in descriptor plus the booking fixture; the hair-salon example remains a provider package outside this repo.
+5. **External/platform layout + railyard recipe JSON.** DONE (T391-CORE-8YTY2): `web.mode: 'external'`/`web.root`/`web.apps`/identity view/dist ship (issue #477); `coreforge.recipe@1` and `coreforge app recipe <file> [dir] --json` resolve identity answers, web shape, and providers without writing; `examples/app-shapes/gistory-root/` and `examples/app-shapes/vant-nested/` are executable fixtures for a root app and nested roots.
 
 The read-only slice did what it promised: a platform provider, a one-capability package, and a builder adapter all resolve through one descriptor and produce the same plan shape. Both gates fail at cause and run in `coreforge check` and the local battery.
 
 ## Decisions taken by the landed slices
+
+- **A contribution is namespaced by layer.** Every hook or island is `${namespace}:${name}`: `coreforge:islands` is the shell's site-owned registry, `prestruct:islands` is the dependency runtime, `freestruct:postBuild` is the docs post-render seam, and `<provider-id>:<island>` is a provider's component. A bare `requires: ["islands"]` is refused; a bare island key is `site:<name>`. The classifier is `lib/contributions.mjs`, and the contract, plan, gates, and docs read it. Provider ids may not shadow `coreforge`, `site`, `prestruct`, or `freestruct`.
 
 - Config name: `integrations` (confirmed; `app` already means the roster and the external web mode).
 - Descriptor file name: both `coreforge.provider.json` and `package.json` `coreforge.provider`; a local path may point at either.

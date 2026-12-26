@@ -2521,3 +2521,10 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 
 - **Fixed** - `islandNames` was a line regex, so a commented-out key could count as registered or duplicate. It now reads top-level properties with the same lexer that adds/removes entries; a regression test covers a `//` comment, a block comment, and a nested loader with a key-shaped string.
 - **Receipt** - `tests/check-islands.test.cjs` (7/7); `changelog.d/t390-core-5wg2b.md`.
+
+## 2026-12-26 - namespaced contributions, app health, and recipes (T391-CORE-8YTY2)
+
+- **Namespaces** - `lib/contributions.mjs` classifies `${namespace}:${name}` across the coreforge shell, the site, the prestruct/freestruct dependencies, and provider ids. The provider contract refuses a bare `requires` hook, a reserved provider id, and a provider hook in a host-hook list; `check-islands` classifies plain site keys as `site:<name>`, provider islands as `<provider>:<name>`, and refuses an undeclared namespace.
+- **Health** - `lib/providers/health.mjs` + `coreforge app health` report env presence by name (never values) and declared `server.health` endpoints; `--resolve` probes with a timeout, `--base` sets the origin.
+- **Recipes** - `lib/providers/recipe.mjs` validates `coreforge.recipe@1` (answers, web shape, providers) and `coreforge app recipe` resolves it without writing. `examples/app-shapes/gistory-root/` and `examples/app-shapes/vant-nested/` are the root and nested fixtures.
+- **Receipts** - `tests/check-islands.test.cjs` (9/9), `tests/providers.test.cjs` (17/17), `tests/check-integrations.test.cjs` (7/7), `tests/app-recipes.test.cjs` (6/6), `tests/template.test.cjs` (47/47); `changelog.d/t391-core-8yty2.md`.

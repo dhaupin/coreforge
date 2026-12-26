@@ -10,6 +10,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+const http = require('node:http')
 
 const ROOT = path.join(__dirname, '..')
 const CLI = path.join(ROOT, 'bin', 'coreforge.mjs')
@@ -27,7 +28,7 @@ const descriptor = (over = {}) => ({
     type: 'react-islands',
     islands: [{ name: 'booking', entry: './client/Booking.jsx', load: 'visible' }],
   },
-  requires: ['islands'],
+  requires: ['coreforge:islands'],
   ...over,
 })
 
@@ -62,7 +63,7 @@ test('a provider descriptor validates structurally, including its island files',
     assert.equal(result.ok, true, result.errors.join('\n'))
     assert.equal(result.descriptor.id, 'demo')
     assert.deepEqual(result.files, ['client/Booking.jsx'])
-    assert.deepEqual(result.hooks, ['islands'])
+    assert.deepEqual(result.hooks, ['coreforge:islands'])
     assert.match(result.hash, /^[0-9a-f]{64}$/)
     assert.equal(fs.existsSync(dir), true)
   } finally {
@@ -139,8 +140,121 @@ test('app list and app plan resolve a local provider and name the add/lock actio
     const added = planIntegration({ web: { mode: 'shell' } }, { root, request: './providers/demo' })
     assert.equal(added.ok, true, added.errors.join('\n'))
     assert.equal(added.actions.find((a) => a.target === 'site.config.js').op, 'add')
-    assert.equal(added.actions.some((a) => a.target === 'web/src/AppIslands.jsx' && a.name === 'booking'), true)
+    assert.equal(added.actions.some((a) => a.target === 'web/src/AppIslands.jsx' && a.name === 'demo:booking'), true)
     assert.equal(added.integrations.some((i) => i.id === 'demo'), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+test('a bare hook is refused with the namespace that owns it, and a dependency hook is not a shell file', async () => {
+  const { validateProviderSource, listIntegrations, planIntegration } = await providers()
+  const root = tmp('namespaces')
+  try {
+    providerDir(root, 'demo', { requires: ['islands'] })
+    const bare = validateProviderSource('./providers/demo', { root })
+    assert.equal(bare.ok, false)
+    assert.match(bare.errors.join('\n'), /"islands" is not namespaced - use coreforge:islands/)
+
+    providerDir(root, 'demo', { requires: ['prestruct:islands'] })
+    const site = { web: { mode: 'shell' }, integrations: [{ id: 'demo', source: './providers/demo' }] }
+    const list = listIntegrations(site, { root })
+    assert.equal(list.ok, true, list.errors.join('\n'))
+    assert.match(list.warnings.join('\n'), /demo requires prestruct:islands, owned by prestruct/)
+    const plan = planIntegration(site, { root, request: './providers/demo' })
+    assert.equal(plan.ok, true, plan.errors.join('\n'))
+    assert.equal(plan.needs.some((n) => n.hook === 'prestruct:islands' && n.status === 'dependency'), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a provider cannot take a namespace coreforge or a dependency already owns', async () => {
+  const { validateProviderSource } = await providers()
+  const root = tmp('reserved')
+  try {
+    providerDir(root, 'coreforge')
+    const reserved = validateProviderSource('./providers/coreforge', { root })
+    assert.equal(reserved.ok, false)
+    assert.match(reserved.errors.join('\n'), /"coreforge" is a reserved namespace/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('two providers may both offer a local booking island because the id is namespaced', async () => {
+  const { listIntegrations } = await providers()
+  const root = tmp('two')
+  try {
+    providerDir(root, 'one')
+    providerDir(root, 'two')
+    fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+    const site = {
+      web: { mode: 'shell' },
+      integrations: [
+        { id: 'one', source: './providers/one' },
+        { id: 'two', source: './providers/two' },
+      ],
+    }
+    const list = listIntegrations(site, { root })
+    assert.equal(list.ok, true, list.errors.join('\n'))
+    assert.deepEqual(list.integrations.flatMap((i) => i.islands.map((island) => island.id)), ['one:booking', 'two:booking'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+test('app health reports env presence by name and probes a declared endpoint', async () => {
+  const { envReport, probeHealth } = await import('../lib/providers/health.mjs')
+  const { root, site } = siteFixture('demo')
+  const server = http.createServer((req, res) => {
+    res.statusCode = req.url === '/api/health' ? 200 : 404
+    res.end('ok')
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  try {
+    providerDir(root, 'demo', {
+      env: [{ name: 'DEMO_TOKEN', public: false }],
+      server: { kind: 'http', base: '/api', health: '/api/health' },
+    })
+    const missing = envReport(site, { root, env: {} })
+    assert.equal(missing.ok, false)
+    assert.match(missing.errors.join('\n'), /demo: DEMO_TOKEN is not set/)
+    const set = envReport(site, { root, env: { DEMO_TOKEN: 'secret-value' }, base: `http://127.0.0.1:${port}` })
+    assert.equal(set.ok, true, set.errors.join('\n'))
+    assert.equal(set.integrations[0].env[0].present, true)
+    assert.equal(set.integrations[0].env[0].name, 'DEMO_TOKEN')
+    assert.doesNotMatch(JSON.stringify(set), /secret-value/)
+    const probed = await probeHealth(set)
+    assert.equal(probed.ok, true, probed.errors.join('\n'))
+    assert.equal(probed.integrations[0].health.status, 'up')
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+
+test('the app health CLI reports env names without leaking values', () => {
+  const { root } = siteFixture('demo')
+  try {
+    providerDir(root, 'demo', { env: [{ name: 'DEMO_TOKEN', public: false }] })
+    const missing = spawnSync(process.execPath, [CLI, 'app', 'health', root, '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, DEMO_TOKEN: '' },
+    })
+    assert.equal(missing.status, 1, missing.stdout + missing.stderr)
+    assert.match(missing.stdout, /DEMO_TOKEN/)
+    const set = spawnSync(process.execPath, [CLI, 'app', 'health', root, '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, DEMO_TOKEN: 'secret-value' },
+    })
+    assert.equal(set.status, 0, set.stdout + set.stderr)
+    assert.doesNotMatch(set.stdout, /secret-value/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -154,7 +268,7 @@ test('a missing required hook and a capability the provider does not offer fail 
     const site = { web: { mode: 'shell' }, integrations: [{ id: 'demo', source: './providers/demo' }] }
     const missing = listIntegrations(site, { root })
     assert.equal(missing.ok, false)
-    assert.match(missing.errors.join('\n'), /demo requires the islands hook at web\/src\/AppIslands\.jsx/)
+    assert.match(missing.errors.join('\n'), /demo requires the coreforge:islands hook at web\/src\/AppIslands\.jsx/)
 
     fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
     fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
@@ -176,7 +290,7 @@ test('an external app owns its hooks, so a provider requirement is reported as e
       { root },
     )
     assert.equal(result.ok, true, result.errors.join('\n'))
-    assert.equal(result.needs.some((n) => n.hook === 'islands' && n.status === 'external'), true)
+    assert.equal(result.needs.some((n) => n.hook === 'coreforge:islands' && n.status === 'external'), true)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -207,7 +321,7 @@ test('app add writes site.config.js and the provider lock, and app remove revers
     assert.equal(lock.contract, 'coreforge.providers@1')
     assert.equal(lock.integrations[0].id, 'demo')
     assert.equal(lock.integrations[0].descriptorSha256, added.plan.actions.find((a) => a.target === 'coreforge.providers.lock.json').hash)
-    assert.match(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"booking": \{ load: \(\) => import\("\.\.\/\.\.\/providers\/demo\/client\/Booking\.jsx"\) \}/)
+    assert.match(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"demo:booking": \{ load: \(\) => import\("\.\.\/\.\.\/providers\/demo\/client\/Booking\.jsx"\) \}/)
 
     const removed = removeIntegration(loaded, { root, id: 'demo' })
     assert.equal(removed.removed, 1)
@@ -251,12 +365,12 @@ test('a provider island name that the site registry already owns refuses app add
   try {
     providerDir(root, 'demo')
     fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
-    const registry = "export const islands = {\n  booking: Existing,\n}\n"
+    const registry = "export const islands = {\n  'demo:booking': Existing,\n}\n"
     fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), registry)
     fs.writeFileSync(path.join(root, 'site.config.js'), 'module.exports = { web: { mode: "shell" } }\n')
     assert.throws(
       () => addIntegration({ web: { mode: 'shell' } }, { root, request: './providers/demo' }),
-      /island "booking" is already registered in web\/src\/AppIslands\.jsx/,
+      /island "demo:booking" is already registered in web\/src\/AppIslands\.jsx/,
     )
     assert.equal(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), registry)
     assert.equal(fs.existsSync(path.join(root, 'coreforge.providers.lock.json')), false)
@@ -292,12 +406,12 @@ test('the app CLI adds and removes a provider without touching its source', () =
     assert.equal(add.status, 0, add.stdout + add.stderr)
     assert.match(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), /integrations/)
     assert.equal(fs.existsSync(path.join(root, 'providers', 'demo', 'client', 'Booking.jsx')), true)
-    assert.match(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"booking": \{ load:/)
+    assert.match(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"demo:booking": \{ load:/)
 
     const remove = spawnSync(process.execPath, [CLI, 'app', 'remove', 'demo', root, '--json'], { encoding: 'utf8' })
     assert.equal(remove.status, 0, remove.stdout + remove.stderr)
     assert.doesNotMatch(fs.readFileSync(path.join(root, 'site.config.js'), 'utf8'), /id: 'demo'|"id":"demo"/)
-    assert.doesNotMatch(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"booking": \{ load:/)
+    assert.doesNotMatch(fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8'), /"demo:booking": \{ load:/)
     assert.equal(fs.existsSync(path.join(root, 'providers', 'demo', 'client', 'Booking.jsx')), true)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })

@@ -24,5 +24,5 @@
     { "name": "APPSTRUCT_URL", "public": true },
     { "name": "APPSTRUCT_TOKEN", "public": false }
   ],
-  "requires": ["islands"]
+  "requires": ["coreforge:islands"]
 }
