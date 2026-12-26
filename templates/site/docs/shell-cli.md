@@ -51,11 +51,12 @@ A factory that already owns its repo shape should not vendor a copy of the shell
 | `publish` | the publish lane, rendered from the tree's `release:` declaration |
 | `all` | the union of the site and adopter templates |
 
-Without `--root` or `--answers`, the output is tokenized (`__NAME__`, `__SITE_URL__`, the pack keys) for a factory to fill at stamp time. With either source, every token is filled and a token that survives is refused by name. `--check` compares a directory with the render and names a missing, drifted or stale file, so a factory can gate its vendored copy instead of trusting it.
+Without `--root` or `--answers`, the output is tokenized (`__NAME__`, `__SITE_URL__`, the pack keys) for a factory to fill at stamp time. With either source, every token is filled and a token that survives is refused by name. `--out` is the root of the rendered tree, not the directory a profile's first path happens to start in: `docs-shell` writes `docs/...` below it, and `ci` writes `.github/workflows/...` below it. `--check` compares a directory that holds only the block with the render and names a missing, drifted or stale file, so a factory can gate its vendored copy instead of trusting it.
 
 ```bash
-npx coreforge blocks --profile docs-shell --out ./templates/monoforge/docs --check
-npx coreforge blocks --profile ci --root ./my-site --out ./templates/my-site/.github
+npx coreforge blocks --profile docs-shell --out ./shell-blocks/docs
+npx coreforge blocks --profile ci --root ./my-site --out ./shell-blocks
+npx coreforge blocks --profile docs-shell --out ./shell-blocks/docs --check
 npx coreforge blocks --profile publish --root ./my-site --json
 ```
 

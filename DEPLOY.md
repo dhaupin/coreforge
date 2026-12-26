@@ -417,11 +417,11 @@ Nothing, and that is a contract rather than an omission:
 ## Rendering the shell from a factory
 A factory that stamps its own repo shape can render the shell's named blocks from the installed package instead of copying them:
 ```bash
-npx coreforge blocks --profile docs-shell --out ./templates/my-factory/docs
-npx coreforge blocks --profile ci --out ./templates/my-factory/.github
-npx coreforge blocks --profile publish --root . --out ./templates/my-factory/.github
+npx coreforge blocks --profile docs-shell --out ./shell-blocks/docs
+npx coreforge blocks --profile ci --out ./shell-blocks
+npx coreforge blocks --profile publish --root . --out ./shell-blocks
 ```
-The profiles are `site`, `docs`, `docs-shell`, `web`, `ci`, `adopter`, `publish` and `all`. Without `--root` or `--answers` the output stays tokenized for the factory's own fill; either source fills the identity, and `publish` comes from the tree's `release:` declaration. `--check` compares a directory with the render and names every file that has drifted, which is the drift gate a factory wants in its own battery.
+The profiles are `site`, `docs`, `docs-shell`, `web`, `ci`, `adopter`, `publish` and `all`. `--out` is the root of the rendered tree; the profile's paths keep their repo-relative prefix (`docs/...`, `.github/workflows/...`). Without `--root` or `--answers` the output stays tokenized for the factory's own fill; either source fills the identity, and `publish` comes from the tree's `release:` declaration. `--check` compares a directory that holds only that block with the render and names every file that has drifted or gone stale, which is the drift gate a factory wants in its own battery.
 ## The two lanes
 
 `publish.yml` publishes to the registries and, in the same file, mirrors what it shipped: the jobs are `publish` -> `release` -> `verify`, chained with `needs:`, and a dispatched re-run re-attaches assets and rewrites the notes without minting a version. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).

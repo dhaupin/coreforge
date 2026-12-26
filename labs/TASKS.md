@@ -2439,3 +2439,10 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Why** - coreforge#508 (filed from Gistory) asked for a 1.11.0 corpus that includes T372/T373/T375; the old `core/1.11.0-integration` at `2fcb339` predates them. Main at `3cd5e33` is now the release corpus; the integration branch is superseded.
 - **Not done** - no tag and no npm publish: the maintainer held the cut for this session. Gistory can pin `archive/3cd5e33.tar.gz` until the release; appstruct's scratch update to 1.11.0 passes doctor 47/0, check 36/0, build 7/7.
 - **Next** - `coreforge release cut 1.11.0` from `main` when the hold lifts, then appstruct -> 1.11.0, gistory -> `^1.11.0`, monoforge -> 1.11.0 + `sync:blocks`.
+
+## 2026-12-26 - 1.11.0 hardening pass (T379-CORE-KP9XP)
+
+- **Baseline** - `npm test` 992 pass, `npm run check`, `doctor` 51 gates / 0 fail, `lint:docs`, `lint:pins`, `lint:packs`, `sync:check`, `template:check`, `qa-matrix.sh` all PASS.
+- **Hardening** - `blocks --root` now validates the tree identity with `validateIdentity` + `validateRenderable` before rendering, and reads `package.json` through the named JSON helper. Tests cover an invalid root identity, a stale extra file, and a missing file in `--check`.
+- **Gap** - the `blocks` examples were wrong about `--out`: `docs-shell` writes `docs/...` and `ci` writes `.github/workflows/...` below the root, so the published `.../docs` and `.../.github` examples produced doubled prefixes and could never pass `--check`. Docs and template now use block-only roots.
+- **QA** - installed-tarball probe: `coreforge blocks` exports `site,docs,docs-shell,web,ci,adopter,publish,all`; tokenized and identity-filled renders both work from `node_modules`; `npm audit --omit=dev` found 0 vulnerabilities.
