@@ -74,6 +74,7 @@ test('a known flag still reaches its verb (the guard is a gate, not a wall)', ()
     'release-notes': ['--root'],
     'lint-packs': ['--deep'],
     prose: ['--check'],
+    blocks: ['--profile', 'docs-shell'],
   };
   const src = readFileSync(CLI, 'utf8');
   const dispatched = [...new Set([...src.matchAll(/cmd === '([a-z][a-z-]*)'/g)].map((m) => m[1]))].filter((v) => v !== 'help');

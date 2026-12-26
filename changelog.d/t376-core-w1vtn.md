@@ -1,0 +1,2 @@
+### Added
+- `coreforge blocks --profile <name>` renders one named shell block (`site`, `docs`, `docs-shell`, `web`, `ci`, `adopter`, `publish`, `all`) for a factory that owns its repo shape. `--root` or `--answers` fills the identity; without either the output stays tokenized. `--out` writes the files, `--check` refuses drift, `--json` prints the manifest, and the same contract is exported as `coreforge/blocks` for an in-process factory.

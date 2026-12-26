@@ -414,6 +414,14 @@ Nothing, and that is a contract rather than an omission:
 - `coreforge build` runs the web build, the postbuild hooks, and the two output audits - all of which read the configured `dist` (`web/dist` by default, `web.dist` for an external app). `/api/*` is not prerendered because it is not a route in `site.config.js`; a route list is what prestruct renders, and a function path belongs to Pages, not to the prerender.
 - `tests/app-boundary.test.cjs` holds all of the above: a stamped tree with `functions/api/health.ts` and `migrations/0001_init.sql` passes `check --all`, and the build audits pass without reading either file.
 
+## Rendering the shell from a factory
+A factory that stamps its own repo shape can render the shell's named blocks from the installed package instead of copying them:
+```bash
+npx coreforge blocks --profile docs-shell --out ./templates/my-factory/docs
+npx coreforge blocks --profile ci --out ./templates/my-factory/.github
+npx coreforge blocks --profile publish --root . --out ./templates/my-factory/.github
+```
+The profiles are `site`, `docs`, `docs-shell`, `web`, `ci`, `adopter`, `publish` and `all`. Without `--root` or `--answers` the output stays tokenized for the factory's own fill; either source fills the identity, and `publish` comes from the tree's `release:` declaration. `--check` compares a directory with the render and names every file that has drifted, which is the drift gate a factory wants in its own battery.
 ## The two lanes
 
 `publish.yml` publishes to the registries and, in the same file, mirrors what it shipped: the jobs are `publish` -> `release` -> `verify`, chained with `needs:`, and a dispatched re-run re-attaches assets and rewrites the notes without minting a version. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).
