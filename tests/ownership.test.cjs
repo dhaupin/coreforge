@@ -58,7 +58,13 @@ test('a .gitignore is the site\'s, so update never stages one', () => {
 test('every surface sync writes is generated, never shell-owned', async () => {
   const { ownership } = await import('../lib/ownership.mjs')
   const src = fs.readFileSync(path.join(REPO, 'lib', 'sync.mjs'), 'utf8')
-  const targets = [...src.matchAll(/^\s+path: '([^']+)',/gm)].map((m) => m[1])
+  const targets = [...src.matchAll(/^\s+path: (?:'([^']+)'|`([^`]+)`),/gm)]
+    .map((m) => m[1] || m[2])
+    .map((rel) => rel
+      .replace(/\$\{WEB_PREFIX\}/g, 'web/')
+      .replace(/\$\{IDENTITY_VIEW\}/g, 'web/src/site.config.js')
+      .replace(/\$\{THEME_VIEW\}/g, 'web/src/themes/active.css'))
+    .filter((rel) => !rel.includes('${'))
   assert.ok(targets.length >= 10, `sync targets found (${targets.length})`)
   for (const rel of targets) {
     assert.notEqual(ownership(rel), 'shell',

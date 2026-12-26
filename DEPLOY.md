@@ -46,23 +46,38 @@ web: {
 },
 ```
 
+An app that is not under `web/` names its own root (issue #477):
+
+```js
+web: {
+  mode: 'external',
+  root: '.',                              // default 'web'
+  dist: 'dist',                           // default '<root>/dist'
+  build: 'build',                         // npm script; default 'build:web' at the repo root
+  identityView: 'src/lib/site.config.ts', // default '<root>/src/site.config.js'
+  tokens: 'src/themes/active.css',        // default '<root>/src/themes/active.css'
+},
+```
+
+With no `root` and no `build`, the shell runs `npm run build:web` at the repo root exactly as every pre-477 stamp did, and `dist` stays `web/dist`. Naming a `root` (including `.`) runs `build` in that directory unless `build` names another script, and the output audits read its `dist`.
+
 | the shell keeps | the app owns |
 | --- | --- |
-| the identity (`site.config.js`, `sync`, the gates that read it) | `web/src` - the entry, the layout, the routes |
-| the docs lane (`docs/`, the Jekyll rig, the shared pages) | `web/index.html` |
-| the publish and release lanes | `web/vite.config.*` |
-| `coreforge build`'s lifecycle and the output audits | `web/ssr.config.js` - the app's adapter |
-| `web/src/site.config.js` and `web/src/themes/active.css` (generated; the app imports both) | the paper token, the no-flash boot, the webmanifest |
+| the identity (`site.config.js`, `sync`, the gates that read it) | `<root>/src` - the entry, the layout, the routes (`web/src` by default, `src` for a root app) |
+| the docs lane (`docs/`, the Jekyll rig, the shared pages) | `<root>/index.html` |
+| the publish and release lanes | `<root>/vite.config.*` |
+| `coreforge build`'s lifecycle and the output audits | `<root>/ssr.config.js` - the app's adapter |
+| `<root>/src/site.config.js` and `<root>/src/themes/active.css` (generated; the app imports both, and `identityView`/`tokens` move them) | the paper token, the no-flash boot, the webmanifest |
 | | `functions/`, `migrations/`, the service worker |
 
-What changes, all of it covered by `tests/web-external.test.cjs`:
+What changes, all of it covered by `tests/web-external.test.cjs` and `tests/web-root.test.cjs`:
 
-- **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `web/` path the shell did not generate, and the receipt drops the rows it used to claim. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
-- **`sync` stops writing the shell's web projections** (`web/src/theme-paper.js`, `web/public/theme-boot.js`, `web/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports. `sync --check` agrees, so an app's own paper file is not called drift.
-- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons and mount gates grade a layout the shell cannot see; the identity, docs, nav, meta, routes, lock and output gates still apply.
-- **`coreforge build` runs the app's own `build:web`**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
+- **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `<root>` path the shell did not generate, and the receipt drops the rows it used to claim. A root-level app's `index.html`, `src/`, `vite.config.*`, `ssr.config.js`, `functions/` and `migrations/` classify as the site's. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
+- **`sync` stops writing the shell's web projections** (`<root>/src/theme-paper.js`, `<root>/public/theme-boot.js`, `<root>/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports, at `identityView` and `tokens` or their defaults. `sync --check` agrees, so an app's own paper file is not called drift.
+- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root <root>, dist <dist>); the identity, docs and output gates run against <dist>`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons and mount gates grade a layout the shell cannot see; the identity, docs, nav, meta, routes, lock and output gates still apply, with `--dist` set from the identity.
+- **`coreforge build` runs the app's own script in its own root**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
 
-`create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
+`create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, set the root fields, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
 
 ### When your output is generated elsewhere
 

@@ -37,7 +37,7 @@ import { resolveThemePack, packSearchPaths, renamedTo } from '../lib/theme-pack.
 import { checkProfile } from '../lib/profiles.mjs'
 import { normalizePreset, applyPreset, resolvePreset } from '../lib/presets.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
-import { ownership } from '../lib/ownership.mjs'
+import { ownership, webDist, webRoot } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
@@ -496,17 +496,19 @@ async function checkTree(root, opts = {}) {
   // see. One decision here keeps every web leg in step, the same way `docsOff`
   // does for the docs half.
   let externalWeb = false
+  let siteCfgData = {}
   if (existsSync(siteCfg)) {
     try {
-      const cfg = (await import(pathToFileURL(siteCfg).href)).default || {}
-      externalWeb = cfg.web?.mode === 'external'
+      siteCfgData = (await import(pathToFileURL(siteCfg).href)).default || {}
+      externalWeb = siteCfgData.web?.mode === 'external'
     } catch (e) {
       printRefusal(verb, e && e.message ? e.message : String(e))
       return 1
     }
   }
   const web = has('web/src') && !docsOnly && !externalWeb
-  const dist = has('web/dist')
+  const distRel = webDist(siteCfgData)
+  const dist = has(distRel)
   // `docs.enabled: false` is the tree saying it ships its own docs rig, so the
   // docs half the shell would grade is not here - and the directory is not the
   // evidence either way, because that is where the adopter's rig lives. One
@@ -598,7 +600,7 @@ async function checkTree(root, opts = {}) {
     // would see false reds, so it stays behind --all until a runner it cannot
     // parse shows up twice (coreforge#261).
     ['gates/check-test-reach.cjs', 'test reach', 3, () => true],
-    ['gates/check-static-profile.cjs', 'static profile', 2, () => has('web/dist')],
+    ['gates/check-static-profile.cjs', 'static profile', 2, () => has(distRel)],
     ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !externalWeb && has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
     // shell's copy with the stamped one only when both exist, and every other
@@ -645,10 +647,12 @@ async function checkTree(root, opts = {}) {
   // reader fixes thirteen things one run at a time, and the thirteen real
   // errors `sync` prints never appear. One refusal, then the battery.
   if (!needsSite) console.log(`coreforge ${verb}: no site.config.js - the site gates are skipped (a la carte tree: the lane, the audits and the language gate still run)`)
-  if (externalWeb) console.log(`coreforge ${verb}: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes); the identity, docs and output gates still run`)
+  if (externalWeb) console.log(`coreforge ${verb}: web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root ${webRoot(siteCfgData) || '.'}, dist ${distRel}); the identity, docs and output gates run against ${distRel}`)
+  const DIST_GATES = new Set(['gates/check-head.cjs', 'gates/check-shipped.cjs', 'gates/check-performance.cjs', 'gates/check-static-profile.cjs'])
   let failed = 0
   for (const [rel, name] of active) {
-    const r = spawnSync(process.execPath, [gate(rel), '--root', root], { stdio: 'inherit' })
+    const extra = DIST_GATES.has(rel) ? ['--dist', distRel] : []
+    const r = spawnSync(process.execPath, [gate(rel), '--root', root, ...extra], { stdio: 'inherit' })
     if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED`); failed++ }
   }
   console.log(`coreforge ${verb}: ${active.length} gate(s) ran, ${skipped} skipped${all ? '' : ' (tier 3 behind --all)'}`)
@@ -675,12 +679,14 @@ async function buildTree(root, argv = []) {
   }
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
   if (docsOnly) { console.log('build: docs-only shell - no web build'); return 0 }
-  if (!existsSync(join(root, 'web', 'package.json'))) {
-    console.error(`build: FAIL (${root}/web has no package.json - is this a stamped site?)`)
+  const site = existsSync(siteCfg) ? await loadSiteConfig(root) : {}
+  const webDir = join(root, webRoot(site))
+  if (!existsSync(join(webDir, 'package.json'))) {
+    console.error(`build: FAIL (${webDir} has no package.json - is this a stamped site?)`)
     return 1
   }
-  if (!existsSync(join(root, 'web', 'node_modules'))) {
-    const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: join(root, 'web'), stdio: 'inherit' })
+  if (!existsSync(join(webDir, 'node_modules'))) {
+    const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund'], { cwd: webDir, stdio: 'inherit' })
     if (inst.status !== 0) return 1
   }
   const args = [join(SELF, '..', 'lib', 'build.mjs'), '--root', root, ...argv]
