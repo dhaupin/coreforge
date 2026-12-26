@@ -82,8 +82,22 @@ What changes, all of it covered by `tests/web-external.test.cjs` and `tests/web-
 
 - **`coreforge update` never reports a conflict for the app's web files.** The template walk skips every `<root>` path the shell did not generate, and the receipt drops the rows it used to claim. A root-level app's `index.html`, `src/`, `vite.config.*`, `ssr.config.js`, `functions/` and `migrations/` classify as the site's. `needs:` is silent too - the seam list is derived from the shell's import graph, which cannot describe an entry it has never seen.
 - **`sync` stops writing the shell's web projections** (`<root>/src/theme-paper.js`, `<root>/public/theme-boot.js`, `<root>/public/site.webmanifest`) and keeps writing the identity view and the token projection the app imports, at `identityView` and `tokens` or their defaults. `sync --check` agrees, so an app's own paper file is not called drift.
-- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root <root>, dist <dist>); the identity, docs and output gates run against <dist>`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons, layout, mount and brand-census gates grade a layout the shell cannot see; the identity, docs, nav, meta, lock and output gates still apply, with `--dist` set from the identity, and the route-registry gate runs only when the shell's own `web/src/pages/routes.jsx` is there.
+- **`coreforge check` skips the web-source gates** and says so on its own line: `web.mode is external - the web-source gates are skipped (the site owns its entry, layout and routes; web root <root>, dist <dist>); the identity, docs and output gates run against <dist>`. The token, contrast, theme-parity, theme-boot, a11y, forms, media, overlays, feedback, tooltip, icons, layout, mount and brand-census gates grade a layout the shell cannot see; the identity, docs, nav, meta, lock and output gates still apply, with `--dist` set from the identity, and the route-registry gate runs only when the shell's own `web/src/pages/routes.jsx` is there. The profile gate still rejects an unknown profile, but it does not require the external app to duplicate the shell's `/`, `/terms` and `/privacy` routes in `site.config.js` - those routes live in the app's own `ssr.config.js`. A tree that sets `docs.enabled: false` keeps its own docs rig (or none): `check-nav` does not grade its `docs/_data/nav.yml` against coreforge's permalinks, and `update` does not add the coreforge docs workflow back. The shipped leg reads the app's `poststruct.config.js` or `.mjs` as well as `.json` and preserves its `checks`, `packs`, `language.textDirs`, `scope.is404` and `maxWarnings`; a JS config (Gistory and Vant both ship one) is the tree's authoritative audit contract, not a reason to fall back to the shell defaults.
 - **`coreforge build` runs the app's own script in its own root**, then `build.postbuild` (where a service worker is bundled over the `public/` copy), then the head and shipped-tree audits - which read `dist`, so they still hold the app to the family's page contract.
+
+The two shapes that convert cleanly today are the root app and the nested app:
+
+```js
+// Gistory-style: the app is the repo root.
+web: { mode: 'external', root: '.', dist: 'dist', build: 'build', identityView: false, tokens: false }
+```
+
+```js
+// Dashboard-style: one app inside the shell's web/ tree.
+web: { mode: 'external', root: 'web/dashboard', dist: 'dist', build: 'build', identityView: false, tokens: false }
+```
+
+Use `false` for a view the app does not import. Leaving `identityView` or `tokens` unset makes `sync` write the default projection under the app root; that is right only for an app that imports it, and `sync` refuses to overwrite an existing file it did not generate.
 
 `create` always stamps `mode: 'shell'`: the switch exists for an app that **already** has a web half. Flip it, set the root fields, run `coreforge sync`, and let `update --adopt` take the baseline receipt.
 

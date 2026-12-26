@@ -51,6 +51,7 @@ test('a docs-disabled tree gets no docs lane back from update', () => {
     const cfg = readFileSync(cfgPath, 'utf8').replace('docs: {\n    enabled: true,', 'docs: {\n    enabled: false,')
     writeFileSync(cfgPath, cfg)
     rmSync(join(dir, 'docs'), { recursive: true, force: true })
+    rmSync(join(dir, '.github', 'workflows', 'docs-deploy.yml'), { force: true })
 
     const sync = spawnSync(process.execPath, [CLI, 'sync', dir], { encoding: 'utf8' })
     assert.equal(sync.status, 0, sync.stdout + sync.stderr)
@@ -61,6 +62,7 @@ test('a docs-disabled tree gets no docs lane back from update', () => {
     // The site edited its own config, so `site-owned drift (kept):` is expected; a docs lane
     // is not.
     assert.doesNotMatch(update.stdout, /^added: docs\//m, 'update must not want the docs lane back')
+    assert.doesNotMatch(update.stdout, /docs-deploy\.yml/, 'update must not want the docs workflow back')
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

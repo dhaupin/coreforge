@@ -84,6 +84,23 @@ test('a docs nav entry with no page fails, naming the label and the target (#351
   }
 });
 
+test('docs.enabled:false leaves an app-owned docs nav alone', () => {
+  const dir = stamp();
+  try {
+    const cfg = join(dir, 'site.config.js');
+    const src = readFileSync(cfg, 'utf8');
+    const off = src.replace('docs: {\n    enabled: true,', 'docs: {\n    enabled: false,');
+    assert.notEqual(off, src, 'fixture could not switch docs off');
+    writeFileSync(cfg, off);
+    writeFileSync(join(dir, 'docs', '_data', 'nav.yml'), 'items: [\n');
+    const r = run([GATE, '--root', dir]);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /NAV: PASS/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a docs nav.yml that does not parse fails instead of passing the battery (#351)', () => {
   const dir = stamp();
   try {

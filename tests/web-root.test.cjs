@@ -449,3 +449,54 @@ test('the view paths carry the extension their consumer imports', () => {
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+// The dashboard shape (vant's web/dashboard): a nested app under the shell's
+// web/ directory, with its own manifest, functions and public assets, and no
+// generated identity/token views. The app owns only its prefix; the sibling
+// web/ paths stay the shell's.
+test('a dashboard-style app under web/<name> keeps its own manifest and output', () => {
+  const dir = rootApp()
+  try {
+    const app = join(dir, 'web', 'dashboard')
+    mkdirSync(app, { recursive: true })
+    for (const name of ['src', 'index.html', 'vite.config.ts', 'ssr.config.js', 'build.cjs', 'functions', 'migrations']) {
+      renameSync(join(dir, name), join(app, name))
+    }
+    writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'dashboard', private: true, scripts: { 'app:build': 'node build.cjs' } }, null, 2) + '\n')
+    writeFileSync(join(app, 'package-lock.json'), JSON.stringify({
+      name: 'dashboard', lockfileVersion: 3, requires: true,
+      packages: { '': { name: 'dashboard', scripts: { 'app:build': 'node build.cjs' } } },
+    }, null, 2) + '\n')
+    mkdirSync(join(app, 'node_modules'), { recursive: true })
+
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8')
+      .replace("root: '.'", "root: 'web/dashboard'")
+      .replace("identityView: 'src/lib/site.config.ts',", 'identityView: false,\n    tokens: false,'))
+
+    const synced = run([CLI, 'sync', dir])
+    assert.equal(synced.status, 0, `${synced.stdout}${synced.stderr}`)
+    const built = run([CLI, 'build', dir, '--verify'])
+    const bout = `${built.stdout}${built.stderr}`
+    assert.equal(built.status, 0, bout)
+    assert.ok(existsSync(join(app, 'dist', 'index.html')))
+    assert.equal(existsSync(join(dir, 'dist')), false, 'dist is relative to web/dashboard')
+
+    const checked = run([CLI, 'check', dir])
+    const cout = `${checked.stdout}${checked.stderr}`
+    assert.equal(checked.status, 0, cout)
+    assert.match(cout, /web root web\/dashboard, dist web\/dashboard\/dist/)
+    assert.match(cout, /LOCK: PASS/)
+    assert.match(cout, /graded: web\/dashboard\/package\.json \+ web\/dashboard\/package-lock\.json/)
+
+    const update = run([CLI, 'update', dir, '--check'])
+    const uout = `${update.stdout}${update.stderr}`
+    assert.equal(update.status, 0, uout)
+    assert.doesNotMatch(uout, /conflicts:/, uout)
+    for (const rel of ['web/dashboard/src/App.tsx', 'web/dashboard/index.html', 'web/dashboard/vite.config.ts', 'web/dashboard/ssr.config.js', 'web/dashboard/functions/', 'web/dashboard/migrations/']) {
+      assert.ok(!uout.includes(rel), `${rel} must not appear in the update report:\n${uout}`)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
