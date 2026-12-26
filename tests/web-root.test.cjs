@@ -445,6 +445,20 @@ test('a missing web.root is refused before sync creates a tree', () => {
   }
 })
 
+test('build names a missing app root before npm runs', () => {
+  const dir = rootApp()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    writeFileSync(cfg, readFileSync(cfg, 'utf8').replace("root: '.'", "root: 'nope'"))
+    const r = run([CLI, 'build', dir])
+    const out = `${r.stdout}${r.stderr}`
+    assert.notEqual(r.status, 0)
+    assert.match(out, /build: FAIL \(web root "nope" does not exist as a directory/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('the view paths carry the extension their consumer imports', () => {
   const dir = rootApp()
   try {
