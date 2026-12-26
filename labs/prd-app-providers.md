@@ -249,39 +249,42 @@ A railyard recipe is data: identity answers, preset, provider list, and an optio
 - It will not silently scaffold a page an adopter did not ask for.
 - It will not run a build system it does not have a provider contract for.
 
-## Proposed file layout (subject to the first slice)
+## Landed file layout (1.11.0 so far)
 
 ```text
 lib/providers/contract.mjs        validate coreforge.provider@1
 lib/providers/resolve.mjs         descriptor lookup, package/local/built-in resolution
-lib/providers/plan.mjs            diff, collisions, hooks, env names
+lib/providers/plan.mjs            diff, collisions, hooks, env names, registry actions
+lib/providers/config.mjs          narrow site.config.js integrations[] lexer edit
 lib/providers/materialize.mjs     add/remove writes, lock/receipt
-lib/providers/verify.mjs          doctor/check-integrations
 lib/providers/descriptors/appstruct.json   the default descriptor (data only)
-lib/gates/check-integrations.cjs  installed, pinned, hooked, collision-free
-web/src/AppIslands.jsx            site-owned registry (T382)
-web/src/islands.js                shell-owned engine
+lib/islands.mjs                   shared island-registry lexer/editor
+lib/gates/check-integrations.mjs  installed, pinned, hooked, collision-free, lock match
+lib/gates/check-islands.mjs       placeholder/registry/load-strategy contract
+web/src/AppIslands.jsx            site-owned registry (T382; lazy shape documented)
+web/src/islands.js                shell-owned engine (lazy + data-pre-props)
+docs/apps.md                      adopter-facing seam, commands, shapes, gates
 ```
 
-## Phases for 1.11.0
+## Phases for 1.11.0 (status at T388)
 
-1. **Contract + resolver + read-only CLI.** Descriptor schema, lookup, `app list`, `app plan`, `app validate`, `--json`. Fixture providers; no writes; appstruct as the first descriptor fixture.
-2. **Materializer + lock + doctor.** `app add/remove`, `coreforge.providers.lock.json`, ownership/hook checks, `check-integrations`, site-owned starters only.
-3. **Island contract.** Lazy registry, `data-pre-props`, `check-islands`, `island new`, static-profile compatibility.
-4. **Server/srv role + appstruct baseline.** Functions/external server contract, env/health checks, the hair-salon static-to-booking example.
-5. **External/platform layout + railyard recipe JSON.** Explicit `--layout external`; recipe/plan/receipt; docs and DEPLOY.
+1. **Contract + resolver + read-only CLI.** DONE (T384): descriptor schema, local/package/built-in lookup, `app list`, `app plan`, `app validate`, `--json`, fixture providers, appstruct as the first built-in data descriptor.
+2. **Materializer + lock + doctor.** DONE (T385/T386): `app add/remove`, `coreforge.providers.lock.json`, narrow config/registry edits, `check-integrations`, and lock drift. Provider files are never copied or edited.
+3. **Island contract.** DONE (T386/T387): lazy `{ load }` registry, `data-pre-props`, `check-islands`, starter registration on `app add`, collision refusal, `app remove` reversal. `island new` remains a convenience, not a correctness gap.
+4. **Server/srv role + appstruct baseline.** PARTIAL: the descriptor validates `server.base`/`type`, role, env names, and mounts, and plan refuses collisions. Env-presence and health checks, and the hair-salon example, are still open.
+5. **External/platform layout + railyard recipe JSON.** PARTIAL: `web.mode: 'external'`/`web.root`/identity view/dist already ship (issue #477), and docs/apps.md documents the shapes. The recipe JSON and a gistory/vant example tree are still open.
 
-The first slice should not write a thing. It proves that an appstruct platform, a one-capability package, and a builder adapter all resolve through one descriptor and produce the same plan shape.
+The read-only slice did what it promised: a platform provider, a one-capability package, and a builder adapter all resolve through one descriptor and produce the same plan shape. Both gates fail at cause and run in `coreforge check` and the local battery.
 
-## Open decisions before implementation
+## Decisions taken by the landed slices
 
-- Config name: `integrations` is the proposal because `app` collides twice. Confirm.
-- Descriptor file name: `coreforge.provider.json` versus a `package.json` `coreforge.provider` field, or both.
-- Whether the built-in appstruct descriptor ships inside coreforge or as a tiny separate package. The current proposal ships the descriptor data and leaves the runtime package to appstruct.
-- Lock file name and whether it is committed (proposal: `coreforge.providers.lock.json`, committed).
-- How a full external provider under `web.apps` composes with the landing half on a host that serves one output tree. Islands are the default answer; multi-output composition is its own design.
-- Whether `template` is a provider role or stays the `coreforge blocks`/`create --preset` seam. The proposal leaves arbitrary template trees out of `app add`.
-- The exact `check-islands` rule set and whether props size is bounded.
+- Config name: `integrations` (confirmed; `app` already means the roster and the external web mode).
+- Descriptor file name: both `coreforge.provider.json` and `package.json` `coreforge.provider`; a local path may point at either.
+- The built-in appstruct descriptor ships inside coreforge as data. The runtime package stays appstruct's; `app add` warns when it is not installed, and the lock records `builtin: true`.
+- Lock file: `coreforge.providers.lock.json`, committed; `check-integrations` compares it field by field and names the provider to re-add.
+- External composition: islands are the default; multi-output composition is still its own design.
+- `template` stays the `coreforge blocks`/`create --preset` seam; `app add` does not copy arbitrary template trees.
+- `check-islands`: literal placeholders must be registered, names unique, `data-pre-load` in `eager|visible|idle`; props size stays a runtime concern until a real payload needs a bound.
 
 ## Links
 

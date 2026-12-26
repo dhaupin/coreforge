@@ -2505,3 +2505,9 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **One parser** - `lib/islands.mjs` reads/appends/removes registry entries without reformatting the site file; `check-islands` uses it too.
 - **Receipt** - `tests/providers.test.cjs` now covers generated registration, removal, and collision refusal; `MANIFEST.md`, `docs/shell-cli.md`, `changelog.d/t387-core-24644.md`.
 - **Next** - `appstruct` provider package/descriptor handoff and a root-app/gistory example, then the railyard `doctor` recipe JSON.
+
+## 2026-12-26 - app providers slice 5: adopter docs + PRD status (T388-CORE-DAD4Z)
+
+- **Docs** - `docs/apps.md` is the public seam: config entry, descriptor example, `app list/plan/add/remove/validate`, lazy island registration and `data-pre-props`, shell/external/nested shapes, lock, and `check-integrations`/`check-islands`. Added to `docs/_data/nav.yml` and regenerated into `templates/site/`.
+- **Status** - `labs/prd-app-providers.md` records the landed file layout, phase status (1-3 done, 4-5 partial), and the decisions the first slices took (name, descriptor sources, built-in data, committed lock, islands as the external composition default, template seam, island rules).
+- **Receipt** - `changelog.d/t388-core-dad4z.md`; `npm run check` and `npm run lint:docs` cover the new page.
