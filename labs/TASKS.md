@@ -2341,3 +2341,11 @@ A base collision, caught by CI: this entry was allocated as T359 and the docs-fo
 
 Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 = 928; `npm run check` 0; `npm run lint:docs` 9/9; `npm run template` no diff; local Jekyll build clean.
 
+
+### T369-CORE-EW708 2026-12-26 - security pass: docs search and Markdown links
+
+- **Found** - the docs search modal built `Searching for "..."` and `No results for "..."` by concatenating the user's query into `innerHTML`, and it built each result's `href` and title the same way. A query containing HTML executed in the docs origin. The shared Markdown renderer also accepted any link scheme, so `[x](javascript:...)` produced a navigable `javascript:` anchor.
+- **Fix** - search status and titles now use `textContent`; result URLs are parsed with `new URL`, required to be same-origin http(s), and set as an `href` property; pagefind's excerpt is sanitized down to its `<mark>` highlight before insertion. The Markdown renderer now routes links through `safeHref`, allowing only http(s), mailto, tel, root-relative (not `//host`), fragment, and relative links. Everything else becomes `#`.
+- **Receipt** - `tests/docs-rig.test.cjs` pins the search sink changes; `tests/shared-content.test.cjs` asserts `javascript:`, `data:`, and `//evil.example` links collapse to `#` while https, mailto, root-relative, and bare relative links survive. Both docs layout and renderer are regenerated into `templates/site/`.
+- **Security scan** - `npm audit --omit=dev` (root and `web/`) found 0 vulnerabilities. No tokens or secrets are introduced; the docs search remains a static same-origin call.
+- **Verified** - `node --test tests/docs-rig.test.cjs` 6/6, `node --test tests/shared-content.test.cjs` 11/11, `npm test` 937 tests (937 pass), `npm run check` 51 gates / 1 skipped / 0 fail, `doctor: 0 fail(s) - PASS`, `lint:docs` 0, `lint:pins` 26 refs all SHA-pinned, `sync:check` and `template:check` PASS, `npm run build --prefix web` 7/7 pages, `npm audit --omit=dev` 0 vulnerabilities (root and `web/`).

@@ -24,11 +24,17 @@ export function parseFrontmatter(text) {
   return { data, body: text.slice(end + 5).replace(/^\n+/, '') }
 }
 
+const safeHref = (href) => {
+  if (/^\/\//.test(href)) return '#'
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href)
+  if (!scheme) return href
+  return /^(https?|mailto|tel)$/i.test(scheme[1]) ? href : '#'
+}
 const inline = (s) => esc(s)
   .replace(/`([^`]+)`/g, '<code>$1</code>')
   .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
-  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
+  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, href) => `<a href="${safeHref(href)}">${label}</a>`)
 
 export function renderMarkdown(source) {
   const lines = parseFrontmatter(source).body.split('\n')
