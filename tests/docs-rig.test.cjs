@@ -45,6 +45,20 @@ test('heading permalinks only touch headings with an id', () => {
   assert.match(LAYOUT, /\.heading-anchor/);
 });
 
+test('docs search treats the query, result title, and URL as data, not markup', () => {
+  // The search modal writes into innerHTML. The query is free text and the
+  // pagefind payload comes from indexed page content, so neither may be
+  // interpolated as HTML; the excerpt keeps only its <mark> highlight.
+  assert.match(LAYOUT, /function message\(text\)/)
+  assert.match(LAYOUT, /div\.textContent = text/)
+  assert.match(LAYOUT, /title\.textContent = \(data\.meta && data\.meta\.title\)/)
+  assert.match(LAYOUT, /href\.origin !== window\.location\.origin/)
+  assert.match(LAYOUT, /excerptNode\(data\.excerpt\)/)
+  assert.doesNotMatch(LAYOUT, /Searching for "\s*\+\s*q\s*\+\s*"/)
+  assert.doesNotMatch(LAYOUT, /No results for "\s*\+\s*q\s*\+\s*"/)
+  assert.doesNotMatch(LAYOUT, /html \+= '<div class="search-result-title">'/)
+})
+
 test('a repo slug still yields an absolute edit link', () => {
   const dir = mkdtempSync(join(tmpdir(), 'coreforge-edit-'));
   try {

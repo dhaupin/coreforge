@@ -57,6 +57,17 @@ test('a shared page table renders as a table on the landing', async () => {
     assert.match(html, /<table>/, `${page.file} table renders on the landing`)
     assert.doesNotMatch(html, /^\|/m, `${page.file} leaves no raw table row`)
   }
+  })
+
+test('the renderer refuses unsafe link schemes', async () => {
+  const { renderMarkdown } = await renderer()
+  assert.match(renderMarkdown('[x](javascript:alert(1))'), /<a href="#">x<\/a>/)
+  assert.match(renderMarkdown('[x](data:text/html,boom)'), /<a href="#">x<\/a>/)
+  assert.match(renderMarkdown('[x](https://example.com/a)'), /<a href="https:\/\/example\.com\/a">x<\/a>/)
+  assert.match(renderMarkdown('[x](/what/)'), /<a href="\/what\/">x<\/a>/)
+  assert.match(renderMarkdown('[x](//evil.example/a)'), /<a href="#">x<\/a>/)
+  assert.match(renderMarkdown('[x](what/)'), /<a href="what\/">x<\/a>/)
+  assert.match(renderMarkdown('[x](mailto:a@example.com)'), /<a href="mailto:a@example.com">x<\/a>/)
 })
 
 test('every shared page has a body and the frontmatter the projection needs', async () => {
