@@ -29,7 +29,7 @@ If this repo already had a web half, set `web: { mode: 'external' }` in `site.co
 
 ## Deploy
 
-See [DEPLOY.md](./DEPLOY.md). The landing is a Cloudflare Pages project rooted at `web`; the docs deploy through the shared freestruct lane in `.github/workflows/docs-deploy.yml`.
+See [DEPLOY.md](./DEPLOY.md). For the shell's landing, the Cloudflare Pages project is rooted at `web`; an external app uses its own `web.root` and `web.dist` instead. The docs deploy through the shared freestruct lane in `.github/workflows/docs-deploy.yml`.
 
 ## Update the shell
 

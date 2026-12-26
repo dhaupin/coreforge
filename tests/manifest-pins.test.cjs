@@ -121,6 +121,16 @@ test('a devDependency pin counts as a pin, with no lane install at all', () => {
   assert.match(res.stdout, /1 manifest\(s\)/);
 });
 
+test('a pin in the landing web manifest counts as a pin', () => {
+  const res = runGate({
+    'web/package.json': pkgJson({ prestruct: '1.8.0' }),
+    '.github/workflows/test.yml': 'jobs:\n  a:\n    steps:\n      - run: npm run build --prefix web\n',
+    'MANIFEST.md': manifest([['prestruct', '1.8.0']]),
+  });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stdout, /PASS/);
+});
+
 test('a devDependency that disagrees with the table fails naming both sides', () => {
   const res = runGate({
     'package.json': pkgJson({ packstruct: '1.1.4' }),

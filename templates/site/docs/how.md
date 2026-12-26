@@ -16,7 +16,7 @@ Five steps take an empty repository to a green check. Each one is a single comma
 npx __COREFORGE_CLI__ create ./my-site
 ```
 
-`create` asks for a name, a URL, and a repo, or reads them from a `site.json` answer file. It writes the landing, the docs tree, the identity file, the packs slot, and the two CI lanes that belong to the site. It never clobbers a file that already exists, so a second run over a half-written tree is safe.
+`create` asks for a name, a URL, and a repo, or reads them from a `site.json` answer file. It writes the landing, the docs tree, the identity file, the packs slot, and the CI lanes that belong to the site: the test battery, the docs caller, the staging fast-forward, and the publish ladder when a publisher is declared. It never clobbers a file that already exists, so a second run over a half-written tree is safe.
 
 The receipt is a tree that passes `doctor` before you have written a word of your own.
 
@@ -43,7 +43,7 @@ The receipt is your product, rendered in the shell's voice and palette, with no 
 npx __COREFORGE_CLI__ check && npx __COREFORGE_CLI__ doctor
 ```
 
-`check` runs the gates over the tree; it is the verb CI calls. The tier-3 receipts - action pins, prestruct pins, the manifest, stamp and changelog checks - wait behind `--all`, which is the set the shell's own battery runs. `doctor` adds the truth battery in front of it: the config parses, no placeholder residue survives, the derived surfaces are current, and then the gates. Each gate prints one line - PASS, FAIL, or SKIP with the reason - and a refusal names a file and a line.
+`check` runs the gates over the tree; it is the verb CI calls. The tier-3 receipts and ownership decisions - ownership, pack, layout, test reach, birth-gate, action pins, prestruct pins, manifest pins, stamp receipt, changelog and release post - wait behind `--all`, which is the set the shell's own battery runs. `doctor` adds the truth battery in front of it: the config parses, no placeholder residue survives, the derived surfaces are current, and then the gates. Each gate prints one line - PASS, FAIL, or SKIP with the reason - and a refusal names a file and a line.
 
 The receipt is `doctor: 0 fail(s) - PASS`. Nothing in the gate set is advisory: doctor exits zero only when nothing failed.
 

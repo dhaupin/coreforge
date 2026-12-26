@@ -43,7 +43,7 @@ const AUDIENCE = [
   },
 ]
 
-/** The six site verbs (the release ladder lives in the docs half). */
+/** The seven site verbs (the release ladder lives in the docs half). */
 const VERBS = [
   { glyph: '1', name: 'create', sig: 'create [dir]', what: <>stamp the shell into a repo from a <code>site.json</code> answer file or flags - never clobbering an existing file</> },
   { glyph: '2', name: 'sync', sig: 'sync [dir]', what: <>regenerate the derived surfaces from <code>site.config.js</code>; <code>--check</code> refuses drift instead of writing</> },
@@ -56,7 +56,7 @@ const VERBS = [
 
 /** The four-step adoption path. */
 const STEPS = [
-  { n: '01', title: 'Create', body: <>Answer three questions - name, url, repo - and coreforge stamps the whole shell: <code>web/</code>, <code>docs/</code>, <code>site.config.js</code>, the packs slot, and the two CI lanes that belong to you.</> },
+  { n: '01', title: 'Create', body: <>Answer three questions - name, url, repo - and coreforge stamps the whole shell: <code>web/</code>, <code>docs/</code>, <code>site.config.js</code>, the packs slot, and the CI lanes that belong to you.</> },
   { n: '02', title: 'Rebrand', body: <>Edit <code>site.config.js</code> once: the identity, the nav vocabulary, the routes. The JS surfaces import it; sync regenerates the rest. The census refuses a literal anywhere else.</> },
   { n: '03', title: 'Write', body: 'Replace the sample pages with yours. Keep the route shape; the sitemap, the prerender list, and the per-page meta all read from the same route table.' },
   { n: '04', title: 'Gate it', body: <><code>npm run check</code> runs the gates; the docs lane builds, seo-checks, and deploys on push. Generated green is never shipped - doctor proves it.</> },
@@ -96,7 +96,7 @@ export default function Home() {
             once, here; a new site inherits it.
           </p>
           <div className="cta-row">
-            <a className="btn btn-primary" href={`${site.docs.url}/cli/`}>Read the CLI</a>
+            <a className="btn btn-primary" href={`${site.docs.url}/shell-cli/`}>Read the CLI</a>
             <a className="btn btn-ghost" href={site.npm}>Install from npm</a>
             <a className="btn btn-ghost" href={site.repo}>See the repo</a>
           </div>
@@ -273,7 +273,7 @@ export default function Home() {
             </div>
           </div>
           <div className="cta-row" style={{ marginTop: 22 }}>
-            <a className="btn btn-ghost" href={`${site.docs.url}/cli/`}>The CLI verbs</a>
+            <a className="btn btn-ghost" href={`${site.docs.url}/shell-cli/`}>The CLI verbs</a>
             <a className="btn btn-ghost" href={`${site.docs.url}/`}>The docs rig</a>
             <a className="btn btn-ghost" href={site.repo}>MANIFEST + receipts</a>
           </div>
@@ -290,7 +290,7 @@ export default function Home() {
             every publish.
           </p>
           <div className="cta-row">
-            <a className="btn btn-primary" href={`${site.docs.url}/cli/`}>Read the on-ramp</a>
+            <a className="btn btn-primary" href={`${site.docs.url}/shell-cli/`}>Read the on-ramp</a>
             <a className="btn btn-ghost" href={site.npm}>npm i {site.name}</a>
             <a className="btn btn-ghost" href={site.repo}>GitHub</a>
           </div>

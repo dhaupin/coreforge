@@ -20,6 +20,6 @@ An external web app replaces those three values with its own `web.root`, `web.bu
 
 ## The first release
 
-1. `npm install` and `npm install --prefix web`; commit both lockfiles.
+1. `npm install` and, for the shell's landing, `npm install --prefix web`; commit the lockfiles. An external app installs in its `web.root`.
 2. `npm test` and `npx coreforge doctor`.
-3. The site is private by default. The publish lane is `workflow_dispatch` until you opt in; the web and docs deploy on main.
+3. The site is private by default, and a stamp with no publishers has no `publish.yml`. When you decide to cut, remove `"private": true` from `package.json` and run `coreforge publish declare --publishes npm`; the lane starts on `workflow_dispatch` until `--tag-trigger` arms it. The web and docs deploy on main.
