@@ -2,6 +2,8 @@
 
 coreforge is the **shell** the struct family ships new sites from: the landing rig, the docs rig, and the CI/release plumbing, with the brand as data. Humans are the primary audience; this file doubles as the agent cheat sheet so nobody re-learns the same lessons from scratch. See the sibling docs: [README.md](./README.md) (product + box contents), [DEPLOY.md](./DEPLOY.md) (deploy + release runbook), [CHANGELOG.md](./CHANGELOG.md) (the release log), [MANIFEST.md](./MANIFEST.md) (per-file receipts), and [labs/TASKS.md](./labs/TASKS.md) (the rolling work log).
 
+Links: [site](https://coreforge.creadev.org) · [docs](https://docs.creadev.org/coreforge) · [npm](https://www.npmjs.com/package/coreforge) · [Creadev.org](https://creadev.org).
+
 ## Agent time (maintainer policy, not a courtesy)
 
 If you are an agent working here: the maintainers budget for you to work deliberately, not just fast. That budget is real, and it is not a euphemism for "hurry up."
@@ -32,9 +34,9 @@ lib/                    the TOOL (versioned once, imported by adopters)
                         (parity/pack/contrast/tokens/forms/feedback/overlays/a11y/media/icons/tooltip),
                         shipped (head/shipped/performance), and the receipts (birth-gate, release-lane,
                         action pins, manifest pins, stamp receipt, changelog, discussion,
-                        presets, test reach). MANIFEST.md has the full table.
+                        presets, test reach). The tier table is in bin/coreforge.mjs; MANIFEST.md carries the provenance receipts.
   root.cjs / root.mjs   resolve the SITE root (walk up to site.config.js)
-  identity.mjs          validates site.config.js's shape (url/docs.host/docs.url/docs.baseurl)
+  identity.mjs          validates site.config.js's shape (identity, docs trio, web block)
   ownership.mjs         which files are the shell's, the site's, or generated - update's whole contract
   shared-pages.mjs      projects web/src/shared/<name>.md into docs/<name>.md (one source, two halves)
   presets.mjs           the preset frame - a pack narrows routes/docsOnly/hydrate/theme/layout, never widens
@@ -79,7 +81,7 @@ web/                    the prestruct landing shell (React/Vite, prerendered) - 
   head.html             site-owned <head> extras (injected by vite)
   ssr.config.js         prestruct's config - an ADAPTER over site.config.js
 docs/                   the Jekyll docs rig - the dogfood (index, why, what, how, shell-cli, theme,
-                        connectors, release-lanes, discussions/ = one post per release)
+                        connectors, release-lanes, packages, discussions/ = one post per release)
   _layouts/default.html header, sidebar, pagefind search, theme tokens
   _data/nav.yml         (yours to add) - sidebar sections come from here, and every page needs
                         an entry: check-docs-links refuses a page the menu does not reach
@@ -160,7 +162,7 @@ npm install --prefix web && npm run build --prefix web   # "N/N pages rendered" 
 cd docs && bundle exec jekyll build                      # optional locally; CI proves it (see DEPLOY.md #22)
 ```
 
-`prepublishOnly` = `npm test && npm run check && npm run lint:docs && npm run lint:pins`, so the publish ladder cannot mint a tarball from a red battery (the gate in `publish.yml` additionally refuses 0.x and a tag that disagrees with the packaged version, then attaches the served tarball to the release and runs the post-publish trust ladder in `lib/verify-release.cjs`).
+`prepublishOnly` = `npm test && npm run check && npm run lint:docs && npm run lint:pins && npm run check:pack`, so the publish ladder cannot mint a tarball from a red battery or ship site files (the gate in `publish.yml` additionally refuses 0.x and a tag that disagrees with the packaged version, then attaches the served tarball to the release and runs the post-publish trust ladder in `lib/verify-release.cjs`).
 
 ## Version protocol
 
