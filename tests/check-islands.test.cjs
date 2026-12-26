@@ -87,6 +87,21 @@ test('a duplicate registry key fails by name', () => {
   }
 })
 
+
+test('a commented-out or nested loader does not invent or lose a registry name', () => {
+  const root = fixture(
+    "export const islands = {\n  // 'ghost': Ghost,\n  /* 'phantom': Phantom, */\n  booking: { load: () => import(/* webpackChunkName: \"booking\" */ './islands/Booking.jsx') },\n}\n",
+    "export default function Home() { return <pre-island data-pre-island=\"booking\" /> }\n",
+  )
+  try {
+    const result = run(root)
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+    assert.match(result.stdout, /ISLANDS: PASS \(1 registered, 1 placeholder/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a tree without the registry is skipped, not failed', () => {
   const root = tmp()
   try {

@@ -2516,3 +2516,8 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 
 - **Fixed** - `app plan`/`app add` treated every new provider's `client.islands` as a shell-registry write, so a root/external app with no `web/src/AppIslands.jsx` could not add a provider. External mode now skips the shell registry, warns that the app owns it, and writes only the config and lock; shell sites keep the T387 lazy registration and collision refusal.
 - **Receipt** - `tests/providers.test.cjs` covers an external root app with no `web/`; `docs/apps.md` states the ownership; `changelog.d/t389-core-3hhp9.md`.
+
+## 2026-12-26 - island registry names use the property parser (T390-CORE-5WG2B)
+
+- **Fixed** - `islandNames` was a line regex, so a commented-out key could count as registered or duplicate. It now reads top-level properties with the same lexer that adds/removes entries; a regression test covers a `//` comment, a block comment, and a nested loader with a key-shaped string.
+- **Receipt** - `tests/check-islands.test.cjs` (7/7); `changelog.d/t390-core-5wg2b.md`.
