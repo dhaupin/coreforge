@@ -87,6 +87,30 @@ test('a broken answers file is refused before a file is written', async () => {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('a root with an invalid identity is refused before it renders', async () => {
+  const dir = tmp()
+  try {
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'broken', version: '1.0.0' }))
+    writeFileSync(join(dir, 'site.config.js'), `module.exports = {
+  name: 'broken',
+  url: 'https://broken.example.com',
+  repo: 'https://github.com/dhaupin/broken',
+  docs: { host: 'docs.broken.example.com', baseurl: '/broken', url: 'https://docs.broken.example.com/broken' },
+}
+`)
+    await assert.rejects(() => resolveBlock('docs-shell', { root: dir }), /site identity is not valid.*docs\.host/)
+
+    const nullDir = tmp()
+    try {
+      writeFileSync(join(nullDir, 'package.json'), JSON.stringify({ name: 'nullish', version: '1.0.0' }))
+      writeFileSync(join(nullDir, 'site.config.js'), 'module.exports = []\n')
+      await assert.rejects(() => resolveBlock('docs-shell', { root: nullDir }), /must export an identity object/)
+      writeFileSync(join(nullDir, 'site.config.js'), 'module.exports = null\n')
+      await assert.rejects(() => resolveBlock('docs-shell', { root: nullDir }), /must export an identity object|expected an object/)
+    } finally { rmSync(nullDir, { recursive: true, force: true }) }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('publish renders the lane the tree declares, not the static template', async () => {
   const { files } = await resolveBlock('publish', { root: ROOT })
   assert.equal(read(files, '.github/workflows/publish.yml'), laneFor(ROOT))
@@ -112,10 +136,35 @@ test('the CLI writes a block, checks it clean, and refuses drift', async () => {
     assert.ok(existsSync(join(out, 'docs/_layouts/default.html')))
     const clean = run(['--profile', 'docs-shell', '--out', out, '--check'])
     assert.equal(clean.status, 0, clean.stderr)
-    writeFileSync(join(out, 'docs/_layouts/default.html'), 'hand edit\n')
+
+    const staleFile = join(out, 'stale.txt')
+    writeFileSync(staleFile, 'not in the render\n')
+    const stale = run(['--profile', 'docs-shell', '--out', out, '--check'])
+    assert.equal(stale.status, 2)
+    assert.match(stale.stderr, /stale\.txt is stale/)
+    rmSync(staleFile)
+
+    const layout = join(out, 'docs/_layouts/default.html')
+    rmSync(layout)
+    const missing = run(['--profile', 'docs-shell', '--out', out, '--check'])
+    assert.equal(missing.status, 2)
+    assert.match(missing.stderr, /docs\/_layouts\/default\.html is missing/)
+
+    const restored = run(['--profile', 'docs-shell', '--out', out])
+    assert.equal(restored.status, 0, restored.stderr)
+    writeFileSync(layout, 'hand edit\n')
     const drifted = run(['--profile', 'docs-shell', '--out', out, '--check'])
     assert.equal(drifted.status, 2)
     assert.match(drifted.stderr, /has drifted/)
+
+    const file = join(dir, 'not-a-directory')
+    writeFileSync(file, 'x\n')
+    const badOut = run(['--profile', 'docs-shell', '--out', file])
+    assert.equal(badOut.status, 2)
+    assert.match(badOut.stderr, /exists and is not a directory/)
+    const badCheck = run(['--profile', 'docs-shell', '--out', file, '--check'])
+    assert.equal(badCheck.status, 2)
+    assert.match(badCheck.stderr, /exists and is not a directory/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 

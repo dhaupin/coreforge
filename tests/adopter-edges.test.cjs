@@ -129,6 +129,25 @@ test('a site.config.js that does not parse is refused by name in every verb', ()
   }
 })
 
+// A config can parse and still export no identity. `mod.default ?? mod` used
+// to hide an explicit null behind the module namespace, so build proceeded
+// with an empty identity and sync/update failed elsewhere. Every top-level
+// verb names the config shape instead.
+test('an identity that exports null is refused by name, not a stack', () => {
+  const dir = fixture((d) => fs.writeFileSync(path.join(d, 'site.config.js'), 'module.exports = null\n'))
+  try {
+    for (const args of [['sync'], ['check'], ['build'], ['update', '--check']]) {
+      const r = run(dir, 'bin/coreforge.mjs', ...args)
+      const out = r.stdout + r.stderr
+      assert.notEqual(r.status, 0, `${args[0]} must fail on a null identity`)
+      assert.match(out, /site\.config\.js|expected an object|identity object/, `${args[0]} names the config: ${out.slice(0, 300)}`)
+      assert.doesNotMatch(out, /node:internal\/modules\/run_main/, `${args[0]} must not print a Node internals stack`)
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // The web bundle imports the SYNCED view, so an identity edited without `sync`
 // builds the old site. It used to warn and build it: sixty lines of vite later,
 // the last line was PASS and the old name shipped. `check` and `doctor` fail on
@@ -166,6 +185,42 @@ test('build refuses a stale identity, and --allow-stale is the way to build it',
     assert.equal(run(dir, 'bin/coreforge.mjs', 'sync').status, 0)
     const fresh = run(dir, 'bin/coreforge.mjs', 'build')
     assert.doesNotMatch(fresh.stderr, /the synced identity is stale/, 'a synced tree is not refused')
+    assert.match(fresh.stderr, /build: FAIL \(false\)/, 'the synced build reached its first leg')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('build refuses a stale theme projection, not only a stale identity', () => {
+  const dir = fixture((d) => {
+    const cfg = path.join(d, 'site.config.js')
+    const theme = path.join(d, 'web', 'src', 'themes', 'active.css')
+    const oldTheme = fs.readFileSync(theme, 'utf8')
+    fs.writeFileSync(
+      cfg,
+      fs.readFileSync(cfg, 'utf8')
+        .replace(/pack: '[^']*'/, "pack: 'coreforge-ledger'")
+        .replace('prebuild: [],', "prebuild: ['false'],"),
+    )
+    // Sync the identity (so only the theme is stale), then put the old theme
+    // back. This is the shape of a config edited for its palette only.
+    assert.equal(run(d, 'bin/coreforge.mjs', 'sync').status, 0)
+    fs.writeFileSync(theme, oldTheme)
+  })
+  try {
+    const refused = run(dir, 'bin/coreforge.mjs', 'build')
+    assert.equal(refused.status, 1, refused.stdout + refused.stderr)
+    assert.match(refused.stderr, /the synced theme is stale \(web\/src\/themes\/active\.css does not match site\.config\.js/)
+    assert.match(refused.stderr, /pass --allow-stale/)
+    assert.doesNotMatch(refused.stderr, /build: FAIL \(false\)/, 'a refused build runs no leg at all')
+
+    const forced = run(dir, 'bin/coreforge.mjs', 'build', '--allow-stale')
+    assert.match(forced.stderr, /build: WARN the synced theme is stale/)
+    assert.match(forced.stderr, /build: FAIL \(false\)/, 'the forced build proceeded to its first leg')
+
+    assert.equal(run(dir, 'bin/coreforge.mjs', 'sync').status, 0)
+    const fresh = run(dir, 'bin/coreforge.mjs', 'build')
+    assert.doesNotMatch(fresh.stderr, /the synced theme is stale/, 'a synced theme is not refused')
     assert.match(fresh.stderr, /build: FAIL \(false\)/, 'the synced build reached its first leg')
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })

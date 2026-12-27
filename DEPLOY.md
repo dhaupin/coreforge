@@ -112,7 +112,7 @@ web: {
 },
 ```
 
-Each entry takes the same `root`, `dist`, `build`, `identityView` and `tokens` as the single-app form; `root` is required, `dist` defaults to `<root>/dist`, `build` to `build` in that root, and the view paths follow `identityView`/`tokens` with their usual defaults. `web.apps` cannot be combined with a top-level `web.root`, `web.dist`, `web.build`, `web.identityView` or `web.tokens` - put every field in the entry it belongs to. Duplicate roots and duplicate dists are refused by name, and every root must already exist.
+Each entry takes the same `root`, `dist`, `build`, `identityView` and `tokens` as the single-app form; `root` is required, `dist` defaults to `<root>/dist`, `build` to `build` in that root, and the view paths follow `identityView`/`tokens` with their usual defaults. `web.apps` cannot be combined with a top-level `web.root`, `web.dist`, `web.build`, `web.identityView` or `web.tokens` - put every field in the entry it belongs to. Duplicate roots, overlapping roots and duplicate dists are refused by name, and every root must already exist.
 
 A fleet is one identity and one docs/release lane with several outputs: `sync` writes the identity and token views for every app that asks (shared paths are deduped), `build` runs each app's script in its own root and audits every declared `dist`, and `check` runs the head, shipped, performance and static-profile gates once per dist and the lock gate over every app's manifest/lock pair. The skip line names the whole fleet (`web apps web/dashboard -> web/dashboard/dist, web/home -> ...`) instead of one root. `update` leaves every app root alone, including the root app's `index.html` and `src/` and every nested `web/<name>/` tree. A Pages project still serves one output: point each surface's project at its own root and build, while coreforge holds them to the same identity and audits all of them.
 
@@ -417,11 +417,11 @@ Nothing, and that is a contract rather than an omission:
 ## Rendering the shell from a factory
 A factory that stamps its own repo shape can render the shell's named blocks from the installed package instead of copying them:
 ```bash
-npx coreforge blocks --profile docs-shell --out ./templates/my-factory/docs
-npx coreforge blocks --profile ci --out ./templates/my-factory/.github
-npx coreforge blocks --profile publish --root . --out ./templates/my-factory/.github
+npx coreforge blocks --profile docs-shell --out ./shell-blocks/docs
+npx coreforge blocks --profile ci --out ./shell-blocks
+npx coreforge blocks --profile publish --root . --out ./shell-blocks
 ```
-The profiles are `site`, `docs`, `docs-shell`, `web`, `ci`, `adopter`, `publish` and `all`. Without `--root` or `--answers` the output stays tokenized for the factory's own fill; either source fills the identity, and `publish` comes from the tree's `release:` declaration. `--check` compares a directory with the render and names every file that has drifted, which is the drift gate a factory wants in its own battery.
+The profiles are `site`, `docs`, `docs-shell`, `web`, `ci`, `adopter`, `publish` and `all`. `--out` is the root of the rendered tree; the profile's paths keep their repo-relative prefix (`docs/...`, `.github/workflows/...`). Without `--root` or `--answers` the output stays tokenized for the factory's own fill; either source fills the identity, and `publish` comes from the tree's `release:` declaration. `--check` compares a directory that holds only that block with the render and names every file that has drifted or gone stale, which is the drift gate a factory wants in its own battery.
 ## The two lanes
 
 `publish.yml` publishes to the registries and, in the same file, mirrors what it shipped: the jobs are `publish` -> `release` -> `verify`, chained with `needs:`, and a dispatched re-run re-attaches assets and rewrites the notes without minting a version. The split, the gates, and what each half verifies are in [docs/release-lanes.md](./docs/release-lanes.md); the connector contract that composes the publish lane is [docs/connectors.md](./docs/connectors.md).

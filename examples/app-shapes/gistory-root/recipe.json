@@ -1,0 +1,25 @@
+{
+  "contract": "coreforge.recipe@1",
+  "name": "gistory-root",
+  "description": "A root-level React/Vite app with the docs lane beside it.",
+  "answers": {
+    "name": "Gistory",
+    "url": "https://gistory.creadev.org",
+    "repo": "https://github.com/dhaupin/gistory",
+    "description": "On-device, encrypted prompt history and mounts for AI workflows, built for local-first teams.",
+    "tagline": "The prompt keeper that trusts you with the keys.",
+    "author": "dhaupin",
+    "keywords": "prompts, history, encryption, local-first",
+    "profile": "content",
+    "version": "1.2.0"
+  },
+  "web": {
+    "mode": "external",
+    "root": ".",
+    "dist": "dist",
+    "identityView": "src/site.config.js",
+    "tokens": "src/themes/active.css",
+    "build": "build"
+  },
+  "integrations": []
+}

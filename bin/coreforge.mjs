@@ -39,6 +39,10 @@ import { normalizePreset, applyPreset, resolvePreset } from '../lib/presets.mjs'
 import { readStamp, writeStamp } from '../lib/stamp.mjs'
 import { ownership, webDist, webRoot, webApps } from '../lib/ownership.mjs'
 import { SURFACES } from '../lib/surfaces.mjs'
+import { listIntegrations, planIntegration, validateProviderSource } from '../lib/providers/plan.mjs'
+import { addIntegration, removeIntegration } from '../lib/providers/materialize.mjs'
+import { envReport, probeHealth } from '../lib/providers/health.mjs'
+import { readRecipe, RECIPE_CONTRACT } from '../lib/providers/recipe.mjs'
 
 const SELF = dirname(fileURLToPath(import.meta.url))
 const PKG_ROOT = resolve(SELF, '..')
@@ -80,6 +84,26 @@ Usage:
                              --check, --json) - the factory seam for a repo that
                              owns its shape. A tree/answers fill the identity;
                              without either the output stays tokenized.
+  coreforge app list [dir]   resolve the site's integrations[] and print what
+                             each provider is (--json is the railyard shape)
+  coreforge app plan <id|path> [dir]
+                             show the config/lock/hook diff for one provider;
+                             read-only by default (--capabilities a,b --json)
+  coreforge app add <id|path> [dir]
+                             write the integration to site.config.js and the
+                             provider lock; refuses a bad plan before writing
+  coreforge app remove <id> [dir]
+                             remove an integration and its lock entry; the
+                             provider's own files stay untouched
+  coreforge app recipe <file> [dir]
+                             resolve a railyard recipe (identity answers, web shape,
+                             providers) without writing; --json is the seam
+  coreforge app health [dir]
+                             env presence (names only) and declared health endpoints;
+                             --resolve probes them, --base sets the origin
+  coreforge app validate <id|path>
+                             validate a provider descriptor on its own; a
+                             package's own CI can run this without a site
   coreforge prose [--check]  flow hard-wrapped prose in the given .md files
   coreforge lint-packs [dir] packstruct lint over the tree's own install
   coreforge --version        print the installed version
@@ -178,6 +202,7 @@ const VERB_FLAGS = {
   'lint-packs': ['--deep', '--json'],
   prose: ['--check'],
   blocks: ['--profile', '--out', '--answers', '--json', '--check'],
+  app: ['--json', '--capabilities', '--resolve', '--base'],
 }
 const SHARED_FLAGS = ['--root', '--dir']
 if (VERB_FLAGS[cmd]) {
@@ -198,6 +223,212 @@ if (VERB_FLAGS[cmd]) {
     console.error(`  the flags are: ${known.join(' ')}`)
     process.exit(2)
   }
+}
+
+// A value flag at the end, or followed by another flag, is a usage error - not
+// a value. `create --name --url ...` used to read `--url` as the name and then
+// treat the URL as a second destination, and `publish --publishes` fell
+// through to "no publishers". The same table the parser reads answers both.
+const VALUE_FLAGS_BY_VERB = {
+  create: [...Object.keys(CREATE_FLAGS).filter((f) => f !== '--docs-only'), '--template'],
+  publish: ['--publishes'],
+  app: ['--capabilities', '--base'],
+}
+{
+  const wanted = VALUE_FLAGS_BY_VERB[cmd] || []
+  const argv = rest.slice(0, rest.indexOf('--') === -1 ? rest.length : rest.indexOf('--'))
+  for (const name of wanted) {
+    const at = argv.indexOf(name)
+    if (at === -1) continue
+    const value = argv[at + 1]
+    if (value === undefined || value.startsWith('--')) {
+      console.error(`coreforge ${cmd}: FAIL (${name} needs a value (got ${value === undefined ? 'nothing' : JSON.stringify(value)}))`)
+      process.exit(2)
+    }
+  }
+}
+
+if (cmd === 'app') {
+  const appFlag = (flag) => {
+    const i = rest.indexOf(flag)
+    return i === -1 ? null : rest[i + 1]
+  }
+  const positional = []
+  for (let i = 0; i < rest.length; i += 1) {
+    if (rest[i] === '--') { positional.push(...rest.slice(i + 1)); break }
+    if (rest[i].startsWith('--')) { if (rest[i] === '--capabilities' || rest[i] === '--base' || rest[i] === '--root' || rest[i] === '--dir') i += 1; continue }
+    positional.push(rest[i])
+  }
+  const sub = positional[0]
+  const dirAt = (n) => resolvePath(positional[n] || appFlag('--root') || appFlag('--dir') || '.')
+  const json = rest.includes('--json')
+  const fail = (message, code = 1) => {
+    if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', ok: false, error: message }, null, 2))
+    else console.error(`coreforge app: FAIL (${message})`)
+    process.exit(code)
+  }
+  const loadAt = async (dir) => {
+    try {
+      return await loadSiteConfig(dir)
+    } catch (e) {
+      if (!e || !e.code) throw e
+      fail(e.message)
+    }
+  }
+  if (sub === 'list') {
+    const root = dirAt(1)
+    const site = await loadAt(root)
+    const result = listIntegrations(site, { root })
+    if (json) console.log(JSON.stringify(result, null, 2))
+    else {
+      if (!result.ok) {
+        console.error(`APP LIST: FAIL (${result.errors.length} error(s))`)
+        for (const error of result.errors) console.error(`  ${error}`)
+      } else {
+        console.log(`APP LIST: PASS (${result.integrations.length} integration(s))`)
+        for (const entry of result.integrations) {
+          console.log(`  ${entry.id} ${entry.version} (${entry.builtin ? 'built-in' : entry.installed ? 'installed' : 'missing'})`)
+          console.log(`    roles: ${entry.roles.join(', ') || 'none'}`)
+          console.log(`    capabilities: ${entry.capabilities.join(', ') || 'none'}`)
+          if (entry.islands?.length) console.log(`    islands: ${entry.islands.map((island) => `${island.id} (${island.load})`).join(', ')}`)
+        }
+        for (const need of result.needs) console.log(`  NEED ${need.hook}: ${need.message}`)
+        for (const warning of result.warnings) console.log(`  WARN ${warning}`)
+      }
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'plan') {
+    const request = positional[1]
+    if (!request) fail('app plan needs a provider id or path', 2)
+    const root = dirAt(2)
+    const site = await loadAt(root)
+    const caps = (appFlag('--capabilities') || '').split(',').map((c) => c.trim()).filter(Boolean)
+    const result = planIntegration(site, { root, request, capabilities: caps })
+    if (json) console.log(JSON.stringify(result, null, 2))
+    else {
+      if (!result.ok) {
+        console.error(`APP PLAN: FAIL (${result.errors.length} error(s))`)
+        for (const error of result.errors) console.error(`  ${error}`)
+      } else {
+        console.log(`APP PLAN: PASS (${request})`)
+        for (const action of result.actions) console.log(`  ${action.op} ${action.target}: ${action.id}${action.version ? `@${action.version}` : ''}`)
+        for (const need of result.needs) console.log(`  NEED ${need.hook}: ${need.message}`)
+        console.log('  no writes (plan only)')
+      }
+      for (const warning of result.warnings) console.log(`  WARN ${warning}`)
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'add') {
+    const request = positional[1]
+    if (!request) fail('app add needs a provider id or path', 2)
+    const root = dirAt(2)
+    const site = await loadAt(root)
+    const caps = (appFlag('--capabilities') || '').split(',').map((c) => c.trim()).filter(Boolean)
+    try {
+      const result = addIntegration(site, { root, request, capabilities: caps })
+      if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', ok: true, ...result }, null, 2))
+      else {
+        console.log(`APP ADD: PASS (${result.entry.id})`)
+        console.log(`  wrote site.config.js and ${result.lock}`)
+        for (const action of result.plan.actions) console.log(`  ${action.op} ${action.target}`)
+        for (const needed of result.plan.needs) console.log(`  NEED ${needed.hook}: ${needed.message}`)
+        for (const warning of result.plan.warnings) console.log(`  WARN ${warning}`)
+      }
+    } catch (e) {
+      fail(e.message)
+    }
+    process.exit(0)
+  }
+  if (sub === 'remove') {
+    const id = positional[1]
+    if (!id) fail('app remove needs an integration id', 2)
+    const root = dirAt(2)
+    const site = await loadAt(root)
+    try {
+      const result = removeIntegration(site, { root, id })
+      if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', ok: true, ...result }, null, 2))
+      else {
+        console.log(`APP REMOVE: PASS (${result.id})`)
+        console.log(`  removed ${result.removed} lock entry(ies); provider files untouched`)
+      }
+    } catch (e) {
+      fail(e.message)
+    }
+    process.exit(0)
+  }
+  if (sub === 'recipe') {
+    const file = positional[1]
+    if (!file) fail('app recipe needs a recipe file', 2)
+    const root = dirAt(2)
+    let result
+    try {
+      result = readRecipe(resolvePath(file), { root, version: pkg.version })
+    } catch (e) {
+      fail(e.message)
+    }
+    if (json) console.log(JSON.stringify({ contract: 'coreforge.app@1', recipeContract: RECIPE_CONTRACT, ...result }, null, 2))
+    else if (result.ok) {
+      console.log(`APP RECIPE: PASS (${result.recipe.name}; ${result.recipe.answers.name}; ${result.integrations.length} integration(s))`)
+      console.log(`  web: ${result.site.web?.mode || 'shell'}${result.site.web?.root ? ` ${result.site.web.root}` : ''}`)
+      for (const entry of result.integrations) console.log(`  ${entry.id} ${entry.version} (${entry.builtin ? 'built-in' : entry.installed ? 'installed' : 'missing'})`)
+      for (const need of result.plan?.needs || []) console.log(`  NEED ${need.hook}: ${need.message}`)
+      console.log('  no writes (recipe resolution only)')
+    } else {
+      console.error('APP RECIPE: FAIL')
+      for (const error of result.errors) console.error(`  ${error}`)
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  if (sub === 'health') {
+    const root = dirAt(1)
+    const site = await loadAt(root)
+    const base = appFlag('--base') || site.url || null
+    let report
+    try {
+      report = envReport(site, { root, base })
+      if (rest.includes('--resolve')) report = await probeHealth(report)
+    } catch (e) {
+      fail(e.message)
+    }
+    if (json) console.log(JSON.stringify(report, null, 2))
+    else if (report.ok) {
+      console.log(`APP HEALTH: PASS (${report.integrations.length} integration(s))`)
+      for (const entry of report.integrations) {
+        const missing = entry.env.filter((row) => row.required && !row.present).map((row) => row.name)
+        const envLine = missing.length ? `missing ${missing.join(', ')}` : entry.env.length ? 'env present' : 'no env declared'
+        const health = entry.health ? `; health ${entry.health.status}${entry.health.url ? ` ${entry.health.url}` : ''}` : ''
+        console.log(`  ${entry.id}: ${envLine}${health}`)
+        for (const row of entry.env) console.log(`    ${row.present ? 'SET' : 'MISSING'} ${row.name} (${row.public ? 'public' : 'private'})`)
+      }
+    } else {
+      console.error('APP HEALTH: FAIL')
+      for (const error of report.errors) console.error(`  ${error}`)
+      for (const entry of report.integrations) {
+        for (const row of entry.env) console.error(`  ${row.present ? 'SET' : 'MISSING'} ${entry.id}:${row.name} (${row.public ? 'public' : 'private'})`)
+      }
+    }
+    process.exit(report.ok ? 0 : 1)
+  }
+  if (sub === 'validate') {
+    const source = positional[1]
+    if (!source) fail('app validate needs a provider id or path', 2)
+    const root = dirAt(2)
+    const result = validateProviderSource(source, { root })
+    if (json) console.log(JSON.stringify(result, null, 2))
+    else if (result.ok) {
+      console.log(`APP VALIDATE: PASS (${source}; ${result.descriptor.contract})`)
+      if (result.descriptorPath) console.log(`  descriptor: ${result.descriptorPath}`)
+      if (result.files.length) console.log(`  files: ${result.files.join(', ')}`)
+      for (const warning of result.warnings) console.log(`  WARN ${warning}`)
+    } else {
+      console.error(`APP VALIDATE: FAIL (${source})`)
+      for (const error of result.errors) console.error(`  ${error}`)
+    }
+    process.exit(result.ok ? 0 : 1)
+  }
+  fail('usage - app list [dir] | app plan <id|path> [dir] | app add <id|path> [dir] | app remove <id> [dir] | app health [dir] | app recipe <file> [dir] | app validate <id|path>', 2)
 }
 
 if (cmd === 'publish') {
@@ -294,7 +525,14 @@ if (cmd === 'publish') {
       const siteText = existsSync(join(target, 'site.config.js')) ? readFileSync(join(target, 'site.config.js'), 'utf8') : ''
       const bareText = existsSync(join(target, 'release.config.json')) ? readFileSync(join(target, 'release.config.json'), 'utf8') : ''
       const m = siteText.match(/publishers: \[([^\]]*)\]/)
-      const bare = bareText ? JSON.parse(bareText) : null
+      let bare = null
+      if (bareText) {
+        try {
+          bare = JSON.parse(bareText)
+        } catch (e) {
+          throw new Error(`release.config.json: not valid JSON - ${String(e.message).split('\n')[0]}`)
+        }
+      }
       if (m) publishers = normalizePublishers(m[1].replace(/['\s]/g, ''))
       else if (bare && Array.isArray(bare.publishers)) publishers = normalizePublishers(bare.publishers.join(','))
       else throw new Error('no publishers declared (site.config.js release block or release.config.json); pass --publishes npm,pypi,crates')
@@ -341,9 +579,19 @@ for (let i = 0; i < rest.length; i++) {
 // `--root <dir>` is the documented way to point a verb at another tree, and
 // every lib script already honors it; the dispatcher used to resolve `dir`
 // from the positional only, so `check --root <tree>` silently checked the cwd.
+// A flag with no value is a usage error, not the current directory: `check
+// --root` used to run the battery against cwd and exit on whatever it found.
+const flagArgs = rest.slice(0, rest.indexOf('--') === -1 ? rest.length : rest.indexOf('--'))
+for (const name of ['--root', '--dir']) {
+  const at = flagArgs.indexOf(name)
+  if (at !== -1 && (!flagArgs[at + 1] || flagArgs[at + 1].startsWith('--'))) {
+    console.error(`coreforge ${cmd}: FAIL (${name} needs a value (got nothing))`)
+    process.exit(2)
+  }
+}
 const flagValue = (name) => {
-  const i = rest.indexOf(name)
-  return i !== -1 ? rest[i + 1] : undefined
+  const i = flagArgs.indexOf(name)
+  return i !== -1 ? flagArgs[i + 1] : undefined
 }
 const dir = resolve(flagValue('--root') || positional[0] || flagValue('--dir') || '.')
 // A path the tool cannot read is a usage error, not a finding: `check /nope`
@@ -505,8 +753,8 @@ async function checkTree(root, opts = {}) {
   let siteCfgData = {}
   if (existsSync(siteCfg)) {
     try {
-      siteCfgData = (await import(pathToFileURL(siteCfg).href)).default || {}
-      externalWeb = siteCfgData.web?.mode === 'external'
+      siteCfgData = await loadSiteConfig(root)
+      externalWeb = siteCfgData?.web?.mode === 'external'
     } catch (e) {
       printRefusal(verb, e && e.message ? e.message : String(e))
       return 1
@@ -559,7 +807,7 @@ async function checkTree(root, opts = {}) {
     // shell-only: the prose-flow law is the shell's own writing discipline, and
     // an adopter's markdown is the adopter's (`coreforge prose` is their verb).
     ['gates/check-prose.cjs', 'prose', 1, () => has('MANIFEST.md')],
-    ['gates/check-routes.cjs', 'routes', 2, () => has('web/src/pages/routes.jsx')],
+    ['gates/check-routes.cjs', 'routes', 2, () => !docsOnly && !externalWeb && has('web/src/pages/routes.jsx')],
     // the nav feeds every page: an internal link with no route is a site-wide
     // 404, and route:check never looked at the links the site writes.
     ['gates/check-nav.cjs', 'nav', 2, () => needsSite],
@@ -575,7 +823,7 @@ async function checkTree(root, opts = {}) {
     // A page on both halves lives once, and one half has no template engine:
     // a Liquid token is printed by the landing and evaluated by the docs lane
     // (a fence does not help - Liquid runs before markdown). coreforge#445.
-    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => has('web/src/shared') && docs],
+    ['gates/check-shared-pages.cjs', 'shared pages', 2, () => !docsOnly && has('web/src/shared') && docs],
     ['gates/check-docs-links.cjs', 'docs links', 2, () => docs],
     ['gates/check-docs-style.cjs', 'docs style', 2, () => docs],
     // The generated config names a plugin; the Gemfile (the adopter's) must
@@ -598,7 +846,15 @@ async function checkTree(root, opts = {}) {
     ['gates/check-overlays.cjs', 'overlays', 2, () => web],
     ['gates/check-feedback.cjs', 'feedback', 2, () => web],
     ['gates/check-tooltip.mjs', 'tooltip', 2, () => web],
-    ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css')],
+    // `check-apps` reads the roster in site.config.js, not the web menu file:
+    // an external app can own its menu at another path and still declare apps.
+    ['gates/check-apps.mjs', 'apps', 2, () => has('web/src/apps-menu.css') || (Array.isArray(siteCfgData?.apps) && siteCfgData.apps.length > 0)],
+    // The island registry is site-owned; a placeholder with no entry silently
+    // leaves the fallback visible at runtime, so the source is graded in CI.
+    ['gates/check-islands.mjs', 'islands', 2, () => !docsOnly && !externalWeb && has('web/src/AppIslands.jsx')],
+    // integrations are optional; once a site declares one, its data-only
+    // descriptor and the committed provider lock must agree.
+    ['gates/check-integrations.mjs', 'integrations', 2, () => existsSync(siteCfg)],
     // reads the shipped output, so it wakes once there is a build to read.
     // The shell ships three preset packs and an adopter may ship their own; a
     // recipe that does not normalize should fail here, not in the `create` that
@@ -610,7 +866,7 @@ async function checkTree(root, opts = {}) {
     // parse shows up twice (coreforge#261).
     ['gates/check-test-reach.cjs', 'test reach', 3, () => true],
     ['gates/check-static-profile.cjs', 'static profile', 2, () => dist],
-    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !externalWeb && has('web/public/theme-boot.js')],
+    ['gates/check-theme-boot.mjs', 'theme boot', 2, () => !docsOnly && !externalWeb && has('web/public/theme-boot.js')],
     // The lane is the tree's, so the gate runs in the tree: it compares the
     // shell's copy with the stamped one only when both exist, and every other
     // rule (shape, uploaders, registries, connectors) is about the tree's own
@@ -669,13 +925,23 @@ async function checkTree(root, opts = {}) {
   for (const [rel, name] of active) {
     if (DIST_GATES.has(rel) && distTargets.length > 1) {
       for (const target of distTargets) {
+        // Performance is a pre-build-safe gate: with no dist it skips. Head,
+        // shipped and static-profile only wake when at least one dist exists,
+        // so their missing target is a real failure (explicit --dist).
+        if (rel === 'gates/check-performance.cjs' && !has(target.dist)) {
+          console.log(`coreforge ${verb}: ${name} for ${target.name} (${target.dist}) skipped - no build yet`)
+          continue
+        }
         console.log(`coreforge ${verb}: ${name} for ${target.name} (${target.dist})`)
         const r = spawnSync(process.execPath, [gate(rel), '--root', root, '--dist', target.dist], { stdio: 'inherit' })
         if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED for ${target.name}`); failed++ }
       }
       continue
     }
-    const extra = DIST_GATES.has(rel) ? ['--dist', distRel] : []
+    // Performance stays pre-build-safe: a derived dist that does not exist is
+    // not the explicit claim `check-head`/`check-shipped` treat as a failure.
+    const performanceNoDist = rel === 'gates/check-performance.cjs' && !dist
+    const extra = DIST_GATES.has(rel) && !performanceNoDist ? ['--dist', distRel] : []
     const r = spawnSync(process.execPath, [gate(rel), '--root', root, ...extra], { stdio: 'inherit' })
     if (r.status !== 0) { console.error(`coreforge ${verb}: ${name} FAILED`); failed++ }
   }
@@ -699,6 +965,10 @@ async function buildTree(root, argv = []) {
   const refusal = await siteRefusal(root)
   if (refusal) {
     printRefusal('build', refusal)
+    return 1
+  }
+  if (!existsSync(siteCfg) && existsSync(join(root, '.coreforge', 'stamp.json'))) {
+    console.error('build: FAIL (this tree has a coreforge stamp but no site.config.js - restore the identity or re-create the tree)')
     return 1
   }
   const docsOnly = existsSync(siteCfg) && /docsOnly:\s*true/.test(readFileSync(siteCfg, 'utf8'))
