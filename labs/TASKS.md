@@ -2537,3 +2537,10 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **App roots** - `web.apps` refuses overlapping roots, including a root app at `.` beside another root, so one app cannot be built and audited twice. The deny is named in DEPLOY, `docs/shell-cli`, and AGENTS.
 - **Config edits** - the config-span lexer finds a quoted top-level key, so `app add` edits a JSON-shaped `site.config.js` without reformatting the rest of it. `app add <new path>` can also move an integration to a new source without renaming its id: the config source, lock path, and island imports all follow, and the plan reports the update.
 - **Receipts** - `tests/providers.test.cjs` (24/24), `tests/check-integrations.test.cjs` (9/9), `tests/app-recipes.test.cjs` (7/7), `tests/web-apps.test.cjs` (8/8); `npm run check` PASS; `npm run lint:docs` PASS; `npm run template` refreshed. Changelog bullets live in `changelog.d/t391-core-8yty2.md`.
+
+## 2026-12-27 - post-merge pass: hand-declared provider refresh and single-line islands (T393-CORE-F3TVR)
+
+- **Manual provider source change** - `app add <new path>` now refreshes a provider's registry entries when the integration was declared by hand and has no lock receipt. It removes every registry key under the provider namespace and re-adds the descriptor's islands at the new source, so the lock and imports cannot keep pointing at the old package.
+- **Manual provider removal** - `app remove` removes every registry entry under the provider namespace even when no lock receipt exists, so a hand-declared provider leaves no stale island behind.
+- **Single-line registry** - `propertySpans` stopped the last property's value scan at the object's closing brace, not one byte past it. A one-line `AppIslands.jsx` previously lost its `}` when an island was removed, and the next add refused with "the islands object has no closing brace".
+- **Receipts** - `tests/providers.test.cjs` 26/26 (adds hand-declared source refresh and removal cases, both exercising the single-line registry); `changelog.d/t393-core-f3tvr.md`.
