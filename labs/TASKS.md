@@ -2433,6 +2433,15 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **`check-stamp-receipt`** - a non-`coreforge` package with a `MANIFEST.md` is an adopter, not the shell; its receipt names the installed coreforge version. The gate now skips it by package name instead of comparing the receipt to the adopter's own version.
 - **Receipts** - `tests/publish-render.test.cjs` pins the preserved `refuseZero` and the rendered `0.*` gate; `tests/stamp-receipt.test.cjs` pins the non-coreforge skip. Monoforge then runs `coreforge doctor` with 0 fails, `npm run check` green, and stamps a repo whose docs layout and CI lanes come from a fresh coreforge render.
 
+## 2026-12-20 - the vendored grammar that kept saying PASS
+
+`npm run back` is coreforge's own legacy ledger gate: `node bin/backstruct.mjs check` over this tree's `back.json`. The bin is a copy, deliberately ("verbatim from dhaupin/backstruct", so the battery needs no network), and it was taken at 1.0.0 - seven gates.
+
+Run it: PASS. Run the current tool over the same registry: **two findings**. `lane-default` and `routes-derive` are `kind: "key"` moves with no `migration`, and 1.1.0's `back-proof` refuses exactly that ("nothing reads the old shape, so nothing proves the move"). The copy could not see it: the fossil has no `rename` field rule either, so it is older than the `key` rule, not merely a version behind.
+
+That is the silent-pass shape this audit keeps finding - a gate that is green because it stopped learning. Fixed three ways: re-vendored `bin/backstruct.mjs` from backstruct 1.1.0, gave both entries the `migration` they needed (`lib/update.mjs` is the code that reads the old workflow lane and the old routes block), and added a test that reads this repo's own `back.json`, takes the set of `kind`s it declares, and requires the vendored source to carry a rule for each. Restoring the fossil reds it at `rename`.
+
+Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging in that repo and not yet tagged, so the vendored copy leads the registry deliberately.
 ## 2026-12-26 - 1.11.0 corpus promoted to main (release held)
 
 - **Merged** - #507 (T376 blocks + T377 adopter receipt/`refuseZero`) into `staging` as `b449fa2`, then promoted `staging` -> `main` as `3cd5e33` (PR #509, `--merge` so staging stays an ancestor).
@@ -2549,3 +2558,9 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 
 - **Gate receipt** - `check-integrations` no longer compares only island ids. It derives the expected `{ id, name, importFrom }` from the resolved descriptor and compares the lock's full receipt, so a lock that still points at an old provider source fails by name instead of passing on an unchanged id.
 - **Receipts** - `tests/check-integrations.test.cjs` 10/10 (adds the wrong-import-path case); `changelog.d/t394-core-bzgrt.md`.
+
+## 2026-12-27 - re-vendor backstruct and keep the copy learning (T395-CORE-VP7VZ)
+
+- **Found** - `bin/backstruct.mjs` was a seven-gate fossil: it had no `rename`/`key`/`alias` field rules, so `npm run back` printed PASS over `lane-default` and `routes-derive`, two `kind: "key"` moves the current grammar refuses for having no `migration`.
+- **Fix** - re-vendored from backstruct 1.1.0, gave both entries the migration (`lib/update.mjs`, which reads the old workflow lane and route block), and added a test that requires a vendored field rule for every `kind` this repo's `back.json` declares.
+- **Battery receipt** - moved the entry out of `CHANGELOG.md`'s `[Unreleased]` into `changelog.d/t395-core-vp7vz.md` after CI refused a `###` section in `[Unreleased]`; `node bin/backstruct.mjs check` and `node --test tests/backstruct.test.cjs` pass.
