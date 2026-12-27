@@ -385,6 +385,45 @@ test('app add writes site.config.js and the provider lock, and app remove revers
 
 
 
+test('app remove clears a hand-declared provider registry entry without a lock receipt', async () => {
+  const { removeIntegration } = await import('../lib/providers/materialize.mjs')
+  const { root, site } = siteFixture('one')
+  try {
+    providerDir(root, 'one', { id: 'one' })
+    fs.writeFileSync(
+      path.join(root, 'web', 'src', 'AppIslands.jsx'),
+      "export const islands = { 'one:booking': { load: () => import('../../providers/one/client/Booking.jsx') } }\n",
+    )
+    removeIntegration(site, { root, id: 'one' })
+    const registry = fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8')
+    assert.doesNotMatch(registry, /one:booking/)
+    assert.match(registry, /export const islands = \{ \}/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('app add refreshes a hand-declared provider whose source changed and has no lock', async () => {
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const { root, site } = siteFixture('one')
+  try {
+    providerDir(root, 'two', { id: 'one' })
+    fs.writeFileSync(
+      path.join(root, 'web', 'src', 'AppIslands.jsx'),
+      "export const islands = { 'one:booking': { load: () => import('../../providers/one/client/Booking.jsx') } }\n",
+    )
+    addIntegration(site, { root, request: './providers/two' })
+    const registry = fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8')
+    assert.match(registry, /providers\/two\/client\/Booking\.jsx/)
+    assert.doesNotMatch(registry, /providers\/one\/client\/Booking\.jsx/)
+    const lock = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
+    assert.deepEqual(lock.integrations[0].islands.map((island) => island.id), ['one:booking'])
+    assert.match(lock.integrations[0].islands[0].importFrom, /providers\/two\/client\/Booking\.jsx/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('app add can move an integration to a new source without renaming its id', async () => {
   const { planIntegration } = await providers()
   const { addIntegration } = await import('../lib/providers/materialize.mjs')
