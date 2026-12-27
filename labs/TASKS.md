@@ -2432,3 +2432,13 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **`publish declare`** - passing a hardcoded `false` into `applyPublishers` erased a tree's `release.refuseZero` on every re-render, and the lane then shipped without the 0.x gate. Declare now preserves the value when the caller does not ask to change it, and renders from the value it wrote.
 - **`check-stamp-receipt`** - a non-`coreforge` package with a `MANIFEST.md` is an adopter, not the shell; its receipt names the installed coreforge version. The gate now skips it by package name instead of comparing the receipt to the adopter's own version.
 - **Receipts** - `tests/publish-render.test.cjs` pins the preserved `refuseZero` and the rendered `0.*` gate; `tests/stamp-receipt.test.cjs` pins the non-coreforge skip. Monoforge then runs `coreforge doctor` with 0 fails, `npm run check` green, and stamps a repo whose docs layout and CI lanes come from a fresh coreforge render.
+
+## 2026-12-20 - the vendored grammar that kept saying PASS
+
+`npm run back` is coreforge's own legacy ledger gate: `node bin/backstruct.mjs check` over this tree's `back.json`. The bin is a copy, deliberately ("verbatim from dhaupin/backstruct", so the battery needs no network), and it was taken at 1.0.0 - seven gates.
+
+Run it: PASS. Run the current tool over the same registry: **two findings**. `lane-default` and `routes-derive` are `kind: "key"` moves with no `migration`, and 1.1.0's `back-proof` refuses exactly that ("nothing reads the old shape, so nothing proves the move"). The copy could not see it: the fossil has no `rename` field rule either, so it is older than the `key` rule, not merely a version behind.
+
+That is the silent-pass shape this audit keeps finding - a gate that is green because it stopped learning. Fixed three ways: re-vendored `bin/backstruct.mjs` from backstruct 1.1.0, gave both entries the `migration` they needed (`lib/update.mjs` is the code that reads the old workflow lane and the old routes block), and added a test that reads this repo's own `back.json`, takes the set of `kind`s it declares, and requires the vendored source to carry a rule for each. Restoring the fossil reds it at `rename`.
+
+Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging in that repo and not yet tagged, so the vendored copy leads the registry deliberately.

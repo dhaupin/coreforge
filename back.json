@@ -57,7 +57,8 @@
       "code": [
         "lib/update.mjs"
       ],
-      "owner": "@dhaupin"
+      "owner": "@dhaupin",
+      "migration": "lib/update.mjs"
     },
     {
       "id": "routes-derive",
@@ -71,7 +72,8 @@
       "code": [
         "lib/update.mjs"
       ],
-      "owner": "@dhaupin"
+      "owner": "@dhaupin",
+      "migration": "lib/update.mjs"
     },
     {
       "id": "tree-1-5-1-7",
