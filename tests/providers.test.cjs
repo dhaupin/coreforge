@@ -79,6 +79,7 @@ test('a descriptor refuses unknown roles, escaping paths, bad loads, and bad env
       roles: ['wizard'],
       client: { type: 'react-islands', islands: [{ name: 'booking', entry: '../escape.jsx', load: 'soon' }] },
       env: [{ name: 'lowercase', public: 'yes' }],
+      require: ['coreforge:islands'],
     })
     const result = validateProviderSource('./providers/demo', { root })
     assert.equal(result.ok, false)
@@ -88,6 +89,7 @@ test('a descriptor refuses unknown roles, escaping paths, bad loads, and bad env
     assert.match(all, /load must be eager, visible, or idle/)
     assert.match(all, /env\[0\]\.name must be an uppercase environment name/)
     assert.match(all, /env\[0\]\.public must be true or false/)
+    assert.match(all, /unknown key "require" - a provider carries contract, id, version/)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -158,6 +160,8 @@ test('a bare hook is refused with the namespace that owns it, and a dependency h
     assert.match(bare.errors.join('\n'), /"islands" is not namespaced - use coreforge:islands/)
 
     providerDir(root, 'demo', { requires: ['prestruct:islands'] })
+    fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), "export const islands = { 'demo:booking': () => null }\n")
     const site = { web: { mode: 'shell' }, integrations: [{ id: 'demo', source: './providers/demo' }] }
     const list = listIntegrations(site, { root })
     assert.equal(list.ok, true, list.errors.join('\n'))
@@ -165,6 +169,20 @@ test('a bare hook is refused with the namespace that owns it, and a dependency h
     const plan = planIntegration(site, { root, request: './providers/demo' })
     assert.equal(plan.ok, true, plan.errors.join('\n'))
     assert.equal(plan.needs.some((n) => n.hook === 'prestruct:islands' && n.status === 'dependency'), true)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('app health refuses an invalid base instead of throwing out of URL', async () => {
+  const { envReport } = await import('../lib/providers/health.mjs')
+  const { root, site } = siteFixture('demo')
+  try {
+    providerDir(root, 'demo', { server: { kind: 'http', base: '/api', health: '/api/health' } })
+    const report = envReport(site, { root, env: {}, base: 'not-a-url' })
+    assert.equal(report.ok, false)
+    assert.match(report.errors.join('\n'), /base "not-a-url" is not an absolute URL/)
+    assert.equal(report.integrations[0].health.url, null)
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -178,6 +196,35 @@ test('a provider cannot take a namespace coreforge or a dependency already owns'
     const reserved = validateProviderSource('./providers/coreforge', { root })
     assert.equal(reserved.ok, false)
     assert.match(reserved.errors.join('\n'), /"coreforge" is a reserved namespace/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('an integration id cannot shadow a layer namespace, even when a descriptor would resolve', async () => {
+  const { resolveIntegrations } = await import('../lib/providers/resolve.mjs')
+  const result = resolveIntegrations({ integrations: [{ id: 'coreforge', source: 'appstruct' }] }, { root: ROOT })
+  assert.equal(result.ok, false)
+  assert.match(result.errors.join('\n'), /integrations\[0\]\.id "coreforge" is a reserved namespace/)
+})
+
+test('a plan can add a second provider whose local island name matches the first', async () => {
+  const { planIntegration } = await providers()
+  const root = tmp('plan-two')
+  try {
+    providerDir(root, 'one')
+    providerDir(root, 'two')
+    fs.mkdirSync(path.join(root, 'web', 'src'), { recursive: true })
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+    const site = {
+      web: { mode: 'shell' },
+      integrations: [{ id: 'one', source: './providers/one' }],
+    }
+    const plan = planIntegration(site, { root, request: './providers/two' })
+    assert.equal(plan.ok, true, plan.errors.join('\n'))
+    const island = plan.actions.find((action) => action.section === 'islands')
+    assert.equal(island.name, 'two:booking')
+    assert.equal(island.localName, 'booking')
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
@@ -337,6 +384,63 @@ test('app add writes site.config.js and the provider lock, and app remove revers
 })
 
 
+
+test('app add refreshes a registered island import path when the descriptor changes', async () => {
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const { root, site } = siteFixture('demo')
+  try {
+    addIntegration(site, { root, request: './providers/demo' })
+    const providerFile = path.join(root, 'providers', 'demo', 'coreforge.provider.json')
+    const descriptor = JSON.parse(fs.readFileSync(providerFile, 'utf8'))
+    descriptor.version = '1.2.4'
+    descriptor.client.islands = [{ name: 'booking', entry: './client/Booked.jsx', load: 'visible' }]
+    fs.writeFileSync(providerFile, JSON.stringify(descriptor, null, 2))
+    fs.writeFileSync(path.join(root, 'providers', 'demo', 'client', 'Booked.jsx'), 'export default function Booked() { return null }\n')
+    const nextSite = { ...site, integrations: [{ ...site.integrations[0], version: '1.2.4' }] }
+    addIntegration(nextSite, { root, request: './providers/demo' })
+    const registry = fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8')
+    assert.match(registry, /Booked\.jsx/)
+    assert.doesNotMatch(registry, /Booking\.jsx/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('app add reconciles a hand-declared provider that has no lock or registry entry', async () => {
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const { root, site } = siteFixture('demo')
+  try {
+    addIntegration(site, { root, request: './providers/demo' })
+    const registry = fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8')
+    assert.match(registry, /demo:booking/)
+    const lock = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
+    assert.deepEqual(lock.integrations[0].islands.map((island) => island.id), ['demo:booking'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('app add removes a provider island the descriptor dropped', async () => {
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const { root, site } = siteFixture('demo')
+  try {
+    addIntegration(site, { root, request: './providers/demo' })
+    const providerFile = path.join(root, 'providers', 'demo', 'coreforge.provider.json')
+    const descriptor = JSON.parse(fs.readFileSync(providerFile, 'utf8'))
+    descriptor.client.islands = [{ name: 'checkout', entry: './client/Checkout.jsx', load: 'visible' }]
+    fs.writeFileSync(providerFile, JSON.stringify(descriptor, null, 2))
+    fs.writeFileSync(path.join(root, 'providers', 'demo', 'client', 'Checkout.jsx'), 'export default function Checkout() { return null }\n')
+
+    addIntegration(site, { root, request: './providers/demo' })
+    const registry = fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8')
+    assert.doesNotMatch(registry, /demo:booking/)
+    assert.match(registry, /demo:checkout/)
+    const lock = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
+    assert.deepEqual(lock.integrations[0].islands.map((island) => island.id), ['demo:checkout'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
 
 test('an external root app owns its island registration; app add writes no shell registry', async () => {
   const { planIntegration } = await providers()

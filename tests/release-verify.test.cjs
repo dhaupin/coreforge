@@ -337,7 +337,7 @@ test('--allow exempts the prefix hit only, never a suffix or dotfile hit', () =>
 
 test('--allow auto derives prefixes from the directory entries of `files`', () => {
   const { allowPrefixesFromFiles } = require(script)
-  // The live tree: the five directories it ships, and none of the five files.
+  // The live tree: the five directories it ships, and none of the six files.
   assert.deepEqual(allowPrefixesFromFiles(pkg.files, root).prefixes, ['bin/', 'lib/', 'templates/', 'examples/', 'packs/'])
   // A trailing slash names a directory even with no tree behind it, and a
   // file entry exempts nothing.

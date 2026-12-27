@@ -124,6 +124,35 @@ test('a lock entry with no matching declaration fails by name', async () => {
   }
 })
 
+test('a lock island receipt that drifts from the descriptor fails by name', async () => {
+  const { root, site } = fixture()
+  try {
+    await materialize(root, site)
+    const lockPath = path.join(root, 'coreforge.providers.lock.json')
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'))
+    lock.integrations[0].islands = []
+    fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2))
+    const result = run(root)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /demo: coreforge\.providers\.lock\.json islands are \[\], expected \["demo:booking"\]/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a lock island that the site registry no longer carries fails by name', async () => {
+  const { root, site } = fixture()
+  try {
+    await materialize(root, site)
+    fs.writeFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'export const islands = {}\n')
+    const result = run(root)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /demo records island "demo:booking", but web\/src\/AppIslands\.jsx has no entry/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('the built-in appstruct descriptor is allowed as a seed, with a warning', async () => {
   const root = tmp()
   try {

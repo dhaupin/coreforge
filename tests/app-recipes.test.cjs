@@ -71,6 +71,47 @@ test('the app recipe CLI returns the resolved plan and writes nothing', () => {
   assert.equal(body.plan.mode, 'external')
 })
 
+test('a recipe plan may name a provider before the host tree exists', async () => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'coreforge-recipe-provider-'))
+  try {
+    const provider = path.join(dir, 'providers', 'demo')
+    fs.mkdirSync(path.join(provider, 'client'), { recursive: true })
+    fs.writeFileSync(path.join(provider, 'coreforge.provider.json'), JSON.stringify({
+      contract: 'coreforge.provider@1',
+      id: 'demo',
+      version: '1.0.0',
+      roles: ['client'],
+      capabilities: ['booking'],
+      client: { type: 'react-islands', islands: [{ name: 'booking', entry: './client/Booking.jsx', load: 'visible' }] },
+      requires: ['coreforge:islands'],
+    }, null, 2))
+    fs.writeFileSync(path.join(provider, 'client', 'Booking.jsx'), 'export default function Booking() { return null }\n')
+    const file = path.join(dir, 'recipe.json')
+    fs.writeFileSync(file, JSON.stringify({
+      contract: 'coreforge.recipe@1',
+      name: 'provider-plan',
+      answers: {
+        name: 'Demo',
+        url: 'https://demo.example',
+        repo: 'https://github.com/dhaupin/demo',
+        description: 'A demo site with enough description text to satisfy the meta gate window here.',
+        tagline: 'Demo',
+        author: 'dhaupin',
+        keywords: 'demo',
+      },
+      integrations: [{ source: './providers/demo', capabilities: ['booking'] }],
+    }, null, 2))
+    const result = await readRecipe(file, { root: dir })
+    assert.equal(result.ok, true, result.errors.join('\n'))
+    assert.equal(result.plan.integrations[0].id, 'demo')
+    assert.equal(result.plan.needs[0].hook, 'coreforge:islands')
+    assert.equal(result.plan.needs[0].status, 'missing')
+    assert.equal(fs.existsSync(path.join(dir, 'site.config.js')), false)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a malformed recipe names the field and writes nothing', async () => {
   const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'coreforge-recipe-'))
   try {
