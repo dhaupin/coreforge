@@ -489,6 +489,23 @@ test('doctor does not count the updates-dir marker as a staged conflict', () => 
   }
 })
 
+// The package merge reads the site's manifest, and a truncated merge conflict
+// there used to unwind through mergePackage as a bare JSON.parse stack. It is a
+// named refusal at the same level as a broken receipt.
+test('a package.json that is not JSON is a named failure, not a stack', () => {
+  const dir = tmp('coreforge-badpkg-')
+  try {
+    assert.equal(cli(['create', dir, '--name', 'Bad Package', '--url', 'https://bp.example.com', '--repo', 'a/b']).status, 0)
+    writeFileSync(join(dir, 'web', 'package.json'), '{ "name": "bad",\n')
+    const up = cli(['update', '--check', dir])
+    assert.equal(up.status, 1)
+    assert.match(up.stderr, /web\/package\.json:2: not valid JSON - /)
+    assert.doesNotMatch(up.stderr, /at .*\.mjs:/, 'no stack trace')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // A receipt is a file like any other: it can be truncated by an interrupted
 // checkout, a merge marker, or a hand edit. `update` used to die on a bare
 // JSON.parse stack, which names neither the file nor the fix.

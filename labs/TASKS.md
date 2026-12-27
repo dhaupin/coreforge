@@ -30,7 +30,7 @@ One file, appended per landing/session, newest last, with receipts (files, gates
 
 ## Open asks (carry forward until landed)
 
-- _none yet - the 0.9.0 scaffold cut is the first entry below._
+- **1.11 app providers** - the contract is captured in `labs/prd-app-providers.md` (T383-CORE-8T043); slice 1 is the read-only descriptor/resolver/plan CLI.
 
 ---
 
@@ -2442,3 +2442,119 @@ Run it: PASS. Run the current tool over the same registry: **two findings**. `la
 That is the silent-pass shape this audit keeps finding - a gate that is green because it stopped learning. Fixed three ways: re-vendored `bin/backstruct.mjs` from backstruct 1.1.0, gave both entries the `migration` they needed (`lib/update.mjs` is the code that reads the old workflow lane and the old routes block), and added a test that reads this repo's own `back.json`, takes the set of `kind`s it declares, and requires the vendored source to carry a rule for each. Restoring the fossil reds it at `rename`.
 
 Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging in that repo and not yet tagged, so the vendored copy leads the registry deliberately.
+## 2026-12-26 - 1.11.0 corpus promoted to main (release held)
+
+- **Merged** - #507 (T376 blocks + T377 adopter receipt/`refuseZero`) into `staging` as `b449fa2`, then promoted `staging` -> `main` as `3cd5e33` (PR #509, `--merge` so staging stays an ancestor).
+- **Why** - coreforge#508 (filed from Gistory) asked for a 1.11.0 corpus that includes T372/T373/T375; the old `core/1.11.0-integration` at `2fcb339` predates them. Main at `3cd5e33` is now the release corpus; the integration branch is superseded.
+- **Not done** - no tag and no npm publish: the maintainer held the cut for this session. Gistory can pin `archive/3cd5e33.tar.gz` until the release; appstruct's scratch update to 1.11.0 passes doctor 47/0, check 36/0, build 7/7.
+- **Next** - `coreforge release cut 1.11.0` from `main` when the hold lifts, then appstruct -> 1.11.0, gistory -> `^1.11.0`, monoforge -> 1.11.0 + `sync:blocks`.
+
+## 2026-12-26 - 1.11.0 hardening pass (T379-CORE-KP9XP)
+
+- **Baseline** - `npm test` 992 pass, `npm run check`, `doctor` 51 gates / 0 fail, `lint:docs`, `lint:pins`, `lint:packs`, `sync:check`, `template:check`, `qa-matrix.sh` all PASS.
+- **Hardening** - `blocks --root` now validates the tree identity with `validateIdentity` + `validateRenderable` before rendering, and reads `package.json` through the named JSON helper. Tests cover an invalid root identity, a stale extra file, and a missing file in `--check`.
+- **Gap** - the `blocks` examples were wrong about `--out`: `docs-shell` writes `docs/...` and `ci` writes `.github/workflows/...` below the root, so the published `.../docs` and `.../.github` examples produced doubled prefixes and could never pass `--check`. Docs and template now use block-only roots.
+- **QA** - installed-tarball probe: `coreforge blocks` exports `site,docs,docs-shell,web,ci,adopter,publish,all`; tokenized and identity-filled renders both work from `node_modules`; `npm audit --omit=dev` found 0 vulnerabilities.
+
+## 2026-12-26 - 1.11.0 hardening: malformed shapes fail by name, sync writes atomically (T380-CORE-YC4VP)
+
+- **Found** - the 1.11.0 corpus still had a class of failures that arrived as Node stacks or as a half-written tree: a `site.config.js` whose ESM default was `null`/an array/a scalar was masked by the module namespace in one verb, `build` only checked the identity projection (a stale generated theme could ship), `sync` wrote targets in order and exited at the first app-owned view collision (leaving earlier targets rewritten), and `--root`/`--dist`/`--max-warnings` values were not validated at the gate boundary. `sync --check` also stopped grading at the first custom-view collision, so an app-owned identity view could hide a stale theme from `build`.
+- **Fix** - `loadSiteConfig` now resolves `default` by key presence; `update` refuses a non-object identity and a malformed `web` block before writing; `build` refuses a stamped tree whose `site.config.js` vanished and refuses both stale identity **and** stale theme views, including a sync surface-shape failure. `sync` plans every target, refuses a target or parent that is a file, preflights every custom-view collision before writing, and keeps grading other targets in `--check` so build sees a stale theme behind an app-owned identity. The app-owned banner guard covers an external app's default view path. `--root`/`--dir` without a value exit 2 in the CLI and in `resolveRoot`; the remaining gate CLIs share `gate-flags`; the four dist gates name a `--dist` file and `check-shipped` names malformed `maxWarnings`/`packs`/JS config shapes. `check` uses the normalized loader and skips shell-only route/shared/apps/theme-boot gates for docs-only and external web trees.
+- **Receipt** - `changelog.d/t380-core-yc4vp.md`; `tests/gate-dist.test.cjs`, `tests/shipped.test.cjs`, `tests/web-root.test.cjs`, `tests/cli.test.cjs`, `tests/adopter-edges.test.cjs`, `tests/changelog-fragments.test.cjs`, `tests/lock-sync.test.cjs`, `tests/manifest-pins.test.cjs`, `tests/stamp-receipt.test.cjs`.
+- **Verify** - `npm test` 1001 pass / 0 fail; `npm run check`, `lint:docs`, `lint:pins`, `template:check`, `lint:tasks` PASS; `sync:check` and `template:check` PASS.
+
+## 2026-12-26 - external apps still grade their shared pages and app roster (T381-CORE-GYCPM)
+
+- **Found** - T380 added `!externalWeb` to the `check-shared-pages` wake condition with the other web-source gates. That is one gate too many: an external app can keep `web/src/shared/`, and `sync` still projects those pages into `docs/`. Skipping the gate let a Liquid token reach a page both halves render - the exact dual-half failure the gate exists for. The same pass had grouped `check-apps` with the web-source gates, but that gate reads `site.config.apps` (the roster order), not the app's menu file.
+- **Fix** - `check-shared-pages` wakes for an external app again when the shared source and docs are present (`!docsOnly` still skips a docs-only tree, which has no landing half). `check-apps` returns to a config-only wake, and now also wakes when `site.config.apps` is non-empty even if the app owns its menu somewhere other than `web/src/apps-menu.css`. `tests/web-root.test.cjs` plants a Liquid token in an external root-app's shared page, and an unordered roster with the shell menu file removed, proving `check` reaches `SHARED: FAIL` and `APPS: FAIL` instead of skipping them.
+- **Receipt** - `node --test tests/web-root.test.cjs` 27/27; `npm test` and the gate battery rerun after the fix.
+
+## 2026-12-26 - CLI value flags and release-lane injection surfaces (T382-CORE-V8PBD)
+
+- **Found** - the audit's remaining input-boundary gaps: `create`/`publish` treated a following flag as a value, `publish declare`'s write path printed a bare JSON message while `--check` named the file, a failed declare could rewrite the config before its render refused, and `update` still parsed a site manifest with a raw `JSON.parse`. The serious one was the release lane: `cratesPackage` reaches a generated shell line and an unquoted `cargo -p`, so a `release.config.json` value with `'; echo ...` rendered executable syntax; environment names had the same quote-boundary problem inside a `${{ ... }}` expression.
+- **Fix** - value flags are checked before dispatch (`--flag needs a value`, exit 2); the bundle write path and `applyPublishers` name malformed release JSON; both declaration branches render before writing; `update` names malformed package JSON through `parseJson`; `cratesPackage` is held to Cargo's package-name grammar and environment names to a safe character set, in both config readers and directly in the renderer.
+- **Islands** - `web/src/AppIslands.jsx` is now site-owned: its own comment invites a site to register components, but the classifier read it as shell code, so an island table was an update conflict/overwrite. The engine (`web/src/islands.js`) stays shell-owned.
+- **Receipt** - `changelog.d/t382-core-v8pbd.md`; `tests/cli.test.cjs`, `tests/publish-lane-invariants.test.cjs`, `tests/release-verbs-named.test.cjs`, `tests/update.test.cjs`, `tests/content-shell.test.cjs`.
+- **Verify** - `npm test` 1009 pass / 0 fail (twice); `publish-render`, `publish-lane-invariants`, `release-verbs-named`, `update`, and `cli` pass.
+
+## 2026-12-26 - app providers: the 1.11 attachment contract (T383-CORE-8T043)
+
+- **The ask** - make appstruct easy to adopt without the "agency injected its stack" shape: one coreforge site must accept a full app platform, one a la carte capability, or an independently built package, then grow from static to islands to a full external app without rewriting the site. Railyard stays the orchestrator; coreforge owns build and the contract.
+- **The shape** - `labs/prd-app-providers.md` captures the full design: a data-only `coreforge.provider@1` descriptor (roles, capabilities, client islands, server, build, env, required hooks), `site.config.js` `integrations[]` plus a committed provider lock, one resolver for platform/a-la-carte/independent/builder paths, the static -> islands -> external ladder, named hooks, the prestruct-like island contract, `coreforge app plan/add/remove/list/validate/doctor` and `--json` for railyard.
+- **The boundary** - coreforge is the host, not the platform. Appstruct keeps its own runtime/project and ships a descriptor; coreforge never imports appstruct or gives it a special config branch. Providers cannot rewrite identity, theme, nav, or pages. Every add is planned, quoted, and reversible.
+- **Context** - #477 shipped the external root/nested app shape; T382-CORE-V8PBD made `web/src/AppIslands.jsx` site-owned and hardened release/CLI inputs. This document is the next slice's contract, not an implementation.
+- **Next** - slice 1: descriptor schema, resolver, and read-only `coreforge app list/plan/validate --json` with fixture providers, appstruct as the first descriptor fixture.
+
+## 2026-12-26 - app providers slice 1: resolve, list, plan, validate (T384-CORE-VZRWR)
+
+- **Landed** - `lib/providers/contract.mjs`, `resolve.mjs`, and `plan.mjs`, plus the built-in `appstruct` descriptor and the `coreforge app list/plan/validate` verbs. The contract validates roles, capabilities, island entries/loads, server mounts, build scripts, env names, required hooks, path confinement, and local file existence; resolution supports local dirs/files, installed packages via `coreforge.provider.json` or `package.json` `coreforge.provider`, and built-in ids.
+- **Read-only** - `app plan` emits the planned `site.config.js` and `coreforge.providers.lock.json` actions, required-hook needs, island/mount collisions, and descriptor hash. It writes nothing; the materializer is the next slice.
+- **Fixture appstruct** - `lib/providers/descriptors/appstruct.json` is a data-only reference, not a runtime dependency. `app plan appstruct` on the dogfood passes against its site-owned island registry and warns that the runtime package is not installed.
+- **Receipt** - `tests/providers.test.cjs` (7 tests), `docs/shell-cli.md` row, `tests/cli.test.cjs` known-flag/doc coverage, `changelog.d/t384-core-vzrwr.md`.
+- **Next** - materializer (`app add/remove` + committed provider lock), then `check-integrations`/doctor and the island contract (`data-pre-props`, lazy registry, `check-islands`).
+
+## 2026-12-26 - app providers slice 2: add/remove + provider lock (T385-CORE-6YSVT)
+
+- **Landed** - `coreforge app add <id|path>` and `app remove <id>`. Add consumes the T384 plan, refuses before writing on any descriptor/hook/capability/island/mount error, appends or replaces the `site.config.js` `integrations[]` entry, and writes `coreforge.providers.lock.json` with the descriptor path/hash, roles, capabilities, files, hooks, and env names. Remove reverses the config and lock entries and leaves provider files untouched.
+- **Config ownership** - `lib/providers/config.mjs` is a narrow lexer edit over `site.config.js`: comments, spreads, nav, routes, and formatting stay put; a shape it cannot edit refuses by name. Both config and lock writes use sibling temp + rename.
+- **Receipt** - `tests/providers.test.cjs` now covers add/remove, refusal with unchanged bytes, and CLI add/remove; `docs/shell-cli.md` row, `changelog.d/t385-core-6ysvt.md`.
+- **Next** - `check-integrations`/doctor lock drift, then the island contract (`data-pre-props`, lazy registry, `check-islands`) and site-owned starter registration.
+
+## 2026-12-26 - app providers slice 3: lock gate + islands contract (T386-CORE-066DH)
+
+- **Lock gate** - `lib/gates/check-integrations.mjs` is tier 2 and wakes with `site.config.js`: it resolves every declared provider, compares the committed `coreforge.providers.lock.json` (source, version, roles, capabilities, files, hooks, env names, descriptor path/hash), and refuses a missing lock, a stale/extra entry, descriptor drift, or a missing provider by name. A built-in seed is allowed with a warning; a malformed lock is named through the JSON reader.
+- **Islands** - `web/src/islands.js` now accepts component or `{ load }` lazy registry entries, passes the JSON object from `data-pre-props`, keeps the fallback visible until a component resolves, and retries after a load failure. `web/src/AppIslands.jsx` documents both shapes; it stays site-owned.
+- **Island gate** - `lib/gates/check-islands.mjs` is tier 2: every literal placeholder has a registry entry, registry names are unique, and `data-pre-load` is `eager`, `visible`, or `idle`. The browser engine fails soft; this makes the source failure CI-visible.
+- **Receipt** - `tests/check-integrations.test.cjs` (7), `tests/check-islands.test.cjs` (6), `MANIFEST.md` rows, `changelog.d/t386-core-066dh.md`; `npm run check` runs both gates and the full suite covers the new tests.
+- **Next** - site-owned starter registration for an added provider (`app add` writing the registry/island scaffold), then the external/root app examples and railyard recipe JSON.
+
+## 2026-12-26 - app providers slice 4: starter island registration (T387-CORE-24644)
+
+- **Landed** - `coreforge app add` now registers each local/package provider's `client.islands` in the site-owned `web/src/AppIslands.jsx` as a lazy loader (`{ load: () => import(...) }`). The plan names the registry write, refuses a name the site already owns before writing anything, and skips built-in descriptors (no local source) with the existing warning. `app remove` removes the registry entries recorded in the lock.
+- **One parser** - `lib/islands.mjs` reads/appends/removes registry entries without reformatting the site file; `check-islands` uses it too.
+- **Receipt** - `tests/providers.test.cjs` now covers generated registration, removal, and collision refusal; `MANIFEST.md`, `docs/shell-cli.md`, `changelog.d/t387-core-24644.md`.
+- **Next** - `appstruct` provider package/descriptor handoff and a root-app/gistory example, then the railyard `doctor` recipe JSON.
+
+## 2026-12-26 - app providers slice 5: adopter docs + PRD status (T388-CORE-DAD4Z)
+
+- **Docs** - `docs/apps.md` is the public seam: config entry, descriptor example, `app list/plan/add/remove/validate`, lazy island registration and `data-pre-props`, shell/external/nested shapes, lock, and `check-integrations`/`check-islands`. Added to `docs/_data/nav.yml` and regenerated into `templates/site/`.
+- **Status** - `labs/prd-app-providers.md` records the landed file layout, phase status (1-3 done, 4-5 partial), and the decisions the first slices took (name, descriptor sources, built-in data, committed lock, islands as the external composition default, template seam, island rules).
+- **Receipt** - `changelog.d/t388-core-dad4z.md`; `npm run check` and `npm run lint:docs` cover the new page.
+
+## 2026-12-26 - external apps own their islands on app add (T389-CORE-3HHP9)
+
+- **Fixed** - `app plan`/`app add` treated every new provider's `client.islands` as a shell-registry write, so a root/external app with no `web/src/AppIslands.jsx` could not add a provider. External mode now skips the shell registry, warns that the app owns it, and writes only the config and lock; shell sites keep the T387 lazy registration and collision refusal.
+- **Receipt** - `tests/providers.test.cjs` covers an external root app with no `web/`; `docs/apps.md` states the ownership; `changelog.d/t389-core-3hhp9.md`.
+
+## 2026-12-26 - island registry names use the property parser (T390-CORE-5WG2B)
+
+- **Fixed** - `islandNames` was a line regex, so a commented-out key could count as registered or duplicate. It now reads top-level properties with the same lexer that adds/removes entries; a regression test covers a `//` comment, a block comment, and a nested loader with a key-shaped string.
+- **Receipt** - `tests/check-islands.test.cjs` (7/7); `changelog.d/t390-core-5wg2b.md`.
+
+## 2026-12-26 - namespaced contributions, app health, and recipes (T391-CORE-8YTY2)
+
+- **Namespaces** - `lib/contributions.mjs` classifies `${namespace}:${name}` across the coreforge shell, the site, the prestruct/freestruct dependencies, and provider ids. The provider contract refuses a bare `requires` hook, a reserved provider id, and a provider hook in a host-hook list; `check-islands` classifies plain site keys as `site:<name>`, provider islands as `<provider>:<name>`, and refuses an undeclared namespace.
+- **Health** - `lib/providers/health.mjs` + `coreforge app health` report env presence by name (never values) and declared `server.health` endpoints; `--resolve` probes with a timeout, `--base` sets the origin.
+- **Recipes** - `lib/providers/recipe.mjs` validates `coreforge.recipe@1` (answers, web shape, providers) and `coreforge app recipe` resolves it without writing. `examples/app-shapes/gistory-root/` and `examples/app-shapes/vant-nested/` are the root and nested fixtures.
+- **Receipts** - `tests/check-islands.test.cjs` (9/9), `tests/providers.test.cjs` (17/17), `tests/check-integrations.test.cjs` (7/7), `tests/app-recipes.test.cjs` (6/6), `tests/template.test.cjs` (47/47); `changelog.d/t391-core-8yty2.md`.
+
+## 2026-12-26 - 1.11 hardening pass: provider ids, islands, health, app roots (T392-CORE-HRD9N)
+
+- **Reserved ids** - `resolveIntegrations` now applies the namespace rule to integration ids, not only descriptor ids: a `coreforge`, `site`, `prestruct`, or `freestruct` integration is refused even when its descriptor names that id. A provider descriptor refuses unknown top-level keys, so a `require` typo cannot be ignored in silence.
+- **Islands** - `app plan` no longer rejects two providers that offer the same local island name; the registry key is namespaced (`one:booking`, `two:booking`) and only an already-owned key is refused. `app add` also reconciles a provider somebody declared by hand: it registers the missing island, records every descriptor island in the lock, and removes an island the descriptor dropped. `check-integrations` compares the lock's island receipt to the descriptor and refuses a registry entry the receipt names but the registry lost.
+- **Health and recipes** - `app health --base` turns a non-absolute base into a named report error instead of throwing out of `new URL`; an invalid base leaves `health.url` null. A recipe provider plan resolves before its host tree exists, with the hook reported as `missing` rather than faked; recipe errors are deduplicated.
+- **App roots** - `web.apps` refuses overlapping roots, including a root app at `.` beside another root, so one app cannot be built and audited twice. The deny is named in DEPLOY, `docs/shell-cli`, and AGENTS.
+- **Config edits** - the config-span lexer finds a quoted top-level key, so `app add` edits a JSON-shaped `site.config.js` without reformatting the rest of it. `app add <new path>` can also move an integration to a new source without renaming its id: the config source, lock path, and island imports all follow, and the plan reports the update.
+- **Receipts** - `tests/providers.test.cjs` (24/24), `tests/check-integrations.test.cjs` (9/9), `tests/app-recipes.test.cjs` (7/7), `tests/web-apps.test.cjs` (8/8); `npm run check` PASS; `npm run lint:docs` PASS; `npm run template` refreshed. Changelog bullets live in `changelog.d/t391-core-8yty2.md`.
+
+## 2026-12-27 - post-merge pass: hand-declared provider refresh and single-line islands (T393-CORE-F3TVR)
+
+- **Manual provider source change** - `app add <new path>` now refreshes a provider's registry entries when the integration was declared by hand and has no lock receipt. It removes every registry key under the provider namespace and re-adds the descriptor's islands at the new source, so the lock and imports cannot keep pointing at the old package.
+- **Manual provider removal** - `app remove` removes every registry entry under the provider namespace even when no lock receipt exists, so a hand-declared provider leaves no stale island behind.
+- **Single-line registry** - `propertySpans` stopped the last property's value scan at the object's closing brace, not one byte past it. A one-line `AppIslands.jsx` previously lost its `}` when an island was removed, and the next add refused with "the islands object has no closing brace".
+- **Receipts** - `tests/providers.test.cjs` 26/26 (adds hand-declared source refresh and removal cases, both exercising the single-line registry); `changelog.d/t393-core-f3tvr.md`.
+
+## 2026-12-27 - post-merge pass: full island receipts in the provider gate (T394-CORE-BZGRT)
+
+- **Gate receipt** - `check-integrations` no longer compares only island ids. It derives the expected `{ id, name, importFrom }` from the resolved descriptor and compares the lock's full receipt, so a lock that still points at an old provider source fails by name instead of passing on an unchanged id.
+- **Receipts** - `tests/check-integrations.test.cjs` 10/10 (adds the wrong-import-path case); `changelog.d/t394-core-bzgrt.md`.

@@ -17,6 +17,7 @@ const has = (rel) => fs.existsSync(path.join(ROOT, rel))
 test('the extension points exist in the dogfood and the template', () => {
   for (const rel of [
     'web/src/pages/routes.jsx',
+    'web/src/AppIslands.jsx',
     'web/src/pages/shell.jsx',
     'web/src/pages/nav.js',
     'web/src/pages/seo.js',
@@ -62,6 +63,7 @@ test('the extension points are site-owned, so update never overwrites them', asy
   const { ownership } = await import(pathToFileURL(path.join(ROOT, 'lib', 'ownership.mjs')).href)
   for (const rel of [
     'web/src/pages/routes.jsx',
+    'web/src/AppIslands.jsx',
     'web/src/pages/shell.jsx',
     'web/src/pages/nav.js',
     'web/src/pages/seo.js',

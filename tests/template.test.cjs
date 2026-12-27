@@ -818,3 +818,10 @@ test('no template docs page bakes a baseurl into a link', () => {
   walk(path.join(OUT, 'docs'))
   assert.deepEqual(baked, [], 'a template never carries a project name in a URL')
 })
+
+test('the template never rewrites the coreforge namespace into the adopter name', () => {
+  const text = fs.readFileSync(path.join(ROOT, 'templates', 'site', 'docs', 'apps.md'), 'utf8')
+  assert.match(text, /__COREFORGE_CLI__:islands/)
+  assert.doesNotMatch(text, /__NAME__:islands/)
+  assert.match(text, /__COREFORGE_CLI__:\*/)
+})

@@ -1,0 +1,28 @@
+{
+  "contract": "coreforge.provider@1",
+  "id": "appstruct",
+  "version": "0.1.0",
+  "package": "@appstruct/coreforge-provider",
+  "roles": ["platform"],
+  "capabilities": ["auth", "booking", "data", "uploads"],
+  "client": {
+    "type": "react-islands",
+    "islands": [
+      {
+        "name": "booking",
+        "entry": "./client/Booking.jsx",
+        "load": "visible"
+      }
+    ]
+  },
+  "server": {
+    "kind": "http",
+    "base": "/api",
+    "health": "/api/health"
+  },
+  "env": [
+    { "name": "APPSTRUCT_URL", "public": true },
+    { "name": "APPSTRUCT_TOKEN", "public": false }
+  ],
+  "requires": ["coreforge:islands"]
+}
