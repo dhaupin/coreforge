@@ -6,8 +6,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
-### Fixed
-- **The vendored backstruct was a grammar two years of rules behind, and it kept passing.** `bin/backstruct.mjs` is a copy (tests/backstruct.test.cjs: "verbatim from dhaupin/backstruct") taken when the tool had seven gates; the copy carried no `rename`/`key`/`alias` field rules at all, so `npm run back` printed `PASS (every entry has a date, a code claim, and a proof)` over a ledger the current grammar refuses: `lane-default` and `routes-derive` are `kind: "key"` moves with no `migration`, which is a `back-proof` finding now. Re-vendored from backstruct 1.1.0, both entries name the code that reads the old shape (`lib/update.mjs`), and a battery test asks the vendored source for a rule per kind this repo's `back.json` declares - the fossil fails it on `rename` before it ever reaches `key`, so a copy that stops learning is a red test rather than a PASS nobody re-reads.
 ## [1.10.5] - 2026-12-24
 
 ### Changed

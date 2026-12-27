@@ -2558,3 +2558,9 @@ Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging
 
 - **Gate receipt** - `check-integrations` no longer compares only island ids. It derives the expected `{ id, name, importFrom }` from the resolved descriptor and compares the lock's full receipt, so a lock that still points at an old provider source fails by name instead of passing on an unchanged id.
 - **Receipts** - `tests/check-integrations.test.cjs` 10/10 (adds the wrong-import-path case); `changelog.d/t394-core-bzgrt.md`.
+
+## 2026-12-27 - re-vendor backstruct and keep the copy learning (T395-CORE-VP7VZ)
+
+- **Found** - `bin/backstruct.mjs` was a seven-gate fossil: it had no `rename`/`key`/`alias` field rules, so `npm run back` printed PASS over `lane-default` and `routes-derive`, two `kind: "key"` moves the current grammar refuses for having no `migration`.
+- **Fix** - re-vendored from backstruct 1.1.0, gave both entries the migration (`lib/update.mjs`, which reads the old workflow lane and route block), and added a test that requires a vendored field rule for every `kind` this repo's `back.json` declares.
+- **Battery receipt** - moved the entry out of `CHANGELOG.md`'s `[Unreleased]` into `changelog.d/t395-core-vp7vz.md` after CI refused a `###` section in `[Unreleased]`; `node bin/backstruct.mjs check` and `node --test tests/backstruct.test.cjs` pass.
