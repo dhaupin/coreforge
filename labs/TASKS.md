@@ -2579,3 +2579,10 @@ Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging
 - **Fix** - `lib/template.mjs` protects `coreforge.mjs`; `web/src/shared/what.md` says the tier table lives in the tool's `bin/coreforge.mjs`; the template test stamps a site and refuses an adopter name in that path.
 - **Release** - 1.11.1 is the patch for both template-contract fixes: `changelog.d/` held the app namespace fix from #521 plus this one, `release cut 1.11.1 --date 2026-12-27` folded them into `[1.11.1]`, root/web manifests and locks bumped, README Status moved to 1.11.1, docs versions and the v1.11.1 release post/index row landed, template refreshed, and the receipt re-adopted at 1.11.1.
 - **Receipts** - `npm test` 1064 pass / 0 fail; `npm run check` PASS; `npm run lint:docs` over 46 pages PASS; web build 7/7 pages and 8 baked pages clean; `coreforge doctor` PASS.
+
+## 2026-12-27 - close the railyard migration guard findings (T398-CORE-P3MHY)
+
+- **Test reach** - `check-test-reach` now reads a bare `node scripts/x.test.cjs` step as a runner when the positional target names a test file or test glob. It ignores flags and `-e`/`-p` code, and a helper script alone still contributes no reach. The fixture proves a bare-node step clears its file while the unrelated Python sidecar stays red.
+- **Docs links** - `check-docs-links` accepts `{{ site.baseurl }}/path` (with an optional fragment, query, or title) and validates the path against the permalink table. It no longer sends the author to hardcode a deploy path in prose; a missing target is still `BROKEN (bad permalink)`.
+- **Adopter packs doc** - `packs/README.md` scopes the `coreforge-ledger` theme and `coreforge-preset-*` recipes to the shell's own tree, and uses `create --preset <name>` / `--theme <pack>` in the generic example. The template test refuses an adopter copy that claims the shell's pack list.
+- **Receipts** - `npm test` 1068 pass / 0 fail; `npm run check` PASS; `npm run lint:docs` over 46 pages PASS; web build 7/7 pages and 8 baked pages clean; `coreforge doctor` PASS. No tag or publish was made for this pass.

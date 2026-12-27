@@ -64,6 +64,22 @@ test('a node test outside the glob is unreachable, and a header allow clears it'
   }
 })
 
+test('a bare node invocation reaches the test file it names', () => {
+  const dir = fixture()
+  try {
+    mkdirSync(join(dir, 'scripts'), { recursive: true })
+    writeFileSync(join(dir, 'scripts', 'check.test.cjs'), '// reached by a bare node step\n')
+    writeFileSync(join(dir, '.github', 'workflows', 'ci.yml'),
+      'name: ci\njobs:\n  t:\n    steps:\n      - run: node scripts/check.test.cjs\n      - run: python -m pytest -q\n')
+    const r = run(dir)
+    assert.match(r.out, /TEST REACH: FAIL \(1 test file/, r.out)
+    assert.doesNotMatch(r.out, /scripts\/check\.test\.cjs:1/, r.out)
+    assert.match(r.out, /test_sidecar\.py/, r.out)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('a glob runner reaches what it matches, and npm test is expanded', () => {
   const dir = fixture()
   try {
