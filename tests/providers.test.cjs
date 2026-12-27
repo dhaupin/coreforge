@@ -385,6 +385,30 @@ test('app add writes site.config.js and the provider lock, and app remove revers
 
 
 
+test('app add can move an integration to a new source without renaming its id', async () => {
+  const { planIntegration } = await providers()
+  const { addIntegration } = await import('../lib/providers/materialize.mjs')
+  const { root, site } = siteFixture('one')
+  try {
+    providerDir(root, 'two', { id: 'one' })
+    addIntegration(site, { root, request: './providers/one' })
+    const plan = planIntegration(site, { root, request: './providers/two' })
+    assert.equal(plan.ok, true, plan.errors.join('\n'))
+    assert.equal(plan.actions.find((action) => action.target === 'site.config.js').op, 'update')
+    addIntegration(site, { root, request: './providers/two' })
+    const config = fs.readFileSync(path.join(root, 'site.config.js'), 'utf8')
+    assert.match(config, /providers\/two/)
+    const registry = fs.readFileSync(path.join(root, 'web', 'src', 'AppIslands.jsx'), 'utf8')
+    assert.match(registry, /providers\/two/)
+    assert.doesNotMatch(registry, /providers\/one/)
+    const lock = JSON.parse(fs.readFileSync(path.join(root, 'coreforge.providers.lock.json'), 'utf8'))
+    assert.equal(lock.integrations[0].source, './providers/two')
+    assert.match(lock.integrations[0].descriptorPath, /providers\/two/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('app add refreshes a registered island import path when the descriptor changes', async () => {
   const { addIntegration } = await import('../lib/providers/materialize.mjs')
   const { root, site } = siteFixture('demo')
