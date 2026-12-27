@@ -139,6 +139,7 @@ export default {
     { label: 'What', to: '/what', group: 'site' },
     { label: 'How', to: '/how', group: 'site' },
     { label: 'Kit', to: '/kit', group: 'site' },
+    { label: 'Docs', href: 'https://docs.creadev.org/coreforge', group: 'out' },
     ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: 'https://github.com/dhaupin/coreforge', group: 'out' },
   ],
@@ -154,7 +155,7 @@ export default {
   // A site with no suite ships an empty list and renders nothing.
   apps: [
     { order: 10, id: "vant", name: "Vant", url: "https://vant.creadev.org", blurb: "The agent OS that remembers its own work: a git-backed brain served over MCP, governed like any member." },
-    { order: 20, id: "coreforge", name: "Coreforge", url: "https://coreforge.creadev.org", blurb: "The site rig: one config file, seven verbs, two surfaces, zero hand-editing of brand data." },
+    { order: 20, id: "coreforge", name: "Coreforge", url: "https://coreforge.creadev.org", blurb: "The site rig: one config file, eight site verbs, two surfaces, zero hand-editing of brand data." },
     { order: 30, id: "monoforge", name: "Monoforge", url: "https://monoforge.creadev.org", blurb: "The stamp: new, cut, doctor, and lock, so a repo is born from proven blocks with its truth slots filled." },
     { order: 40, id: "crashtest", name: "Crashtest", url: "https://crashtest.creadev.org", blurb: "Adversarial in-process QA: seeded campaigns whose verdicts refuse new exploits by name." },
     { order: 50, id: "eyestruct", name: "Eyestruct", url: "https://eyestruct.creadev.org", blurb: "Deterministic look and diff over the rendered surface, with committed visual memory in labs/.eyes/." },

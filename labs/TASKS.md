@@ -2564,3 +2564,11 @@ Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging
 - **Found** - `bin/backstruct.mjs` was a seven-gate fossil: it had no `rename`/`key`/`alias` field rules, so `npm run back` printed PASS over `lane-default` and `routes-derive`, two `kind: "key"` moves the current grammar refuses for having no `migration`.
 - **Fix** - re-vendored from backstruct 1.1.0, gave both entries the migration (`lib/update.mjs`, which reads the old workflow lane and route block), and added a test that requires a vendored field rule for every `kind` this repo's `back.json` declares.
 - **Battery receipt** - moved the entry out of `CHANGELOG.md`'s `[Unreleased]` into `changelog.d/t395-core-vp7vz.md` after CI refused a `###` section in `[Unreleased]`; `node bin/backstruct.mjs check` and `node --test tests/backstruct.test.cjs` pass.
+
+## 2026-12-27 - 1.11.0 content refresh, crosslinks, and release cut (T396-CORE-MCX1A)
+
+- **Root README** - the public surfaces are now explicit at the top (website, docs, npm, Creadev.org); the Status line moves to 1.11.0 with the app-shape and hardening summary; the box table names the eight site verbs, the factory seam, the provider gates, and the external-app root/apps shape.
+- **Web** - the nav vocabulary adds Docs beside npm, so the header, drawer, and footer all crosslink to the docs; the landing gains the `app` verb and the `blocks` factory seam, and the README/header order follows.
+- **Docs** - the index carries a `New in 1.11` section with the app root, `web.apps`, provider, and factory coverage; the docs header links back to the website; theme/connectors/release-lanes frontmatter names 1.11.0; `announcing-v1.11.0.md` and its live index row land with the release.
+- **Release** - root and web versions move to 1.11.0; `coreforge release cut 1.11.0 --date 2026-12-27` folded 26 fragments into the dated changelog; template refresh and `update --adopt` record the receipt at 1.11.0.
+- **Receipts** - `npm test` 1064 pass / 0 fail; `npm run check` PASS; `npm run lint:docs` 45 pages PASS; doctor 53 gates, 1 skipped, 0 fail; web build 7/7 pages, 8 baked pages with the static 404.

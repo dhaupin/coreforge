@@ -139,6 +139,7 @@ export default {
     { label: 'What', to: '/what', group: 'site' },
     { label: 'How', to: '/how', group: 'site' },
     { label: 'Kit', to: '/kit', group: 'site' },
+    { label: 'Docs', href: '__DOCS_URL__', group: 'out' },
     ...(npmUrl ? [{ label: 'npm', href: npmUrl, group: 'out' }] : []),
     { label: 'GitHub', href: '__REPO_URL__', group: 'out' },
   ],
