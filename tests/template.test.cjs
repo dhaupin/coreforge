@@ -149,6 +149,13 @@ test('the template ships the packs slot (README + gitignore + public/.gitkeep)',
   }
 })
 
+test('the adopter packs README scopes the shell pack list to the shell tree', () => {
+  const readme = fs.readFileSync(path.join(OUT, 'packs', 'README.md'), 'utf8')
+  assert.match(readme, /A tree's `packs\/public\/` is its own/, 'the adopter slot is described as the adopter\'s')
+  assert.match(readme, /while an adopter's carries that site's packs/, 'the shell pack list is scoped away from the adopter')
+  assert.match(readme, /`create --preset <name>`/, 'the stamp command does not name a shell-only preset')
+})
+
 test('the template ships a .gitignore (packed under a plain name)', () => {
   assert.ok(fs.existsSync(path.join(OUT, 'gitignore.txt')), 'templates/site/gitignore.txt must exist')
 })

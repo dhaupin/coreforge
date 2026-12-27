@@ -133,6 +133,20 @@ test('a relative_url link passes at a path mount (the adopter case)', () => {
   assert.match(r.out, /DOCS LINKS: PASS/)
 })
 
+test('a site.baseurl link passes at a root mount and a path mount', () => {
+  for (const base of ['""', '"/demo"']) {
+    const r = run(fixture('See [guide]({{ site.baseurl }}/guide/).', base))
+    assert.equal(r.code, 0, `${base}: ${r.out}`)
+    assert.match(r.out, /DOCS LINKS: PASS/, `${base}: ${r.out}`)
+  }
+})
+
+test('a site.baseurl link to a missing page is refused, and a title does not hide it', () => {
+  const r = run(fixture('See [gone]({{ site.baseurl }}/gone/ "Gone").', '"/demo"'))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /BROKEN \(bad permalink\) in index\.md/, r.out)
+})
+
 test('a relative_url link to a page that does not exist is refused', () => {
   const r = run(fixture("See [gone]({{ '/gone/' | relative_url }}).", '"/demo"'))
   assert.equal(r.code, 1, r.out)
