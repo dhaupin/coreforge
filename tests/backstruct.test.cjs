@@ -11,7 +11,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { spawnSync } = require('node:child_process')
-const { mkdtempSync, writeFileSync, rmSync } = require('node:fs')
+const { mkdtempSync, writeFileSync, readFileSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
 
@@ -41,5 +41,29 @@ test('backstruct refuses an annotation the registry does not declare', () => {
     assert.match(r.stdout, /a\.mjs:1: BACKSTRUCT: ghost has no entry/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('the vendored grammar carries a rule for every kind the ledger declares', () => {
+  // A copy of a grammar goes stale in one direction: it keeps passing. The copy
+  // this repo carried was 1.0.0 - seven gates, no `key` migration rule - so this
+  // tree's own registry passed a check that could not see two of its entries, and
+  // `npm run back` printed PASS over them. The kinds the ledger names are the
+  // kinds the copy has to be able to refuse; a kind the map below does not know
+  // is the same defect one level up.
+  const src = readFileSync(BIN, 'utf8')
+  const kinds = [...new Set(JSON.parse(readFileSync(join(ROOT, 'back.json'), 'utf8')).entries.map((e) => e.kind))]
+  const rule = {
+    surface: 'no deprecatedIn',
+    key: 'no migration',
+    data: 'no from/to',
+    shim: 'shim with no code',
+    rename: 'rename with no replace',
+    alias: 'alias with no resolves',
+    artifact: 'carries no replace',
+  }
+  for (const kind of kinds) {
+    assert.ok(rule[kind], `back.json carries kind ${kind}, which this test cannot judge - teach it the rule`)
+    assert.match(src, new RegExp(rule[kind]), `the vendored backstruct has no rule for a \`${kind}\` record (looked for "${rule[kind]}") - re-vendor bin/backstruct.mjs from dhaupin/backstruct`)
   }
 })
