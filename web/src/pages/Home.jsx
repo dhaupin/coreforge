@@ -43,7 +43,7 @@ const AUDIENCE = [
   },
 ]
 
-/** The seven site verbs (the release ladder lives in the docs half). */
+/** The eight site verbs (the factory and release ladders live in the docs half). */
 const VERBS = [
   { glyph: '1', name: 'create', sig: 'create [dir]', what: <>stamp the shell into a repo from a <code>site.json</code> answer file or flags - never clobbering an existing file</> },
   { glyph: '2', name: 'sync', sig: 'sync [dir]', what: <>regenerate the derived surfaces from <code>site.config.js</code>; <code>--check</code> refuses drift instead of writing</> },
@@ -52,6 +52,7 @@ const VERBS = [
   { glyph: '5', name: 'check', sig: 'check [dir]', what: 'run the gates over the tree - the verb CI calls' },
   { glyph: '✓', name: 'doctor', sig: 'doctor [dir]', what: 'the truth battery: config, placeholder residue, derived freshness, then the gates. Exit 0 is PASS only when nothing failed' },
   { glyph: '⇪', name: 'publish declare', sig: 'publish declare', what: <>write the release lane from the tree&rsquo;s own <code>release:</code> declaration; <code>--check</code> refuses a lane that is not the one this tool renders</> },
+  { glyph: '⌗', name: 'app', sig: 'app list | plan | add | remove | validate | health | recipe', what: <>resolve a data-only provider, write its config/lock/island receipt, or check its health; the provider runtime is never imported by the shell</> },
 ]
 
 /** The five-step adoption path. */
@@ -184,7 +185,7 @@ export default function Home() {
         <div className="wrap">
           <h2 className="section-title">What you get</h2>
           <p className="sub">
-            One command, {countWord(VERBS.length)} verbs, two surfaces, one identity file.
+            One command, {countWord(VERBS.length)} site verbs, a factory seam, two surfaces, one identity file.
           </p>
           <div className="grid">
             {VERBS.map((v) => (
@@ -206,6 +207,10 @@ export default function Home() {
             <div className="card">
               <h3><span className="glyph">⇄</span> the plumbing</h3>
               <p>A thin caller of the one docs lane, the staging fast-forward, the npm Trusted-Publishing release ladder, and the gates CI runs - pinned, never floating.</p>
+            </div>
+            <div className="card">
+              <h3><span className="glyph">⌗</span> the factory seam</h3>
+              <p><code>blocks --profile &lt;name&gt;</code> renders one named shell block for monoforge and railyard, with the same identity fill and publish renderer <code>create</code> uses.</p>
             </div>
           </div>
         </div>

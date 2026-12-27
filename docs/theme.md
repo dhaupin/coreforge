@@ -3,7 +3,7 @@ permalink: theme/
 layout: default
 title: The theme and its primitives
 description: The token scales, the primitives that consume them, and the gates that refuse a literal.
-version: 1.10.5
+version: 1.11.0
 ---
 
 # The theme and its primitives
@@ -66,7 +66,7 @@ theme: {
 
 `sync` appends that map as a `:root` block after the pack in **both** generated surfaces - `web/src/themes/active.css` and `docs/assets/docs-theme.css` - so the web and the docs cannot disagree, and the override wins by source order. This is the seam a re-stamp leaves alone: the shell is replaced, the pack stays the pack, and the site's palette lives in its own config.
 
-An external app moves the web sheet with `web.tokens` (relative to its `web.root`); the docs sheet stays `docs/assets/docs-theme.css`, so both halves still paint from the same pack.
+An external app moves the web sheet with `web.tokens` (relative to its `web.root`); a `web.apps` tree gives each entry its own `tokens` path, or `false` when that surface imports no shell sheet. The docs sheet stays `docs/assets/docs-theme.css`, so both halves still paint from the same pack.
 
 The map is validated at the authoring point: keys must be CSS custom properties (`--name`), and values may not carry `;`, `{` or `}` - an override is a declaration, never a rule. A site that needs more than tokens (new components, a different skeleton) owns a stylesheet, not an override.
 
