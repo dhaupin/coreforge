@@ -2544,3 +2544,8 @@ Verified: the new test fails at tier 3 and passes at tier 2; `npm test` 927 + 1 
 - **Manual provider removal** - `app remove` removes every registry entry under the provider namespace even when no lock receipt exists, so a hand-declared provider leaves no stale island behind.
 - **Single-line registry** - `propertySpans` stopped the last property's value scan at the object's closing brace, not one byte past it. A one-line `AppIslands.jsx` previously lost its `}` when an island was removed, and the next add refused with "the islands object has no closing brace".
 - **Receipts** - `tests/providers.test.cjs` 26/26 (adds hand-declared source refresh and removal cases, both exercising the single-line registry); `changelog.d/t393-core-f3tvr.md`.
+
+## 2026-12-27 - post-merge pass: full island receipts in the provider gate (T394-CORE-BZGRT)
+
+- **Gate receipt** - `check-integrations` no longer compares only island ids. It derives the expected `{ id, name, importFrom }` from the resolved descriptor and compares the lock's full receipt, so a lock that still points at an old provider source fails by name instead of passing on an unchanged id.
+- **Receipts** - `tests/check-integrations.test.cjs` 10/10 (adds the wrong-import-path case); `changelog.d/t394-core-bzgrt.md`.

@@ -140,6 +140,24 @@ test('a lock island receipt that drifts from the descriptor fails by name', asyn
   }
 })
 
+test('a lock island receipt with the wrong import path fails by name', async () => {
+  const { root, site } = fixture()
+  try {
+    await materialize(root, site)
+    const lockPath = path.join(root, 'coreforge.providers.lock.json')
+    const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'))
+    lock.integrations[0].islands[0].importFrom = '../../providers/old/client/Booking.jsx'
+    fs.writeFileSync(lockPath, JSON.stringify(lock, null, 2))
+    const result = run(root)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /island receipts do not match the descriptor/)
+    assert.match(result.stderr, /providers\/old\/client\/Booking\.jsx/)
+    assert.match(result.stderr, /providers\/demo\/client\/Booking\.jsx/)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('a lock island that the site registry no longer carries fails by name', async () => {
   const { root, site } = fixture()
   try {
