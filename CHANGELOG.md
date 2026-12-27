@@ -6,6 +6,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.11.1] - 2026-12-27
+
+### Fixed
+- **The app page keeps the tool's namespace** (`lib/template.mjs`, `templates/site/docs/apps.md`): the template generator tokenized the CLI verbs but not `app`, and it protected the `coreforge:` namespace but not the dotted contract names. A stamped site therefore read `acme app add`, `acme.provider@1`, and `acme.providers.lock.json` on the page that teaches the provider seam, while the code reads all three as `coreforge.*`. The verb list includes `app` and the generator protects `coreforge.provider`, `coreforge.providers`, `coreforge.plan`, and `coreforge.recipe`; `coreforge.config` in prose stays the site's counterexample. The template test stamps a site and refuses an adopter name in a command or contract.
+- **The shared "what" page names the installed tool, not `bin/<site>.mjs`** (`lib/template.mjs`, `web/src/shared/what.md`): a stamped tree read "the tier table lives in `bin/acme.mjs`", a file no stamp writes; the tool's `coreforge.mjs` path is now protected by the template token pass and the page says the tier table lives in the tool's binary. The template test stamps a site and refuses an adopter name in that path (T397-CORE-86RK8).
+
 ## [1.11.0] - 2026-12-27
 
 ### Added
