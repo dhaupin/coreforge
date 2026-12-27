@@ -52,7 +52,7 @@ A scheme is a block in the pack, not a fork of the stylesheet. Adding one is a b
 
 ## The gates
 
-Each gate names the file and the line, and `check` reports every gate that failed, so a red is a fix rather than a mystery. These are the ones a new site meets first; `coreforge check` runs the whole set, the tier table lives in `bin/coreforge.mjs`, and MANIFEST.md carries provenance receipts.
+Each gate names the file and the line, and `check` reports every gate that failed, so a red is a fix rather than a mystery. These are the ones a new site meets first; `coreforge check` runs the whole set, the tier table lives in the tool's `bin/coreforge.mjs`, and MANIFEST.md carries provenance receipts.
 
 | Gate | What it refuses |
 | --- | --- |

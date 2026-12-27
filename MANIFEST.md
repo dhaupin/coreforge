@@ -186,8 +186,8 @@ The tool that holds the compatibility this tree carries, and the registry it rea
 | `labs/TASKS.md`             | new (this cut): seeded rolling log; every session appends receipts                             |
 | `packs/README.md` + `packs/.gitignore` | new (this cut): the /packs contract + struct-family links; `packs/local/` gitignored |
 | `.gitignore` (root)         | new (2026-10-29, issue #22): the local docs-preview belt-and-suspenders block (`docs/.bundle/`, `docs/vendor/`, `docs/_site/`, `docs/Gemfile.lock`) + node_modules/dist/packs-local. Transcribed from dhaupin/eyestruct `.gitignore` @ e8a9649 (block introduced ca2f62a). 2026-11-10 (issue #48): added `docs/.jekyll-cache/`, `docs/.jekyll-metadata`, `docs/pagefind/`, `docs/pagefind*` - `npm run docs` builds IN-TREE, so Jekyll + pagefind drop those beside the source (gamestruct had to add them by hand). |
-| `package.json` (root)       | new (this cut at 0.9.0): npm-publishable metapackage, `files` = the rig. Now 1.11.0 with runtime deps `js-yaml` + `site-identity` and devDeps `packstruct` + `poststruct`; its version is held equal to `web/package.json` by the census leg. |
-| `web/package.json`          | initial 0.9.0; now 1.11.0, kept equal with the root version by the version protocol.          |
+| `package.json` (root)       | new (this cut at 0.9.0): npm-publishable metapackage, `files` = the rig. Now 1.11.1 with runtime deps `js-yaml` + `site-identity` and devDeps `packstruct` + `poststruct`; its version is held equal to `web/package.json` by the census leg. |
+| `web/package.json`          | initial 0.9.0; now 1.11.1, kept equal with the root version by the version protocol.          |
 
 ## Bump procedure
 

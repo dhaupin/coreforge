@@ -464,6 +464,7 @@ test('the template names the tool, not the site, in commands', () => {
   assert.doesNotMatch(apps, /__NAME__ app/, 'the site name is not an app command')
   assert.match(apps, /__COREFORGE_CLI__\.provider@1/, 'the provider contract keeps the tool namespace')
   assert.doesNotMatch(apps, /__NAME__\.(?:provider|providers|plan|recipe)/, 'the site name is not a contract token')
+  assert.match(read('docs/what.md'), /bin\/__COREFORGE_CLI__\.mjs/, 'the installed tool path keeps the tool name')
 
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'coreforge-cli-name-')), 'site')
   try {
@@ -476,6 +477,7 @@ test('the template names the tool, not the site, in commands', () => {
     assert.match(stamped('docs/apps.md'), /coreforge app add/, 'a stamped site is told to run coreforge app')
     assert.match(stamped('docs/apps.md'), /coreforge\.provider@1/, 'a stamped site keeps the provider contract')
     assert.doesNotMatch(stamped('docs/apps.md'), /acme app|acme\.provider/, 'the adopter name never becomes the CLI or contract')
+    assert.match(stamped('docs/what.md'), /bin\/coreforge\.mjs/, 'a stamped site points at the installed tool, not bin/acme.mjs')
   } finally {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true })
   }

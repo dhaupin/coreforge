@@ -2572,3 +2572,10 @@ Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging
 - **Docs** - the index carries a `New in 1.11` section with the app root, `web.apps`, provider, and factory coverage; the docs header links back to the website; theme/connectors/release-lanes frontmatter names 1.11.0; `announcing-v1.11.0.md` and its live index row land with the release.
 - **Release** - root and web versions move to 1.11.0; `coreforge release cut 1.11.0 --date 2026-12-27` folded 26 fragments into the dated changelog; template refresh and `update --adopt` record the receipt at 1.11.0.
 - **Receipts** - `npm test` 1064 pass / 0 fail; `npm run check` PASS; `npm run lint:docs` 45 pages PASS; doctor 53 gates, 1 skipped, 0 fail; web build 7/7 pages, 8 baked pages with the static 404.
+
+## 2026-12-27 - template path fix and 1.11.1 patch release (T397-CORE-86RK8)
+
+- **Found while auditing the post-1.11.0 template** - a stamped `docs/what.md` said "the tier table lives in `bin/acme.mjs`", a path no stamp writes. The tokenizer protected CLI verbs and dotted provider contracts (the #521 fix) but not the tool's own `coreforge.mjs` binary.
+- **Fix** - `lib/template.mjs` protects `coreforge.mjs`; `web/src/shared/what.md` says the tier table lives in the tool's `bin/coreforge.mjs`; the template test stamps a site and refuses an adopter name in that path.
+- **Release** - 1.11.1 is the patch for both template-contract fixes: `changelog.d/` held the app namespace fix from #521 plus this one, `release cut 1.11.1 --date 2026-12-27` folded them into `[1.11.1]`, root/web manifests and locks bumped, README Status moved to 1.11.1, docs versions and the v1.11.1 release post/index row landed, template refreshed, and the receipt re-adopted at 1.11.1.
+- **Receipts** - `npm test` 1064 pass / 0 fail; `npm run check` PASS; `npm run lint:docs` over 46 pages PASS; web build 7/7 pages and 8 baked pages clean; `coreforge doctor` PASS.
