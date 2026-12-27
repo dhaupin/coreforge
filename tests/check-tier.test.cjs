@@ -103,6 +103,10 @@ test('a stamped tree that lost its site.config.js still fails the site gates', (
     const out = res.stdout + res.stderr;
     assert.notEqual(res.status, 0, out);
     assert.match(out, /not a stamped site/, out);
+    const build = run([CLI, 'build', dir]);
+    const bout = build.stdout + build.stderr;
+    assert.notEqual(build.status, 0, bout);
+    assert.match(bout, /has a coreforge stamp but no site\.config\.js/, bout);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

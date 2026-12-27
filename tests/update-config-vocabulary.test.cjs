@@ -117,4 +117,8 @@ test('the span lexer reads through comments, spreads and template literals', asy
   assert.doesNotMatch(source, /label: 'Home'/, 'the site\'s nav wins')
   assert.match(source, /release: \{ publishers: \[\] \}/, 'other keys are the render\'s')
   assert.equal(valueSpan('export default {\n  name: \'x\',\n}', 'nav'), null, 'an absent key has no span')
+  const quoted = 'module.exports = {\n  "integrations": [\n    { "id": "one" },\n  ],\n}\n'
+  const integrations = valueSpan(quoted, 'integrations')
+  assert.ok(integrations, 'a quoted top-level key is found')
+  assert.equal(quoted.slice(integrations.start, integrations.end), '[\n    { "id": "one" },\n  ]')
 })

@@ -29,6 +29,8 @@
     url: /theme/
   - title: Connectors
     url: /connectors/
+  - title: App integrations
+    url: /apps/
   - title: Publish and release
     url: /release-lanes/
   - title: A monorepo's docs

@@ -133,6 +133,25 @@ test('web.apps requires a root and refuses duplicate roots', () => {
   }
 })
 
+test('web.apps refuses overlapping roots instead of building one app twice', () => {
+  const dir = fleet()
+  try {
+    const cfg = join(dir, 'site.config.js')
+    const original = readFileSync(cfg, 'utf8')
+    const nested = original.replace(/apps:\s*\[[\s\S]*?\n    \],/, `apps: [
+      { root: 'web', build: 'app:build', identityView: false, tokens: false },
+      { root: 'web/one', build: 'app:build', identityView: false, tokens: false },
+    ],`)
+    assert.notEqual(nested, original, 'fixture could not write overlapping roots')
+    writeFileSync(cfg, nested)
+    const r = run([CLI, 'sync', dir])
+    assert.notEqual(r.status, 0)
+    assert.match(`${r.stdout}${r.stderr}`, /web\.apps\[1\]\.root "web\/one" is inside web\.apps\[0\]\.root "web"/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 // The one identity fans out to every app that asks for it. Shared paths are
 // deduped; an app that imports no shell view writes neither projection.
 test('web.apps refuses a duplicate effective dist and an empty fleet', () => {
@@ -148,6 +167,7 @@ test('web.apps refuses a duplicate effective dist and an empty fleet', () => {
     writeFileSync(cfg, duplicate)
     let r = run([CLI, 'sync', dir])
     assert.match(`${r.stdout}${r.stderr}`, /web\.apps\[1\]\.dist duplicates another web\.apps dist \("web\/one\/dist"\)/)
+    assert.match(`${r.stdout}${r.stderr}`, /web\.apps\[1\]\.root "web\/one" is inside web\.apps\[0\]\.root ""/)
 
     writeFileSync(cfg, original.replace(/apps:\s*\[[\s\S]*?\n    \],/, 'apps: [],'))
     r = run([CLI, 'sync', dir])

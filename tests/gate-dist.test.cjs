@@ -21,6 +21,18 @@ const GATES = {
   HEAD: join(REPO, 'lib', 'gates', 'check-head.cjs'),
   SHIPPED: join(REPO, 'lib', 'gates', 'check-shipped.cjs'),
 }
+const FLAG_GATES = {
+  PERF: GATES.HEAD.replace('check-head', 'check-performance'),
+  STATIC: GATES.HEAD.replace('check-head', 'check-static-profile'),
+  SYNC: GATES.HEAD.replace('check-head.cjs', 'check-sync.mjs'),
+  LOCK: GATES.HEAD.replace('check-head.cjs', 'check-lock.cjs'),
+  MANIFEST: GATES.HEAD.replace('check-head.cjs', 'check-manifest-pins.cjs'),
+  STAMP: GATES.HEAD.replace('check-head.cjs', 'check-stamp-receipt.cjs'),
+  GEMS: GATES.HEAD.replace('check-head.cjs', 'check-docs-gems.cjs'),
+  JEKYLL: GATES.HEAD.replace('check-head.cjs', 'check-jekyll-filters.cjs'),
+  DISCUSSION: GATES.HEAD.replace('check-head.cjs', 'check-discussion.cjs'),
+  CHANGELOG: GATES.HEAD.replace('check-head.cjs', 'check-changelog.cjs'),
+}
 
 const run = (gate, args) => {
   const r = spawnSync(process.execPath, [gate, ...args], { encoding: 'utf8' })
@@ -89,5 +101,62 @@ test('a malformed flag refuses instead of auditing the default tree', () => {
     const typo = run(gate, ['--root', '.', '--distt', 'x'])
     assert.equal(typo.code, 2, `${tag}: ${typo.out}`)
     assert.match(typo.out, /unknown flag\(s\): --distt/)
+  }
+  for (const [tag, gate] of Object.entries(FLAG_GATES)) {
+    const bare = run(gate, ['--root'])
+    assert.equal(bare.code, 2, `${tag}: ${bare.out}`)
+    assert.match(bare.out, /--root needs a value/)
+    const typo = run(gate, ['--root', '.', '--distt', 'x'])
+    assert.equal(typo.code, 2, `${tag}: ${typo.out}`)
+    assert.match(typo.out, /unknown flag\(s\): --distt/)
+  }
+})
+
+test('a dist path that is a file fails by name, not with a Node stack', () => {
+  for (const [tag, gate] of Object.entries(GATES)) {
+    const root = tree()
+    try {
+      writeFileSync(join(root, 'out'), 'not a directory')
+      const { code, out } = run(gate, ['--root', root, '--dist', 'out'])
+      assert.equal(code, 1, `${tag}: ${out}`)
+      assert.match(out, /is not a directory/)
+      assert.doesNotMatch(out, /node:internal\/modules\/run_main/)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+
+  const root = tree()
+  try {
+    writeFileSync(join(root, 'site.config.js'), 'module.exports = {}\n')
+    writeFileSync(join(root, 'out'), 'not a directory')
+    const perf = run(FLAG_GATES.PERF, ['--root', root, '--dist', 'out'])
+    assert.equal(perf.code, 1, perf.out)
+    assert.match(perf.out, /PERF: FAIL \(--dist .* is not a directory/)
+    assert.doesNotMatch(perf.out, /node:internal\/modules\/run_main/)
+
+    writeFileSync(join(root, 'site.config.js'), 'module.exports = { profile: "static" }\n')
+    const stat = run(FLAG_GATES.STATIC, ['--root', root, '--dist', 'out'])
+    assert.equal(stat.code, 1, stat.out)
+    assert.match(stat.out, /STATIC-PROFILE: FAIL \(--dist .* is not a directory/)
+    assert.doesNotMatch(stat.out, /node:internal\/modules\/run_main/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('performance and static-profile fail an explicit --dist that is not there', () => {
+  const perf = run(FLAG_GATES.PERF, ['--root', REPO, '--dist', 'not-built'])
+  assert.equal(perf.code, 1, perf.out)
+  assert.match(perf.out, /PERF: FAIL \(--dist .*not-built does not exist/)
+
+  const root = tree()
+  try {
+    writeFileSync(join(root, 'site.config.js'), 'module.exports = { profile: "static" }\n')
+    const stat = run(FLAG_GATES.STATIC, ['--root', root, '--dist', 'not-built'])
+    assert.equal(stat.code, 1, stat.out)
+    assert.match(stat.out, /STATIC-PROFILE: FAIL \(--dist .*not-built does not exist/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

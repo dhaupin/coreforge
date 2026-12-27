@@ -1,0 +1,4 @@
+### Fixed
+- `coreforge blocks` now validates a `--root` tree's identity before it renders, with the same `validateIdentity`/`validateRenderable` rules `sync` uses, so a malformed `docs.host`, a config that exports no object, or a missing token field is refused by name instead of written into a factory's block; a malformed `package.json` is read through the same JSON helper that names the file rather than surfacing a bare `SyntaxError`.
+- `--out` now refuses a path that exists as a file with a named error, and `--check` does the same instead of throwing `ENOTDIR` from the directory walk.
+- The `blocks` docs now describe `--out` as the root of the rendered tree and point their examples at block-only directories. The old examples sent `docs-shell` output to `.../docs` (producing `docs/docs/`) and `ci` output to `.../.github` (producing `.github/.github/`), so a factory following them could not pass the documented `--check`.

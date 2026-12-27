@@ -138,11 +138,27 @@ test('the budget comes from the tree config, the flag overrides it, and a bad sh
     assert.match(flagged.stdout, /\(max-warnings 1\)/)
     assert.match(flagged.stderr, /warning\(s\) over the --max-warnings budget of 1/)
 
+    const badFlag = spawnSync(process.execPath, [GATE, '--root', root, '--max-warnings', 'nope'], { encoding: 'utf8' })
+    assert.equal(badFlag.status, 1)
+    assert.match(badFlag.stderr, /--max-warnings must be a non-negative integer \(got "nope"\)/)
+
     // A string would read as truthy and quietly arm a budget nobody declared.
     writeFileSync(join(root, 'poststruct.config.json'), JSON.stringify({ maxWarnings: '34' }, null, 2))
     const bad = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
     assert.equal(bad.status, 1)
     assert.match(bad.stderr, /maxWarnings must be a non-negative integer \(got "34"\)/)
+
+    for (const [body, message] of [
+      ['null\n', /must be a JSON object \(got null\)/],
+      ['[]\n', /must be a JSON object \(got \[\]\)/],
+      ['{"packs":"prose"}\n', /packs must be an array of pack paths or names/],
+      ['{"packs":[null]}\n', /packs must name strings/],
+    ]) {
+      writeFileSync(join(root, 'poststruct.config.json'), body)
+      const malformed = spawnSync(process.execPath, [GATE, '--root', root], { encoding: 'utf8' })
+      assert.equal(malformed.status, 1, malformed.stdout + malformed.stderr)
+      assert.match(malformed.stderr, message)
+    }
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
