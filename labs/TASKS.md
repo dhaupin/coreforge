@@ -2586,3 +2586,9 @@ Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging
 - **Docs links** - `check-docs-links` accepts `{{ site.baseurl }}/path` (with an optional fragment, query, or title) and validates the path against the permalink table. It no longer sends the author to hardcode a deploy path in prose; a missing target is still `BROKEN (bad permalink)`.
 - **Adopter packs doc** - `packs/README.md` scopes the `coreforge-ledger` theme and `coreforge-preset-*` recipes to the shell's own tree, and uses `create --preset <name>` / `--theme <pack>` in the generic example. The template test refuses an adopter copy that claims the shell's pack list.
 - **Receipts** - `npm test` 1068 pass / 0 fail; `npm run check` PASS; `npm run lint:docs` over 46 pages PASS; web build 7/7 pages and 8 baked pages clean; `coreforge doctor` PASS. No tag or publish was made for this pass.
+
+## 2026-12-28 - 1.11.2 shipped and its lane died on a stray `fi`; 1.11.3 (T399-CORE-D66QT)
+
+- **What happened** - 1.11.2 landed on npm, then its own publish step hit an orphaned `fi` (left behind when the verdict chain was replaced in the shell fragment only). Bash parses an if-block when it reaches it, so the cut completed first: the job red, release + verify skipped, and a served version with no release object.
+- **The recovery** - release notes from `lib/release-notes.cjs`, `gh release create v1.11.2 --verify-tag`, the tarball the registry serves attached as the asset, then both `verify-release` legs: npm PASS, gh PASS (source tarball == git archive of `7cbe1f1`, asset sha512 == registry integrity).
+- **The coverage gap** - the state test ran only the adopter flavor, because that is where the dist-tag and access branches live. It now runs `bash -n` over both rendered steps and drives published/tombstoned/free through the shell flavor too.

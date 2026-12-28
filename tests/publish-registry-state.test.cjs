@@ -57,7 +57,7 @@ process.exit(1)
 `
 
 /** The rendered publish step's script, run against a scripted registry. */
-function runStep({ versions = [], time = {}, publish = 'ok', version = '1.0.1' }) {
+function runStep({ versions = [], time = {}, publish = 'ok', version = '1.0.1', flavor = 'adopter' }) {
   const root = mkdtempSync(join(tmpdir(), 'cf-registry-'))
   const bin = join(root, 'bin')
   const pkg = join(root, 'pkg')
@@ -69,9 +69,9 @@ function runStep({ versions = [], time = {}, publish = 'ok', version = '1.0.1' }
   writeFileSync(join(root, 'registry.json'), JSON.stringify({ versions, time, publish }))
   writeFileSync(join(root, 'calls.log'), '')
 
-  const lane = yaml.load(renderPublishLane({ flavor: 'adopter', publishers: ['npm'], root: null }))
+  const lane = yaml.load(renderPublishLane({ flavor, publishers: ['npm'], root: null }))
   const step = lane.jobs.publish.steps.find((entry) => /npm publish \(OIDC/.test(entry.name ?? ''))
-  assert.ok(step, 'the lane has no npm publish step')
+  assert.ok(step, `${flavor}: the lane has no npm publish step`)
 
   const env = {
     ...process.env,
@@ -178,4 +178,32 @@ test('both flavors carry the state probe, and neither reads npm wording', () => 
     assert.match(lane, /npm view \$\{spec\} --json/, `${flavor}: the probe does not read the registry`)
     assert.ok(!/EPUBLISHCONFLICT/.test(lane), `${flavor}: the step still greps npm's wording`)
   }
+})
+
+// A step that ships has to parse. The shell flavor kept one `fi` past the end
+// of its own if-chain when the verdict moved into the probe, and 1.11.2
+// published from that script before bash reached the stray token: the cut
+// landed, the job died, and the release and verify legs never ran.
+test('every rendered publish step parses under bash', () => {
+  for (const flavor of ['shell', 'adopter']) {
+    const lane = yaml.load(renderPublishLane({ flavor, publishers: ['npm'], root: null }))
+    const step = lane.jobs.publish.steps.find((entry) => /npm publish \(OIDC/.test(entry.name ?? ''))
+    assert.ok(step, `${flavor}: the lane has no npm publish step`)
+    execFileSync('bash', ['-n'], { input: step.run, encoding: 'utf8' })
+  }
+})
+
+test('the shell flavor reaches the same verdicts', () => {
+  const published = runStep({ flavor: 'shell', versions: ['1.0.1'] })
+  assert.equal(published.status, 0, published.out)
+  assert.match(published.out, /probe-pkg@1\.0\.1 already on the registry/)
+
+  const tombstone = runStep({ flavor: 'shell', versions: [], time: { '1.0.1': '2019-11-30T14:01:41Z' }, publish: 'conflict' })
+  assert.equal(tombstone.status, 1, tombstone.out)
+  assert.match(tombstone.out, /refusing - probe-pkg@1\.0\.1 existed once/)
+  assert.match(tombstone.out, /not installable: 1\.0\.1/)
+
+  const free = runStep({ flavor: 'shell', versions: [], time: {} })
+  assert.equal(free.status, 0, free.out)
+  assert.match(free.calls, /publish --provenance/)
 })

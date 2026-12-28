@@ -135,7 +135,6 @@
             fi
           fi
           echo "npm: $NAME@$LOCAL -> dist-tag latest"
-          fi
 
       # The tarball this job minted, captured once so the release job attaches
       # it with no registry poll (the v1.2.0 cut spent five minutes polling and
