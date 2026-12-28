@@ -2592,3 +2592,11 @@ Note for the adopter side: backstruct 1.0.0 is what npm has; 1.1.0 is on staging
 - **What happened** - 1.11.2 landed on npm, then its own publish step hit an orphaned `fi` (left behind when the verdict chain was replaced in the shell fragment only). Bash parses an if-block when it reaches it, so the cut completed first: the job red, release + verify skipped, and a served version with no release object.
 - **The recovery** - release notes from `lib/release-notes.cjs`, `gh release create v1.11.2 --verify-tag`, the tarball the registry serves attached as the asset, then both `verify-release` legs: npm PASS, gh PASS (source tarball == git archive of `7cbe1f1`, asset sha512 == registry integrity).
 - **The coverage gap** - the state test ran only the adopter flavor, because that is where the dist-tag and access branches live. It now runs `bash -n` over both rendered steps and drives published/tombstoned/free through the shell flavor too.
+
+### 1.11.3 and the family re-render - closed out
+
+- **1.11.3 shipped green end to end**: run `52369405423` - npm (`coreforge@1.11.3 -> dist-tag latest`), release, verify all pass; `verify-release` PASS on identity, asset sha512 == registry integrity, and the GH source tarball == `git archive` of the tag.
+- **1.11.2** was backfilled: release object cut from `lib/release-notes.cjs` notes, the registry's own tarball attached, both `verify-release` legs PASS against `7cbe1f1`.
+- **Adopters re-rendered** on coreforge 1.11.3: timestruct PR #17 (lane + `packs/README.md`, receipt), appstruct PR #116 (same), both merged with a green battery.
+- **Deps**: #530 (js-yaml 5.6.1) merged; #531 closed in favor of #534, which carries the same `/web` bumps plus the `npm run template` re-render `template:check` needs - a template is a render of `web/package.json`, so the bump moves both or the gate reds.
+- **Lesson recorded** in AGENTS.md house rule 5: a rendered lane step is code that ships, so the battery parses it in both flavors.
