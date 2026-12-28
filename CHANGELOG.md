@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.11.2] - 2026-12-28
+
+### Added
+- `tests/publish-registry-state.test.cjs` runs the rendered publish step against a scripted registry and proves the three verdicts, plus the dist-tag, the scoped `--access public`, a lost race, a refusal the registry does not back, and a registry that does not answer. The registry is the only stand-in; the step under test is the shell that ships.
+
+### Fixed
+- **A bare `node scripts/x.test.cjs` runner now counts as test reach** (`lib/gates/check-test-reach.cjs`): railyard's six guard self-tests each ran in their own workflow step, but the gate parsed only `node --test`, so it called every one unreached. A positional target that names a test file or test glob now contributes reach, while flags and `-e`/`-p` code stay ignored; a helper script is not evidence a suite runs (T398-CORE-P3MHY).
+- **`{{ site.baseurl }}/path` links are validated instead of refused as relative** (`lib/gates/check-docs-links.cjs`): the form renders correctly at a root mount and a path mount, but the gate told the author to hardcode the deploy path in prose. The path after the prefix now goes through the same permalink check as `relative_url`, and a bad target is still refused by name (T398-CORE-P3MHY).
+- **The adopter `packs/README.md` no longer claims the shell's packs** (`packs/README.md`): it scopes `coreforge-ledger` and the preset recipes to the shell's own tree, and the example command is `create --preset <name>` so a stamped site is not sent to a pack it does not ship. The template test refuses the adopter copy describing the shell list (T398-CORE-P3MHY).
+- **A tombstoned version is refused by name before the upload, and never reported green** (`lib/publish/lane/jobs/npm.adopter.yml`, `lib/publish/lane/jobs/npm.shell.yml`): the step decided "already published" from `npm view <name>@<version> version`, which only reads `versions`. A version that existed once and was unpublished - or that whoever held the name before published and removed - lives in `time` and not in `versions`, so it passed that check and failed at the PUT with npm's "cannot publish over the previously published version", the same sentence a re-cut produces. The adopter lane then matched that wording and printed "already on the registry -- skipping publish", which is a green run for a cut that can never happen; the shell lane failed red without saying why. Both lanes now read `versions` **and** `time` and decide from state, not wording: `published` skips, `tombstoned` refuses before the upload and names the recorded band, `free` publishes. A refusal after the upload is settled by asking the registry whether the version is installable now - a lost race is a skip, anything else is red and says nothing shipped. This is the timestruct 1.0.x cut: `1.0.0` through `1.0.5` are 2019 records under that name, two release runs went at `1.0.0` and `1.0.1` before the band was read, and the number that shipped was `1.0.6` (T399-CORE-D66QT).
+
 ## [1.11.1] - 2026-12-27
 
 ### Fixed

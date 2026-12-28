@@ -7,7 +7,7 @@ One repo, every site: one brand file, zero drift. This is the **rig** half of a 
 - **npm:** [coreforge](https://www.npmjs.com/package/coreforge)
 - **Built by:** [Creadev.org](https://creadev.org)
 
-Status: **1.11.1, the template-contract patch.** The shell keeps the 1.11.0 app shape (an external app owns its `web.root`, a fleet owns `web.apps`, and providers attach as data), and this patch fixes what a stamped site was taught: the app page now keeps `coreforge app add` and the dotted `coreforge.provider@1` / `coreforge.providers.lock.json` contract instead of renaming them to the adopter, and the shared page points at the installed tool's `bin/coreforge.mjs` instead of a `bin/<site>.mjs` no stamp writes. `npm test` holds the version in `package.json` and `web/package.json` equal to this Status line, so a release moves all three surfaces together.
+Status: **1.11.2, the publish-lane truth patch.** The shell keeps the 1.11.0 app shape and the 1.11.1 template contract; this patch fixes what the release lane believed about a version number. The npm step now reads the registry's `versions` and its `time` map together, so a version that existed once and can never be published again is refused by name before the upload instead of failing at the PUT with the same sentence a re-cut produces - and no longer reported green. `npm test` holds the version in `package.json` and `web/package.json` equal to this Status line, so a release moves all three surfaces together.
 
 ## What is in the box
 
