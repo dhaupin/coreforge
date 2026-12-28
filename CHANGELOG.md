@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.11.3] - 2026-12-28
+
+### Fixed
+- **The shell flavor's publish step parses again** (`lib/publish/lane/jobs/npm.shell.yml`): moving the verdict into the probe left one `fi` past the end of the if-chain it used to close. Bash reached it only after `npm publish` had already run, so 1.11.2 landed on the registry from a script that then died with a syntax error - the publish job red, and the release and verify legs skipped, leaving a shipped version with no release object. The stray token is gone, and `tests/publish-registry-state.test.cjs` now runs `bash -n` over the rendered step in both flavors and drives a verdict through the shell flavor as well, so a step that cannot parse fails the battery instead of a tag cut (T399-CORE-D66QT).
+
 ## [1.11.2] - 2026-12-28
 
 ### Added

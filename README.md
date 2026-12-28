@@ -7,7 +7,7 @@ One repo, every site: one brand file, zero drift. This is the **rig** half of a 
 - **npm:** [coreforge](https://www.npmjs.com/package/coreforge)
 - **Built by:** [Creadev.org](https://creadev.org)
 
-Status: **1.11.2, the publish-lane truth patch.** The shell keeps the 1.11.0 app shape and the 1.11.1 template contract; this patch fixes what the release lane believed about a version number. The npm step now reads the registry's `versions` and its `time` map together, so a version that existed once and can never be published again is refused by name before the upload instead of failing at the PUT with the same sentence a re-cut produces - and no longer reported green. `npm test` holds the version in `package.json` and `web/package.json` equal to this Status line, so a release moves all three surfaces together.
+Status: **1.11.3, the parse fix.** 1.11.2 shipped the publish lane that reads the registry's `versions` and `time` maps, so a tombstoned number is refused by name before the upload instead of failing at the PUT with the same sentence a re-cut produces. Its shell flavor carried one stray `fi` past the end of the verdict chain: the cut landed and the job then died with a syntax error, so the release and verify legs never ran. This patch removes it, and the battery now runs `bash -n` over the rendered step in both flavors. `npm test` holds the version in `package.json` and `web/package.json` equal to this Status line, so a release moves all three surfaces together.
 
 ## What is in the box
 
