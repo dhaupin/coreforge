@@ -373,7 +373,11 @@ test('coreforge release cut is the verb an adopter runs, and it names what is le
     const cut = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21'], { encoding: 'utf8' })
     assert.equal(cut.status, 0, cut.stderr)
     assert.match(cut.stdout, /release cut: \[1\.1\.0\] dated 2026-12-21, folded 1 fragment/)
-    assert.match(cut.stdout, /still to do in one commit: bump package\.json \+ web\/package\.json/)
+    // The fixture carries one package.json and no README, no web/package.json and
+    // no `template` script, so the advice names only what it has.
+    assert.match(cut.stdout, /still to do in one commit: bump package\.json, then tag v1\.1\.0/)
+    assert.doesNotMatch(cut.stdout, /web\/package\.json/)
+    assert.doesNotMatch(cut.stdout, /npm run template/)
     assert.match(readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), /## \[1\.1\.0\] - 2026-12-21/)
 
     const again = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root], { encoding: 'utf8' })
@@ -446,6 +450,106 @@ test('release-notes refuses a body that omits open fragments, and names the fix'
     const ok = spawnSync(process.execPath, [notes, '1.0.0', '--root', root], { encoding: 'utf8' })
     assert.equal(ok.status, 0, ok.stderr)
     assert.match(ok.stdout, /### Fixed\n- Something\./)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the advice after a cut is read from the tree, not assumed', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    // The dogfood shape: a site version, a README status line, a template script.
+    writeFileSync(path.join(root, 'README.md'), '# Fixture\n\nStatus: **1.1.0**.\n')
+    mkdirSync(path.join(root, 'web'), { recursive: true })
+    writeFileSync(path.join(root, 'web', 'package.json'), JSON.stringify({ name: 'fixture-web', version: '1.1.0' }))
+    writeFileSync(
+      path.join(root, 'package.json'),
+      JSON.stringify({ name: 'fixture', version: '1.0.0', scripts: { template: 'node -e 0' } }),
+    )
+    const cut = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21'], { encoding: 'utf8' })
+    assert.equal(cut.status, 0, cut.stderr)
+    assert.match(cut.stdout, /bump package\.json \+ web\/package\.json and the README status line/)
+    assert.match(cut.stdout, /refresh the receipt \(npm run template && coreforge update --adopt\)/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a tree that keeps one version truth is not told to write a second', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    // mycelium's shape: web/package.json exists and carries no version (its own
+    // check_release.py fails one), and the README has no status line.
+    mkdirSync(path.join(root, 'web'), { recursive: true })
+    writeFileSync(path.join(root, 'web', 'package.json'), JSON.stringify({ name: 'fixture-web', private: true }))
+    writeFileSync(path.join(root, 'README.md'), '# Fixture\n\nNo status line here.\n')
+    const cut = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21'], { encoding: 'utf8' })
+    assert.equal(cut.status, 0, cut.stderr)
+    assert.match(cut.stdout, /bump package\.json, then tag v1\.1\.0/)
+    assert.doesNotMatch(cut.stdout, /web\/package\.json/)
+    assert.doesNotMatch(cut.stdout, /README status line/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('release.afterCut names the derived data a fold leaves stale', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    writeFileSync(
+      path.join(root, 'site.config.js'),
+      "export default { name: 'fixture', release: { afterCut: ['npm run ledger', 'node scripts/frames.mjs'] } }\n",
+    )
+    const cut = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21'], { encoding: 'utf8' })
+    assert.equal(cut.status, 0, cut.stderr)
+    assert.match(cut.stdout, /regenerate the derived data \(npm run ledger, node scripts\/frames\.mjs\)/)
+    assert.match(cut.stdout, /then tag v1\.1\.0/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('--run-after-cut runs the declared steps, and a failing step fails the verb', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    const ok = "node -e \"require('node:fs').writeFileSync('ran.txt','ok')\""
+    writeFileSync(path.join(root, 'site.config.js'), `export default { name: 'fixture', release: { afterCut: [${JSON.stringify(ok)}] } }\n`)
+    const ran = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21', '--run-after-cut'], { encoding: 'utf8' })
+    assert.equal(ran.status, 0, ran.stderr)
+    assert.equal(readFileSync(path.join(root, 'ran.txt'), 'utf8'), 'ok')
+    assert.match(ran.stdout, /ran the declared derived data/)
+
+    const bad = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+    try {
+      writeFileSync(path.join(bad, 'site.config.js'), "export default { name: 'fixture', release: { afterCut: ['node -e \"process.exit(3)\"'] } }\n")
+      const failed = spawnSync(process.execPath, [CLI, 'release', 'cut', '1.1.0', bad, '--date', '2026-12-21', '--run-after-cut'], { encoding: 'utf8' })
+      assert.equal(failed.status, 1)
+      assert.match(failed.stderr, /release\.afterCut step exited 3/)
+      // The fold itself is on disk: the step failed, not the notes.
+      assert.match(readFileSync(path.join(bad, 'CHANGELOG.md'), 'utf8'), /## \[1\.1\.0\] - 2026-12-21/)
+    } finally {
+      rmSync(bad, { recursive: true, force: true })
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('--dry-run prints the section it would write and writes nothing', () => {
+  const root = tree({ files: { 'one.md': '### Added\n- **A thing**: why.\n' } })
+  try {
+    const before = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8')
+    const dry = spawnSync(
+      process.execPath,
+      [CLI, 'release', 'cut', '1.1.0', root, '--date', '2026-12-21', '--dry-run'],
+      { encoding: 'utf8' },
+    )
+    assert.equal(dry.status, 0, dry.stderr)
+    assert.match(dry.stdout, /would date 2026-12-21 and fold 1 fragment \(dry run, nothing written\)/)
+    assert.match(dry.stdout, /## \[1\.1\.0\] - 2026-12-21/)
+    assert.match(dry.stdout, /### Added\n- \*\*A thing\*\*: why\./)
+    assert.equal(readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8'), before, 'a dry run leaves the changelog alone')
+    assert.deepEqual(readdirSync(path.join(root, 'changelog.d')), ['one.md'], 'a dry run consumes no fragment')
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

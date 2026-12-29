@@ -197,7 +197,7 @@ const VERB_FLAGS = {
     '--version', '--tag', '--asset', '--exports', '--probe', '--forbidden', '--allowed',
     '--allow', '--no-bin-probe', '--json', '--short',
   ],
-  release: ['--date'],
+  release: ['--date', '--dry-run', '--run-after-cut'],
   'release-notes': [],
   'lint-packs': ['--deep', '--json'],
   prose: ['--check'],
@@ -654,14 +654,75 @@ function printRefusal(verb, refusal) {
 
 // --- release: the changelog half of a cut ---------------------------------
 // A release is two halves that cannot share a verb safely: the notes (this) and
-// the version surfaces (package.json + web/package.json + the README status
-// line), which the version protocol keeps in one commit by hand. So `cut` dates
-// the notes, folds `changelog.d/` into that section, and then names what is left
-// rather than guessing at it.
-function releaseVerb(rest) {
+// the version surfaces, which the version protocol keeps in one commit by hand.
+// So `cut` dates the notes, folds `changelog.d/` into that section, and then
+// names what is left rather than guessing at it.
+//
+// "What is left" is read from the tree, not assumed. The dogfood's ritual (both
+// package.json files, the README status line, `npm run template`) is one shape;
+// an adopter may refuse a site version outright (mycelium's `check_release.py`
+// fails a version in `web/package.json`) or keep no README status line at all.
+// Printing the dogfood's list at that tree told a maintainer to red their own
+// gate.
+//
+// A fold also rewrites CHANGELOG.md, so anything generated FROM it is stale the
+// moment the cut lands - a release ledger, a live-stats frame, a docs index.
+// coreforge cannot know those files, so the tree declares them as
+// `release.afterCut` and the cut names them (or runs them with
+// `--run-after-cut`).
+async function declaredAfterCut(root) {
+  const file = join(root, 'site.config.js')
+  if (!existsSync(file)) return []
+  let site
+  try {
+    // Read the declaration, not the identity: a config that fails its identity
+    // gates is those gates' finding, and a cut that silently dropped the
+    // declared steps because of it would be a second, quieter failure.
+    site = (await import(pathToFileURL(file).href)).default
+  } catch {
+    return []
+  }
+  const steps = site && site.release && site.release.afterCut
+  if (!Array.isArray(steps)) return []
+  return steps.filter((step) => typeof step === 'string' && step.trim())
+}
+
+function releaseRemainder(root, version, { afterCut = [], ran = false } = {}) {
+  const readJsonIf = (rel) => {
+    const file = join(root, rel)
+    if (!existsSync(file)) return null
+    try {
+      return JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      return null
+    }
+  }
+  const pkg = readJsonIf('package.json') || {}
+  const webPkg = readJsonIf('web/package.json')
+  const readmeFile = join(root, 'README.md')
+  const readme = existsSync(readmeFile) ? readFileSync(readmeFile, 'utf8') : ''
+  const surfaces = ['package.json']
+  // A site that keeps one version truth derives the rest: `version` here is a
+  // promise to write a second one, so only name it when the file already has it.
+  if (webPkg && Object.hasOwn(webPkg, 'version')) surfaces.push('web/package.json')
+  const parts = [
+    `bump ${surfaces.join(' + ')}${/^Status:/m.test(readme) ? ' and the README status line' : ''}`,
+  ]
+  if (pkg.scripts && pkg.scripts.template) {
+    parts.push('refresh the receipt (npm run template && coreforge update --adopt)')
+  } else if (existsSync(join(root, 'MANIFEST.md'))) {
+    parts.push('refresh the receipt (coreforge update --adopt)')
+  }
+  if (afterCut.length) {
+    parts.push(`${ran ? 'ran the declared derived data' : 'regenerate the derived data'} (${afterCut.join(', ')})`)
+  }
+  return `  still to do in one commit: ${parts.join('; ')}, then tag v${version}`
+}
+
+async function releaseVerb(rest) {
   const sub = rest[0]
   if (sub !== 'cut') {
-    console.error('coreforge release: usage - release cut <version> [dir] [--date YYYY-MM-DD]')
+    console.error('coreforge release: usage - release cut <version> [dir] [--date YYYY-MM-DD] [--dry-run] [--run-after-cut]')
     return 2
   }
   const args = rest.slice(1)
@@ -671,6 +732,8 @@ function releaseVerb(rest) {
     return 2
   }
   const date = dateAt === -1 ? new Date().toISOString().slice(0, 10) : args[dateAt + 1]
+  const dryRun = args.includes('--dry-run')
+  const runAfterCut = args.includes('--run-after-cut')
   // `--root` / `--dir` are accepted by the flag guard, so they have to mean
   // something: read as a positional they worked only when a version came first,
   // and a bare `--root` silently ate the next token as the tree.
@@ -693,14 +756,36 @@ function releaseVerb(rest) {
     return 2
   }
   try {
-    const result = cutChangelog(root, { version, date })
+    const result = cutChangelog(root, { version, date, dryRun })
     if (result.status === 'already') {
       console.log(`release cut: [${version}] already has a section - nothing written`)
       return 0
     }
-    console.log(`release cut: [${version}] dated ${date}, folded ${result.count} fragment${result.count === 1 ? '' : 's'}`)
-    console.log('  still to do in one commit: bump package.json + web/package.json and the README status line,')
-    console.log(`  refresh the receipt (npm run template && coreforge update --adopt), then tag v${version}`)
+    const folded = `${result.count} fragment${result.count === 1 ? '' : 's'}`
+    if (dryRun) {
+      console.log(`release cut: [${version}] would date ${date} and fold ${folded} (dry run, nothing written)`)
+      const lines = result.text.split('\n')
+      const heading = lines.findIndex((l) => l.startsWith(`## [${version}]`))
+      let end = lines.findIndex((l, i) => i > heading && /^## \[/.test(l))
+      if (end === -1) end = lines.length
+      console.log(lines.slice(heading, end).join('\n').trimEnd())
+      return 0
+    }
+    console.log(`release cut: [${version}] dated ${date}, folded ${folded}`)
+    const afterCut = await declaredAfterCut(root)
+    if (runAfterCut && !afterCut.length) {
+      console.log('  release.afterCut is empty - nothing to run')
+    }
+    for (const step of runAfterCut ? afterCut : []) {
+      console.log(`  release.afterCut: ${step}`)
+      const run = spawnSync(step, { shell: true, cwd: root, stdio: 'inherit' })
+      if (run.status !== 0) {
+        console.error(`release cut: FAIL (release.afterCut step exited ${run.status ?? 'abnormally'}: ${step})`)
+        console.error(`  the fold is on disk; fix the step and re-run it, then tag v${version}`)
+        return 1
+      }
+    }
+    console.log(releaseRemainder(root, version, { afterCut, ran: runAfterCut }))
     return 0
   } catch (e) {
     printRefusal('release cut', e.message)
@@ -1652,7 +1737,7 @@ else if (cmd === 'update') code = passthrough('update.mjs', rest, process.cwd())
 else if (cmd === 'create') code = await create(dir)
 else if (cmd === 'doctor') code = await doctor(dir, { resolve: rest.includes('--resolve') })
 else if (cmd === 'verify-release') code = passthrough('verify-release.cjs', rest, process.cwd())
-else if (cmd === 'release') code = releaseVerb(rest)
+else if (cmd === 'release') code = await releaseVerb(rest)
 else if (cmd === 'release-notes') code = passthrough('release-notes.cjs', rest, process.cwd())
 else if (cmd === 'lint-packs') code = passthrough('lint-packs.cjs', rest, process.cwd())
 else if (cmd === 'prose') code = passthrough('unwrap-prose.cjs', rest, process.cwd())
