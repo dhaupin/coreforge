@@ -302,6 +302,11 @@ node bin/coreforge.mjs update . --check        # must print "up to date"
 
 # 5. the gates, once more (prepublishOnly runs this set anyway)
 npm test && npm run check && npm run lint:docs && npm run lint:pins && npm run check:pack
+#    and the release body itself, which the release job is the first to read:
+node lib/release-notes.cjs X.Y.Z > /tmp/notes.md   # refuses a fragment the section does not carry
+#    That refusal is the one that arrives after the mint: 1.11.4 published, then the release job
+#    stopped on a changelog.d/ fragment that had landed on staging while the release branch was cut
+#    from main. Cutting the branch from staging and running this line keeps it before the tag.
 
 # 6. ship the branch: PR -> staging -> merge -> PR -> main -> merge
 #    (staging is a fast-forward mirror; never tag on a branch)

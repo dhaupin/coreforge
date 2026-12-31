@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [1.11.4] - 2026-12-31
 
+### Changed
+- **`release cut` reads the tree, and names the derived data a fold leaves stale**: the post-cut advice was the dogfood's list for every adopter, so a tree that keeps one version truth (`web/package.json` with no version, no README status line, no `template` script) was told to write a second version and run a script it does not have. The advice now names a `web/package.json` only when that file carries a version, the README status line only when the README has one, and the receipt step only when the tree has it. A fold also rewrites CHANGELOG.md, so a tree can declare what reads it as `release.afterCut: [...]` in `site.config.js`; the cut names those steps, `--run-after-cut` runs them (a failing step fails the verb), and `--dry-run` prints the section it would write without touching the file.
+
 ### Added
 - `tests/publish-pack-gate.test.cjs` runs the rendered gate and publish steps against fixture packages: a `.map` in the `files` set and an import-only root export are both refused with no `npm publish` and no registry read, a clean tarball passes and publishes, the build hook runs before the pack, and both stamped lanes on disk carry the gate in front of the upload.
 
