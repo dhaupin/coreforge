@@ -23,7 +23,7 @@ Splitting them means a failed mirror never touches a registry, and a re-run mirr
 ## `publish.yml`
 
 - Triggered by the tag. Gate: `v*` tag == packaged version; 0.x refused; every publisher idempotent (skip when the registry already serves that version).
-- `npm pack --dry-run` (or the connector's equivalent) before anything is minted, because a `files` mistake is the one error a publish cannot undo.
+- The tarball is packed and judged before anything is minted, because a `files` mistake is the one error a publish cannot undo: the npm job runs the family pack ladder (`verify-release --pack`) before the upload, with the same rules the verify leg renders. It reads the packed bytes, needs no registry and no published tag, and refuses the run while the version is still unpublished.
 - Uploads each artifact under a stable name, so the mirror needs no registry poll.
 - Its verify half is registry truth: served bytes against the registry's own published digest, plus completeness of the version's file set.
 

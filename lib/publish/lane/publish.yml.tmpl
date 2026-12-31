@@ -19,6 +19,16 @@ name: publish
 #                 refusal was a family policy, not a safety property). Every
 #                 github context value reaches the script
 #                 through env, never inline interpolation.
+#
+#                 BEFORE the upload, the job packs the tarball and judges it
+#                 with the same ladder the verify leg runs (the pack gate).
+#                 A published version is immutable, so contents found wrong
+#                 afterwards cannot be fixed on the version that shipped -
+#                 bridgestruct 1.0.0 carried 38 source maps and an
+#                 import-only root export, and its ladder only read the
+#                 tarball after the upload. The gate reads the packed bytes,
+#                 needs no registry and no published tag, and refuses the
+#                 run before anything is minted.
 #   2. release  - the GH release object is cut from the pushed tag. Its
 #                 notes are EXTRACTED from the CHANGELOG's own [version]
 #                 section (lib/release-notes.cjs) - a release body that
@@ -190,5 +200,5 @@ jobs:
           # The family defaults still refuse source maps, .env*, and node_modules.
           # --exports only when the package declares an exports map (this
           # shell has none; a library adopter does).
-          node lib/verify-release.cjs --npm --version "$V" --allow auto{{bin_probe_flag}}
+          node lib/verify-release.cjs --npm --version "$V"{{tarball_flags}}
           node lib/verify-release.cjs --gh --tag "v$V" --asset "coreforge-$V.tgz"

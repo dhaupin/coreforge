@@ -7,7 +7,7 @@ One repo, every site: one brand file, zero drift. This is the **rig** half of a 
 - **npm:** [coreforge](https://www.npmjs.com/package/coreforge)
 - **Built by:** [Creadev.org](https://creadev.org)
 
-Status: **1.11.3, the parse fix.** 1.11.2 shipped the publish lane that reads the registry's `versions` and `time` maps, so a tombstoned number is refused by name before the upload instead of failing at the PUT with the same sentence a re-cut produces. Its shell flavor carried one stray `fi` past the end of the verdict chain: the cut landed and the job then died with a syntax error, so the release and verify legs never ran. This patch removes it, and the battery now runs `bash -n` over the rendered step in both flavors. `npm test` holds the version in `package.json` and `web/package.json` equal to this Status line, so a release moves all three surfaces together.
+Status: **1.11.4, the tarball judged before the registry.** The publish lane now packs the package and runs the trust ladder against those bytes before `npm publish`: the forbidden suffixes, the `files` set, the identity, the consumer probes and the bin's `--version`. A published version is immutable, so a tarball found wrong afterwards cannot be fixed on the version that shipped - bridgestruct `1.0.0` is that cut, 38 source maps and a `require`-less root export, and the ladder only read it after the mint. The gate is one rendered token, so the pack it judges and the pack the verify leg reports are the same flags. The lane is generated: an adopter re-renders (`coreforge publish declare`, or `update --adopt`) to get it. `npm test` holds the version in `package.json` and `web/package.json` equal to this Status line, so a release moves all three surfaces together.
 
 ## What is in the box
 
