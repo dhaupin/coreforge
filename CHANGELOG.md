@@ -6,6 +6,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [1.11.4] - 2026-12-31
+
+### Added
+- `tests/publish-pack-gate.test.cjs` runs the rendered gate and publish steps against fixture packages: a `.map` in the `files` set and an import-only root export are both refused with no `npm publish` and no registry read, a clean tarball passes and publishes, the build hook runs before the pack, and both stamped lanes on disk carry the gate in front of the upload.
+
+### Fixed
+- **The tarball is judged before the registry sees it, not after** (`lib/publish/lane/jobs/npm.shell.yml`, `lib/publish/lane/jobs/npm.adopter.yml`, `lib/publish/render.cjs`): a published version is immutable, so a tarball found wrong afterwards cannot be fixed on the version that shipped - the fix is a new version. bridgestruct 1.0.0 is that cut: 38 source maps rode the pack, its root export carried no `require` condition, and the ladder only read the tarball in the verify leg, after the mint. The publish job now packs the package and runs the same ladder the verify leg runs (`verify-release --pack`) before `npm publish`: the forbidden suffixes, the files set, the identity, the consumer probes and the bin's `--version`. It reads the packed bytes and needs neither the registry nor the tag to be published, so it refuses the run first; the adopter flavor runs the build hook (`prepublishOnly`) before it packs, the same hook the verify leg runs, so the judged pack is the bytes the publish ships. The rules are one rendered token (`{{tarball_flags}}`) taken by the gate and by the verify leg, so a cut cannot be judged by one set and reported by another, and `release.binProbe: false` reaches both. The gate is not a proof: a dry-run dispatch still reaches it, and only a registry or release leg is skipped there. **Adopters re-render to get it**: the lane is generated, so a tree picks the gate up by running `coreforge publish declare` (or `update --adopt`) against 1.11.4 and committing the rendered `publish.yml` - a tree that stays on its old render keeps the old lane, and the gate is not retroactive. `npm pack --dry-run` printed the file list and asserted nothing about it, which is the gap this closes.
+
 ## [1.11.3] - 2026-12-28
 
 ### Fixed

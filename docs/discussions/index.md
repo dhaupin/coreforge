@@ -25,6 +25,7 @@ One row per post, newest first by version. `check-discussion` reads this table: 
 
 | post | version | live |
 | --- | --- | --- |
+| [Announcing coreforge v1.11.4](/coreforge/discussions/announcing-v1.11.4/) | 1.11.4 | 2026-12-31 on npm |
 | [Announcing coreforge v1.11.3](/coreforge/discussions/announcing-v1.11.3/) | 1.11.3 | 2026-12-28 on npm |
 | [Announcing coreforge v1.11.2](/coreforge/discussions/announcing-v1.11.2/) | 1.11.2 | 2026-12-28 on npm |
 | [Announcing coreforge v1.11.1](/coreforge/discussions/announcing-v1.11.1/) | 1.11.1 | 2026-12-27 on npm |
