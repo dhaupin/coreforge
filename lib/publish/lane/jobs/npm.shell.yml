@@ -70,8 +70,25 @@
       # tombstone, no cut can ever fill it, and the step says so by name rather
       # than letting npm's identical refusal read as a re-cut. Version drift
       # between package.json and the registry still publishes normally.
-      - name: what will ship (a files mistake is cheaper to catch here)
-        run: npm pack --dry-run
+      # BEFORE the registry sees it: pack the tarball and judge it with the same
+      # ladder the verify leg runs after the cut. A published version is
+      # immutable, so a source map that rides the pack, or a root export with no
+      # `require` leg, cannot be fixed on the version that shipped - the fix is a
+      # new version. bridgestruct 1.0.0 is that cut: 38 maps and an import-only
+      # root export, found by a ladder that only read the tarball after the
+      # upload. Nothing here reads the registry and nothing needs the tag
+      # published: it packs THIS tree, so it can refuse before the upload. The
+      # rules are the token the verify leg also renders, so a cut cannot be
+      # judged by one set and reported by another.
+      - name: the pack gate - the tarball judged before the registry sees it
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          mkdir -p "$RUNNER_TEMP/judge"
+          npm pack --pack-destination "$RUNNER_TEMP/judge"
+          TGZ=$(ls "$RUNNER_TEMP/judge"/*.tgz | head -1)
+          node lib/verify-release.cjs --pack "$TGZ" --version "$V"{{tarball_flags}}
+          echo "pack gate: $(basename "$TGZ") is the tarball the registry will receive"
 
       - name: npm publish (OIDC - no token secret; refuse a tombstone, skip a version the registry already has)
         run: |

@@ -246,7 +246,13 @@ test('a dry-run dispatch cannot reach a publish or a proof - in both flavors', (
     return new Function('event', 'mode', `return (${js})`)('workflow_dispatch', 'dry-run')
   }
   const verbs = /npm publish|gh-action-pypi-publish|cargo publish|twine upload|crates-io-auth-action/
-  const proof = /verify-release\.cjs|coreforge verify-release/
+  // A proof asserts what a REGISTRY serves or what a release carries, and a dry
+  // run publishes nothing, so those cannot run in it. `verify-release --pack`
+  // is not a proof: it judges a tarball on disk, needs no registry and no tag,
+  // and it is exactly the question a rehearsal exists to ask.
+  const isProof = (text) =>
+    /prove the version is served|prove the served bytes/.test(text) ||
+    (/verify-release/.test(text) && /--(?:npm|gh|pypi|crates|docker)\b/.test(text))
   for (const flavor of ['shell', 'adopter']) {
     const lane = yaml.load(renderPublishLane({ flavor, publishers: ['npm', 'pypi', 'crates'], cratesPackage: 'mycelium-db' }))
     const offenders = []
@@ -254,11 +260,17 @@ test('a dry-run dispatch cannot reach a publish or a proof - in both flavors', (
       if (!runs(def.if)) continue
       for (const step of def.steps || []) {
         const text = `${step.uses || ''}\n${step.run || ''}`
-        const kind = verbs.test(text) ? 'publish' : proof.test(text) ? 'proof' : null
+        const kind = verbs.test(text) ? 'publish' : isProof(text) ? 'proof' : null
         if (kind && runs(step.if)) offenders.push(`${job}: ${step.name || step.uses} (${kind})`)
       }
     }
     assert.deepEqual(offenders, [], `${flavor}: these steps would run during a dry-run dispatch`)
+    // The other half of the rule: the pack gate is NOT a proof, so a rehearsal
+    // must reach it. A dry run that skips the judge answers every question
+    // except the one that cost bridgestruct 1.0.0.
+    const gate = lane.jobs.publish.steps.find((step) => /the pack gate/.test(step.name ?? ''))
+    assert.ok(gate, `${flavor}: the npm job carries no pack gate`)
+    assert.equal(runs(gate.if), true, `${flavor}: the pack gate must run in a dry-run dispatch`)
     // named explicitly: a publish credential is a publish step, and fetching one
     // in a dry run fails outright on a tree whose trusted publishing wants an
     // environment the job does not declare.
@@ -423,13 +435,16 @@ test('a dry run still reaches no publish in an environment-gated lane', () => {
   )
   const DRY = "inputs.mode != 'dry-run'"
   const verbs = /npm publish|gh-action-pypi-publish|cargo publish|crates-io-auth-action/
-  const proofs = /verify-release|prove the version is served|prove the served bytes/
+  const proofs = /prove the version is served|prove the served bytes/
+  // `--pack` is the gate, not a proof: it reads bytes on disk (see the dry-run
+  // test above), so only a registry or release leg is out of bounds here.
+  const proofStep = (text) => proofs.test(text) || (/verify-release/.test(text) && /--(?:npm|gh|pypi|crates|docker)\b/.test(text))
   for (const [id, job] of Object.entries(doc.jobs)) {
     // a job whose own guard names the dry run is read as one that cannot run in it
     const jobRuns = !String(job.if || '').includes(DRY)
     for (const step of job.steps || []) {
       const text = `${step.uses || ''}\n${step.run || ''}`
-      if (!verbs.test(text) && !proofs.test(text)) continue
+      if (!verbs.test(text) && !proofStep(text)) continue
       assert.ok(!jobRuns || String(step.if || '').includes(DRY), `${id}: ${step.name || step.uses} reaches a publish in a dry run`)
     }
   }
@@ -530,7 +545,9 @@ test('a job that runs the installed tool installs it first', () => {
       `${id}: runs \`npx --no-install coreforge\` with no install in the job - the proof reds after the publish landed`,
     )
   }
-  assert.deepEqual(ran.sort(), ['publish-crates', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
+  // `publish` joined the list with the pre-publish pack gate: the npm job now
+  // calls the ladder before the upload, so it needs the tool installed too.
+  assert.deepEqual(ran.sort(), ['publish', 'publish-crates', 'publish-pypi', 'publish-pypi-native', 'release', 'verify'])
 })
 
 test('the release waits for every publisher that uploads an artifact', () => {

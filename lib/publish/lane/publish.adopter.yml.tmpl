@@ -10,6 +10,16 @@ name: publish
 #                 rides automatically (npm publish runs prepublishOnly); the
 #                 gate refuses a tag that disagrees with the packaged version,
 #                 and refuses 0.x only when the tree declares release.refuseZero.
+#
+#                 BEFORE the upload, the job packs the tarball and judges it
+#                 with the same ladder the verify leg runs (the pack gate).
+#                 A published version is immutable, so contents found wrong
+#                 afterwards cannot be fixed on the version that shipped -
+#                 bridgestruct 1.0.0 carried 38 source maps and an
+#                 import-only root export, and its ladder only read the
+#                 tarball after the upload. The gate reads the packed bytes,
+#                 needs no registry and no published tag, and refuses the
+#                 run before anything is minted.
 #   2. release  - the GH release object is cut from the tag, its notes
 #                 extracted from the CHANGELOG's own [version] section. The
 #                 tarball the publish job packed rides an artifact into this
@@ -190,7 +200,7 @@ jobs:
           # landed, and this lane is re-rendered by `publish declare`, so a hand
           # edit here is lost on the next declare (coreforge#355). A tree with
           # no `files` list gets a named refusal: declare what ships.
-          npx --no-install coreforge verify-release --npm --version "$V" --allow auto{{bin_probe_flag}}
+          npx --no-install coreforge verify-release --npm --version "$V"{{tarball_flags}}
           # npm flattens the scope into the filename it packs (@acme/widget ->
           # acme-widget-1.2.3.tgz), and the release attaches that basename, so
           # the asset this leg looks for is flattened the same way.
